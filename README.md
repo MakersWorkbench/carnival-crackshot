@@ -48,3 +48,5 @@ npm start        # serve dist/ (the same server Railway uses)
 ## Credits
 
 Made by [The Makers Workbench](https://themakersworkbench.com) with AI assistance. Third-party assets and licenses are tracked in the project's development records.
+
+Play it live: https://carnivalcrackshot.xyz
