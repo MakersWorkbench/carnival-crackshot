@@ -1,0 +1,18 @@
+<style>
+:host{position:fixed;inset:0;z-index:3;pointer-events:none;color:#ffebc9;font:15px/1.4 Georgia,serif}
+[hidden]{display:none!important}
+#message,#hud{position:absolute;bottom:clamp(14px,4vh,36px);left:50%;transform:translateX(-50%);max-width:94vw;box-sizing:border-box;text-align:center}
+#message{width:max-content;text-shadow:0 1px 3px #100b0a}
+#prompt,#hud{background:#231817ed;border:1px solid #a7814e;border-radius:5px;padding:7px 14px;margin:0 0 6px}
+button{pointer-events:auto;padding:10px 22px;border:1px solid #f9ca85;border-radius:4px;background:#78372b;color:#fff0d0;box-shadow:0 3px 10px #21150a80;font:bold 17px Georgia;cursor:pointer}
+button:focus-visible{outline:3px solid white}
+#hud{width:max-content;white-space:pre-wrap;font:600 14px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+#sight{position:absolute;width:10px;height:10px;border:1px solid #fff9dc;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #281510}
+#sight.hit{border-color:#ffbf44;box-shadow:0 0 0 3px #ed9b38}
+#scope{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent 0,transparent 24%,#0a0504b3 78%,#0a0504f0 100%)}
+#leave{position:absolute;right:16px;top:16px;padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
+</style>
+<div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Step up to the booth</button></div>
+<button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
+<div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div>
+

@@ -1,0 +1,10 @@
+{
+  "curtain": { "innerX": 3.38, "outerX": 5.12, "backZ": -2.37, "bottom": 0.66, "top": 4.19 },
+  "turnX": 4.73,
+  "rows": [
+    { "scale": 1.0, "speed": 1.4, "recoveryMin": 2.8, "recoveryMax": 5.0 },
+    { "scale": 0.88, "speed": 1.95, "recoveryMin": 3.3, "recoveryMax": 6.0 },
+    { "scale": 0.63, "speed": 2.55, "recoveryMin": 4.1, "recoveryMax": 7.5 },
+    { "scale": 0.43, "speed": 3.2, "recoveryMin": 5.5, "recoveryMax": 9.0 }
+  ]
+}
