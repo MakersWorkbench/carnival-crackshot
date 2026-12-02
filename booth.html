@@ -13,9 +13,66 @@ button:focus-visible{outline:3px solid white}
 #leave{position:absolute;right:16px;top:16px;padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
 #ads-option{position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:7px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif;cursor:pointer}
 #ads-gun{accent-color:#ba563a}
+#reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 1.5px #2a1610,0 0 6px #ffcf82}
+/* How-to-play card: a lit marquee frame around a circus playbill. */
+#card{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at center,#1a0c0a66 0,#0b0504c4 75%);animation:fade .25s ease-out}
+.marquee{position:relative;width:min(560px,92vw);padding:20px;border-radius:22px;
+  background:radial-gradient(circle,#fff6d8 0 2.5px,#ffc35a 3.5px,#c9782a 5px,transparent 6px) 0 0/24px 24px,
+             linear-gradient(#8e2a22,#5b1714);
+  box-shadow:0 0 0 3px #d9a64e,0 0 0 7px #3b1310,0 0 0 9px #d9a64e,0 18px 50px #000c,0 0 70px #ff9b3a55;
+  animation:twinkle 1.4s steps(2) infinite}
+.bill{position:relative;padding:20px 26px 22px;border-radius:12px;color:#3b1d14;text-align:center;
+  background:radial-gradient(ellipse at 30% 20%,#fff8e6 0,#f3dfb4 55%,#e2c48e 100%);
+  box-shadow:inset 0 0 0 2px #b8893e,inset 0 0 0 6px #f6e7c4,inset 0 0 0 7px #b8893e,inset 0 0 40px #a0602a40}
+.awning{height:30px;margin:-20px -26px 12px;border-radius:12px 12px 0 0;
+  background:repeating-linear-gradient(90deg,#b8322a 0 34px,#f8ead0 34px 68px);
+  -webkit-mask:radial-gradient(circle at 17px 100%,transparent 0 9px,#000 10px) 0 0/34px 100% repeat-x,linear-gradient(#000,#000) 0 0/100% 20px no-repeat;
+          mask:radial-gradient(circle at 17px 100%,transparent 0 9px,#000 10px) 0 0/34px 100% repeat-x,linear-gradient(#000,#000) 0 0/100% 20px no-repeat}
+.kicker{margin:0;font:italic 700 14px Georgia,serif;letter-spacing:.32em;text-transform:uppercase;color:#a33a24}
+#card h2{margin:2px 0 4px;font:900 clamp(28px,5.4vw,42px)/1.05 "Rockwell Extra Bold","Rockwell","Clarendon","Bookman Old Style",Georgia,serif;
+  letter-spacing:.03em;color:#b5281f;text-transform:uppercase;text-shadow:2px 2px 0 #f2c25a,4px 4px 0 #3b1310}
+.tagline{margin:0 0 12px;font:italic 15px Georgia,serif;color:#5a3424}
+.rule{display:flex;align-items:center;gap:10px;margin:0 auto 14px;color:#b8893e;font-size:13px;max-width:340px}
+.rule::before,.rule::after{content:"";flex:1;height:2px;background:linear-gradient(90deg,transparent,#b8893e,transparent)}
+#card-rules{list-style:none;margin:0 0 16px;padding:0;text-align:left;font:16px/1.45 Georgia,serif}
+#card-rules li{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed #c9a46a}
+#card-rules li:last-child{border-bottom:0}
+#card-rules b{flex:0 0 auto;min-width:96px;font:700 13px/1.9 system-ui,sans-serif;color:#fff2d4;background:#7a2a20;border-radius:4px;padding:0 8px;text-align:center;box-shadow:0 2px 0 #3b1310;align-self:flex-start}
+#card-ok{font:900 20px "Rockwell","Clarendon",Georgia,serif;letter-spacing:.08em;text-transform:uppercase;padding:12px 36px;border-radius:40px;
+  border:2px solid #ffe29a;background:linear-gradient(#e0533b,#9e2a1f);color:#fff7e0;text-shadow:0 2px 0 #4a120c;
+  box-shadow:0 4px 0 #4a120c,0 0 0 4px #b8893e,0 10px 22px #0008}
+#card-ok:hover{filter:brightness(1.1)}
+#card-ok:active{transform:translateY(2px);box-shadow:0 2px 0 #4a120c,0 0 0 4px #b8893e}
+.fine{margin:10px 0 0;font:italic 12px Georgia,serif;color:#7a5a44}
+/* Walk-up prompt: a ticket that pops up over the booth you are standing at. */
+#walkup{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);text-align:center;padding:10px 26px 12px;border-radius:10px;
+  background:linear-gradient(#8e2a22,#5b1714);color:#fff3d6;box-shadow:0 0 0 2px #d9a64e,0 0 0 5px #3b1310,0 0 0 7px #d9a64e,0 10px 28px #000a,0 0 40px #ff9b3a55;
+  animation:popup .28s cubic-bezier(.3,1.6,.5,1)}
+#walkup .press{font:900 clamp(22px,3.4vw,32px)/1.1 "Rockwell Extra Bold","Rockwell","Clarendon",Georgia,serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:2px 2px 0 #3b1310}
+#walkup kbd{display:inline-block;min-width:1.15em;margin:0 .12em;padding:0 .2em;border-radius:6px;background:#fff1cf;color:#8e2a22;text-shadow:none;box-shadow:0 3px 0 #b8893e,inset 0 0 0 2px #d9a64e;font:inherit}
+#walkup .booth{margin-top:2px;font:italic 700 15px Georgia,serif;letter-spacing:.22em;text-transform:uppercase;color:#ffcf82}
+@keyframes popup{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
+@keyframes twinkle{50%{background-position:12px 0,0 0}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.marquee,#card,#walkup{animation:none}}
 </style>
-<div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Step up to the booth</button> <button id="paper-action" hidden>Paper Punch</button></div>
+<div id="message"><p id="prompt" role="status">Opening the midway…</p></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
-<div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div>
+<div id="walkup" hidden aria-live="polite"><div class="press">Press <kbd>E</kbd> to play</div><div class="booth" id="walkup-booth"></div></div>
+<div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div><div id="reticle" hidden></div>
+<div id="card" hidden role="dialog" aria-modal="true" aria-labelledby="card-title">
+  <div class="marquee"><div class="bill">
+    <div class="awning"></div>
+    <p class="kicker">★ Step right up ★</p>
+    <h2 id="card-title">Carnival Crackshot</h2>
+    <p class="tagline" id="card-tagline"></p>
+    <div class="rule">✦</div>
+    <ul id="card-rules"></ul>
+    <button id="card-ok">OK · Let's play!</button>
+    <p class="fine" id="card-fine"></p>
+  </div></div>
+</div>
+
+
 

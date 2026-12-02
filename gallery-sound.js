@@ -209,8 +209,67 @@ export function gallerySound() {
         clearInterval(timer); timer = null;
         applyLevel(.3);
     }
+    // Splash & Dash: a continuous water stream while spraying, and a steady soft whistle
+    // only while the stream is going through the target's centre hole. The whistle's
+    // pitch climbs a fifth as the player's lobster moves up the track.
+    let waterNodes = null;
+    function buildWater() {
+        const t = context.currentTime;
+        const length = context.sampleRate*2;
+        const hiss = context.createBuffer(1, length, context.sampleRate);
+        const data = hiss.getChannelData(0);
+        let brown = 0;
+        for (let i=0; i<length; i++) {
+            const white = Math.random()*2-1;
+            brown = (brown + .02*white)/1.02;
+            data[i] = white*.55 + brown*3.2;
+        }
+        const source = context.createBufferSource(); source.buffer = hiss; source.loop = true;
+        const band = context.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 1500; band.Q.value = .6;
+        const low = context.createBiquadFilter(); low.type = "lowpass"; low.frequency.value = 5200;
+        const stream = context.createGain(); stream.gain.value = 0;
+        // Slow wobble in the band gives the hiss a running-water gurgle.
+        const gurgle = context.createOscillator(); gurgle.frequency.value = 5.3;
+        const gurgleDepth = context.createGain(); gurgleDepth.gain.value = 320;
+        gurgle.connect(gurgleDepth); gurgleDepth.connect(band.frequency);
+        source.connect(band); band.connect(low); low.connect(stream); stream.connect(master);
+        source.start(t); gurgle.start(t);
+
+        const tone = context.createOscillator(); tone.type = "triangle"; tone.frequency.value = 523;
+        const fifth = context.createOscillator(); fifth.type = "sine"; fifth.frequency.value = 784;
+        const fifthLevel = context.createGain(); fifthLevel.gain.value = .35;
+        const soften = context.createBiquadFilter(); soften.type = "lowpass"; soften.frequency.value = 1800;
+        const hum = context.createGain(); hum.gain.value = 0;
+        const trem = context.createOscillator(); trem.frequency.value = 6;
+        const tremDepth = context.createGain(); tremDepth.gain.value = .25;
+        const humLevel = context.createGain(); humLevel.gain.value = 1;
+        trem.connect(tremDepth); tremDepth.connect(humLevel.gain);
+        tone.connect(soften); fifth.connect(fifthLevel); fifthLevel.connect(soften);
+        soften.connect(humLevel); humLevel.connect(hum); hum.connect(master);
+        tone.start(t); fifth.start(t); trem.start(t);
+        waterNodes = {stream, hum, tone, fifth, spraying:false, onTarget:false, all:[source,gurgle,tone,fifth,trem]};
+    }
+    function water(spraying, onTarget, progress = 0) {
+        if (!context || context.state !== "running") return;
+        if (!waterNodes) { if (!spraying) return; buildWater(); }
+        const w = waterNodes, t = context.currentTime;
+        onTarget = spraying && onTarget;
+        if (spraying !== w.spraying) {
+            w.stream.gain.cancelScheduledValues(t);
+            w.stream.gain.setTargetAtTime(spraying ? .5 : 0, t, spraying ? .03 : .06);
+            w.spraying = spraying;
+        }
+        if (onTarget !== w.onTarget) {
+            w.hum.gain.cancelScheduledValues(t);
+            w.hum.gain.setTargetAtTime(onTarget ? .085 : 0, t, onTarget ? .035 : .05);
+            w.onTarget = onTarget;
+        }
+        const base = 523*Math.pow(2, 7/12*Math.min(1, Math.max(0, progress)));
+        w.tone.frequency.setTargetAtTime(base, t, .2);
+        w.fifth.frequency.setTargetAtTime(base*1.5, t, .2);
+    }
     return {
-        unlock, fire,
+        unlock, fire, water,
         // Lower the organ while a round is in play so shots and pings stay clear.
         musicDuck(playing) {
             const next = playing ? .55 : 1;
@@ -223,6 +282,6 @@ export function gallerySound() {
             return musicOn;
         },
         get musicOn() { return musicOn; },
-        destroy(){ clearInterval(timer); if(context) context.close().catch(()=>{}); }
+        destroy(){ clearInterval(timer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
     };
 }

@@ -1,3 +1,4 @@
+import { mountDerby,derbyX } from "./lobster-derby.js";
 import { PaperTrigger, paperStroke } from "./paper-trigger.mjs";
 import { mountPaperStall, stallX, targetY, targetZ, sheetWidth } from "./paper-stall.js";
 import { gallerySound } from "./gallery-sound.js";
@@ -147,7 +148,7 @@ export function mountBooth(app,controller) {
     optics.ssao.intensity = .4;
     optics.ssao.radius = 2.5;
     optics.ssao.power = 2;
-    optics.ssao.samples = 14;
+    optics.ssao.samples = 8;
     optics.taa.enabled = true;
     optics.grading.enabled = true;
     optics.grading.contrast = 1;
@@ -178,6 +179,8 @@ export function mountBooth(app,controller) {
     }
     // The concealed footlights wash the painted panels and the lamp housings.
     for (const [name,x,y,z,range,intensity] of [
+        ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
+        ["Derby frontage",derbyX,4.6,4.5,7,3.0],
         ["Paper Punch ceiling wash", stallX, 3.95, -.18, 7.5, 4.5],
         ["Heart lane footlight", stallX-3.25, 2.7, -1.85, 4.8, 3.25],
         ["Bolt lane footlight", stallX+3.25, 2.7, -1.85, 4.8, 3.25],
@@ -203,9 +206,10 @@ export function mountBooth(app,controller) {
     const bulbs=new Map();
     let chaseTime=0;
     const steadyLights=window.matchMedia("(prefers-reduced-motion: reduce)");
-    let panYaw=0, panPitch=0, dragging=false, aiming=false, ads=0;
+    let panYaw=-.215, panPitch=.055, dragging=false, aiming=false, ads=0;
     const gun=group(camera,"Held gallery BB gun");
     gun.setLocalScale(.75,.75,.75);
+    const derby=mountDerby(app,world,group,solid);
     const paper=mountPaperStall(app,world,gun,group,solid);
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
@@ -260,13 +264,55 @@ export function mountBooth(app,controller) {
     document.body.append(host);
     const ui=host.attachShadow({mode:"open"});
     ui.innerHTML=controls;
-    const action=ui.getElementById("action"), hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
-    const leave=ui.getElementById("leave"), scope=ui.getElementById("scope");
+    const hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
+    const walkup=ui.getElementById("walkup"), walkupBooth=ui.getElementById("walkup-booth");
+    const leave=ui.getElementById("leave"), scope=ui.getElementById("scope"), reticle=ui.getElementById("reticle");
+    const card=ui.getElementById("card"), cardTitle=ui.getElementById("card-title"), cardTagline=ui.getElementById("card-tagline");
+    const cardRules=ui.getElementById("card-rules"), cardOk=ui.getElementById("card-ok"), cardFine=ui.getElementById("card-fine");
+    // How-to-play cards. The welcome card opens the midway; each booth's card starts its round on OK.
+    const briefings={
+        welcome:{title:"Carnival Crackshot",tagline:"Three games of skill on the midway. Win yourself a prize!",ok:"OK · Open the midway",
+            rules:[["Mouse","Look around. Click the midway to grab the mouse, Esc to let go"],["W A S D","Walk where you look. Hold Shift to hurry"],
+                   ["E","Play the booth you are nearest"],["M","Band organ music on or off"]],
+            fine:"Each booth explains its own game when you step up."},
+        mallard:{title:"Mallard Lake",tagline:"Knock the tin ducks off their rails before the bell.",ok:"OK · Let's play!",
+            rules:[["LMB","Fire the BB gun at a passing duck"],["RMB","Hold to aim down the sights"],["R","Reload: six BBs a load, 24 in all"],
+                   ["Score","Bottom row 10, then 20, 30 and 40 up top. 45 seconds on the clock"]],
+            fine:"Esc steps away from the counter."},
+        paper:{title:"Paper Punch",tagline:"Shoot the printed shape clean out of the paper.",ok:"OK · Let's play!",
+            rules:[["LMB","Fire. Every BB punches a hole"],["1 · 2 · 3","Semi, three-shot Burst or full Automatic"],["RMB","Hold to use the iron sights"],
+                   ["Score","Clear all the ink. Fewer BBs and less time score higher"]],
+            fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
+        derby:{title:"Splash & Dash",tagline:"Race your lobster to the top of the board!",ok:"OK · Let's race!",
+            rules:[["Lane 3","That lobster is yours"],["LMB","Hold to spray water at your target"],["Aim","Keep the jet on the bullseye to push your lobster up"],
+                   ["RMB","Zoom in. First lobster to the top wins the plush"]],
+            fine:"Esc steps away from the counter."}};
+    let briefing=null;
+    function showCard(kind) {
+        const b=briefings[kind];briefing=kind;
+        cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=b.fine;
+        cardRules.replaceChildren(...b.rules.map(([key,text])=>{const li=document.createElement("li"),k=document.createElement("b");k.textContent=key;li.append(k,text);return li;}));
+        card.hidden=false;keys.clear();
+        if(document.pointerLockElement)document.exitPointerLock();
+        requestAnimationFrame(()=>cardOk.focus({preventScroll:true}));
+    }
+    function closeCard() {
+        const kind=briefing;if(!kind)return;
+        briefing=null;card.hidden=true;audio.unlock();
+        if(kind==="welcome") lockLook();
+        else if(atCounter) beginRound();
+    }
     const entryPosition=new Vec3();
     const canvas=app.graphicsDevice.canvas;
     const input=new AbortController();
     const on=(object,event,fn)=>object.addEventListener(event,fn,{signal:input.signal});
     const keys=new Set();
+    // Free look: the mouse turns the view (pointer lock) while walking the midway.
+    let looking=false;
+    function lockLook() {
+        if(atCounter||approaching||briefing||!canvas.requestPointerLock) return;
+        try {const p=canvas.requestPointerLock();p?.catch?.(()=>{});} catch {}
+    }
     const cursor={x:.5,y:.5};
     let ready=false, approaching=false, atCounter=false, recoil=0, flash=0, targetHit=false, walkingTime=0;
     const player=new Vec3(3.1,1.92,14.1);
@@ -288,7 +334,7 @@ export function mountBooth(app,controller) {
     });
     model.once("error",()=>{prompt.textContent="The midway model could not load. Refresh to retry.";});
     app.assets.add(model); app.assets.load(model);
-    let paperSelected=false;
+    let paperSelected=false, derbySelected=false;
     const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
     try {adsGun.checked=localStorage.getItem(adsPreference)!=="false";} catch {}
@@ -296,24 +342,30 @@ export function mountBooth(app,controller) {
         try {localStorage.setItem(adsPreference,String(adsGun.checked));} catch {}
     });
     const trigger=new PaperTrigger(firePaper,paperSweep);
-    const paperAction=ui.getElementById("paper-action");
     const nearestPaper=()=>player.x>stallX/2;
-    const isPlaying=()=>atCounter && (paperSelected?paper.phase:controller.round.phase)==="playing";
+    const isPlaying=()=>atCounter && (derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
     function beginRound() {
         trigger.cancel();held=0;
-        if(paperSelected) paper.start();
+        if(derbySelected) derby.start();else if(paperSelected) paper.start();
         else app.fire("crackshot:start");
     }
-    function start(choosePaper=atCounter?paperSelected:nearestPaper()) {
-        if(!ready || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
+    function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2) {
+        if(briefing) return;
+        if(!ready || (chooseDerby && !derby.ready) || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
         audio.unlock();
         dragging=false;
-        if(!atCounter) {paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;return;}
+        if(!atCounter) {
+            derbySelected=chooseDerby;paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;
+            if(document.pointerLockElement)document.exitPointerLock();
+            return;
+        }
         beginRound();
     }
     function stepAway() {
+        if(briefing && briefing!=="welcome") {briefing=null;card.hidden=true;}
         if (!atCounter && !approaching) return;
         controller.round.leave();
+        if(derbySelected) derby.leave();derbySelected=false;
         paperSelected=false;paper.setActive(false);trigger.cancel();held=0;aiming=false;
         approaching=false;
         atCounter=false;
@@ -321,14 +373,13 @@ export function mountBooth(app,controller) {
         recoil=flash=0;
         shotAge=1;
         player.copy(entryPosition);
-        action.hidden=false;
-        action.focus({preventScroll:true});
     }
     on(leave,"click",stepAway);
-    on(action,"click",()=>start(atCounter?paperSelected:false));
-    on(paperAction,"click",()=>start(true));
+    on(cardOk,"click",closeCard);
+    on(document,"pointerlockchange",()=>{looking=document.pointerLockElement===canvas;if(looking)dragging=false;});
     on(window,"keydown",e=>{
-        if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
+        if(briefing) {if(e.code==="Escape")stepAway();return;}
+        if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
         if(paperSelected && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {paper.setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
         if(!paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
@@ -362,9 +413,10 @@ export function mountBooth(app,controller) {
         }
         if((e.buttons??0)!==held) buttons(e);
         aim(e);
-        if(dragging && !approaching && !atCounter) {
-            panYaw-=e.movementX*.005;
-            panPitch=Math.max(-.72,Math.min(.72,panPitch-e.movementY*.004));
+        if((looking||dragging) && !approaching && !atCounter && !briefing) {
+            const k=looking?.0022:.003;
+            panYaw=(panYaw+e.movementX*k)%(2*Math.PI);
+            panPitch=Math.max(-1.2,Math.min(1.2,panPitch-e.movementY*k));
         }
     });
     on(canvas,"contextmenu",e=>e.preventDefault());
@@ -376,6 +428,9 @@ export function mountBooth(app,controller) {
     on(canvas,"pointercancel",()=>{trigger.cancel();held=0;aiming=false;dragging=false;});
     function primary(e) {
         if(!atCounter && !approaching && ready) {
+            if(briefing || looking) return;
+            // Click to take the mouse for free look; dragging still works where pointer lock is refused.
+            lockLook();
             dragging=true;
             if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
             return;
@@ -383,6 +438,7 @@ export function mountBooth(app,controller) {
         if(!isPlaying()) return;
         audio.unlock();
         aim(e);
+        if(derbySelected)return;
         if(paperSelected) {
 
             if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
@@ -450,48 +506,65 @@ export function mountBooth(app,controller) {
         gun.setPosition(pivot.clone().add(pivot.clone().sub(placed)));
     }
     const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
+    // Walkable lot: an oval inside the ring of outer pavilions, with booths, rides and props as blockers.
+    const blockCircles=[[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[20.5,8.5,3.7],[-14,9.5,1.9],
+        [16,6,.45],[-16,6,.45],[16,13,.45],[-16,13,.45],[16,-5.5,.45],[-16,-5.5,.45]];
+    // [x0,x1,z0,z1]: the three game booths along the midway, and the neighbouring stands.
+    const blockBoxes=[[-17.6,17.6,-60,3.9],[-25.4,-18.6,-60,4.95],[17.6,24.4,-6,1.9],[15.9,22.1,-15.2,-6.6],[-20.1,-13.9,-13.2,-4.8]];
+    function collideWalker(p) {
+        const ex=p.x/25, ez=(p.z-4)/21, r=Math.hypot(ex,ez);
+        if(r>1){p.x=p.x/r;p.z=4+(p.z-4)/r;}
+        for(const [x,z,rad] of blockCircles) {
+            const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
+            if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}
+        }
+        for(const [x0,x1,z0,z1] of blockBoxes) {
+            if(p.x>x0&&p.x<x1&&p.z>z0&&p.z<z1) {
+                const push=[[p.x-x0,"x",x0],[x1-p.x,"x",x1],[p.z-z0,"z",z0],[z1-p.z,"z",z1]].sort((a,b)=>a[0]-b[0])[0];
+                p[push[1]]=push[2];
+            }
+        }
+    }
+    // A native cursor remains aligned with the pointer between rendered frames.
+    const waterCursor='url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27%232b3134%27 stroke-width=%273%27/%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.5%27/%3E%3C/svg%3E") 9 9, crosshair';
     function frame(dt) {
         paper.tick(dt);
         const r=controller.round, playing=isPlaying();
         if(paperSelected && playing) trigger.move(performance.now(),cursor.x,cursor.y);
-        const focusX=paperSelected?stallX:atCounter||approaching?0:Math.max(0,Math.min(stallX,player.x-3.1));
+        const focusX=derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
         ads+=((aiming&&!r.reloadLeft?1:0)-ads)*Math.min(1,dt*11);
         if(ads<.001) ads=0;else if(ads>.999) ads=1;
         if(approaching) {
-            panYaw*=Math.exp(-dt*7);
-            panPitch*=Math.exp(-dt*7);
-            const destination=new Vec3(focusX,1.72,4.3), delta=destination.clone().sub(player);
-            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;beginRound();}
+
+
+            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,4.3), delta=destination.clone().sub(player);
+            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
-        } else if(!playing && !atCounter && ready) {
+        } else if(!playing && !atCounter && ready && !briefing) {
+            // Walk where you look: W/S along the facing, A/D strafe, anywhere on the lot.
             const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
             const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"));
-            const speed=dt*4/Math.max(1,Math.hypot(dx,dz));
-            player.x=Math.max(-6,Math.min(stallX+2,player.x+dx*speed));
-            player.z=Math.max(3.9,Math.min(18,player.z+dz*speed));
-            for(const [x,z] of [[-3.85,5.16],[stallX-3.86,4.97]]) {
-                const dx=player.x-x,dz=player.z-z,distance=Math.hypot(dx,dz);
-                if(distance<.73) {
-                    player.x=x+(distance ? dx/distance : 0)*.73;
-                    player.z=z+(distance ? dz/distance : 1)*.73;
-                }
-            }
-            if(dx||dz)walkingTime+=dt*9;
+            const run=keys.has("ShiftLeft")||keys.has("ShiftRight") ? 6.5 : 4;
+            const speed=dt*run/Math.max(1,Math.hypot(dx,dz));
+            player.x+=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*speed;
+            player.z+=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*speed;
+            collideWalker(player);
+            if(dx||dz)walkingTime+=dt*(run>4?12:9);
         }
-        camera.setPosition(player.x,player.y+(atCounter?0:.026*Math.sin(walkingTime)),player.z);
-        if(paperSelected && atCounter) camera.lookAt(stallX,targetY,paper.sheetZ);
+        camera.setPosition(player.x,player.y,player.z);
+        if(derbySelected && atCounter) camera.lookAt(derbyX-.73*ads,2.25-.77*ads,-3.5+1.704*ads);
+        else if(paperSelected && atCounter) camera.lookAt(stallX,targetY,paper.sheetZ);
         else if(ads>0) {
             // Leaning into the sights: the view drifts toward the aimed point so the bead stays near centre.
             const reach=6.9, half=Math.tan(camera.camera.fov*Math.PI/360)*reach;
             camera.lookAt(focusX+(cursor.x-.5)*2*half*aspect*.55*ads,2.14-(cursor.y-.5)*2*half*.5*ads,-3.15);
         } else camera.lookAt(focusX,atCounter?2.14:2.72,atCounter&&!paperSelected?-3.15:0);
-        if(!atCounter && (panYaw || panPitch)) {
-            const dir=camera.forward, yaw=Math.atan2(dir.x,-dir.z)-panYaw;
-            const pitch=Math.asin(dir.y)+panPitch;
-            camera.lookAt(player.x+Math.sin(yaw)*Math.cos(pitch),camera.getPosition().y+Math.sin(pitch),player.z-Math.cos(yaw)*Math.cos(pitch));
+        if(!atCounter && !approaching) {
+            const horizontal=Math.cos(panPitch);
+            camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
         }
         chaseTime=(chaseTime+dt)%1.55;
         for(const [phase,mat] of bulbs) {
@@ -499,7 +572,12 @@ export function mountBooth(app,controller) {
             mat.emissiveIntensity=steadyLights.matches ? 2.4 : .52+4.4*wave*wave;
             mat.update();
         }
-        camera.camera.fov=Math.min(96,Math.max(atCounter?47:50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : .4)*ads);
+        camera.camera.fov=Math.min(96,Math.max(atCounter?(derbySelected?55:47):50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : derbySelected ? .61 : .4)*ads);
+        if(derbySelected && atCounter){
+            const eye=camera.getPosition();const ray=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8).sub(eye).normalize();
+            derby.update(dt,eye,ray,!!(held&1));
+        }
+        audio.water(derbySelected&&atCounter&&derby.state==="playing"&&derby.spraying,derby.onTarget,derby.progress);
         const elapsed=(r.rules.duration-(r.remaining??r.rules.duration));
         for(const duck of ducks) {
             const extent=layout.turnX, span=2*extent;
@@ -519,7 +597,7 @@ export function mountBooth(app,controller) {
         }
         const clearAds=paperSelected && !adsGun.checked;
         adsOption.hidden=!ready || ((atCounter || approaching) && !paperSelected);
-        gun.enabled=playing && !(clearAds && ads>.82);
+        gun.enabled=playing && !derbySelected && !(clearAds && ads>.82);
         const gunScale=paperSelected ? .75-.675*ads : .75;
         gun.setLocalScale(gunScale,gunScale,gunScale);
         if(playing) {
@@ -529,7 +607,7 @@ export function mountBooth(app,controller) {
             const ray=aimPoint.sub(origin);
             aimPoint.mulScalar(((paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
             walkingTime+=dt*1.7;
-            poseGun(origin,aimPoint,r.reloadLeft?1:0);
+            if(!derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
             sight.style.opacity=String(clearAds ? 1 : 1-ads);
             scope.style.opacity=String(ads);
@@ -540,18 +618,22 @@ export function mountBooth(app,controller) {
         shotAge+=dt;
         bead.enabled=playing && shotAge<.085;
         if(bead.enabled) bead.setPosition(new Vec3().lerp(shotFrom,shotTo,shotAge/.085));
-        canvas.style.cursor=playing?"none":dragging?"grabbing":"grab";
-        sight.hidden=!playing;scope.hidden=!playing;hud.hidden=!playing;action.hidden=playing||approaching||!ready||(paperSelected && paper.phase==="returning");
-        message.hidden=playing;
+        canvas.style.cursor=playing?(derbySelected?waterCursor:"none"):dragging?"grabbing":"grab";
+        sight.hidden=!playing||derbySelected;scope.hidden=!playing||derbySelected;hud.hidden=!playing;
+        message.hidden=playing||!!briefing;
+        reticle.hidden=!looking||atCounter||approaching||!!briefing;
         leave.hidden=!atCounter && !approaching;
-        paperAction.hidden=action.hidden||atCounter||!paper.ready;
-        set(hud,paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% cleared",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
+        // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
+        const nearBooth=player.z<5.3 && [derbyX,0,stallX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
+        const showWalkup=ready && nearBooth && !atCounter && !approaching && !briefing;
+        if(showWalkup) set(walkupBooth,player.x<derbyX/2?"Splash & Dash":nearestPaper()?"Paper Punch":"Mallard Lake");
+        walkup.hidden=!showWalkup;
+        set(hud,derbySelected && playing ? derby.hud : paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% cleared",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
         if(!ready)return;
-        set(prompt,paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
-            (paper.percent===100?paper.targetName+" cleared!":"Magazine empty")+" · "+paper.score+" pts · "+paper.percent+"% cleared · "+paper.seconds.toFixed(1)+"s · "+paper.used+" BBs used · "+paper.ammo+" left":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
-            (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best:
-            "WASD to walk · Drag to look around · E to play "+(nearestPaper()?"Paper Punch":"Mallard Lake")+" · M music");
-        set(action,atCounter?"Play again":"Mallard Lake");
+        set(prompt,derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
+            (paper.percent===100?paper.targetName+" cleared!":"Magazine empty")+" · "+paper.score+" pts · "+paper.percent+"% cleared · "+paper.seconds.toFixed(1)+"s · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
+            (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
+            (looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(player.x<derbyX/2?"Splash & Dash":nearestPaper()?"Paper Punch":"Mallard Lake")+" · M music");
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
@@ -561,12 +643,17 @@ export function mountBooth(app,controller) {
     };
     const handle=app.on("update",frame);
     frame(0);
+    showCard("welcome");
     return ()=>{
-        handle.off();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
+        handle.off();derby.destroy();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
         optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };
 }
+
+
+
+
 
 
 
