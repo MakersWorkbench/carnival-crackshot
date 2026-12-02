@@ -7,18 +7,60 @@ export const derbyX=-12;
 export const playerLane=2;
 const targetZ=-1.796;
 const laneX=i=>(i-2.5)*1.46;
+// LED-lit water: each lane's stream slowly cycles through the colour wheel. Set false for plain water.
+const LED_WATER=true;
+const plateRadius=.35, gravity=9.8, dropsPerLane=36;
+function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1));};return [f(5),f(3),f(1)];}
 
 export function mountDerby(app,world,group,solid) {
     const booth=group(world,"Lobster Derby");booth.setPosition(derbyX,0,0);
     const asset=new Asset("Lobster Derby","container",{url:modelUrl,filename:"lobster-derby.glb"});
-    const water=new StandardMaterial();water.diffuse.fromString("#8bdaec");water.emissive.set(.09,.27,.32);water.gloss=.93;water.specular.set(.95,.98,1);water.cull=0;water.update();
+    function waterMaterial(){const m=new StandardMaterial();m.diffuse.fromString("#8bdaec");m.emissive.set(.09,.27,.32);m.gloss=.93;m.specular.set(.95,.98,1);m.cull=0;m.update();return m;}
     const lanes=Array.from({length:6},(_,i)=>{
+        const water=waterMaterial();
         const stream=group(world,"Lane "+(i+1)+" water jet");
         const draw=waterJet(app.graphicsDevice,stream,water);
         const splash=solid(world,"Lane "+(i+1)+" splash","sphere",water,[0,0,0],[.05,.04,.016]);
+        splash.render.castShadows=false;
+        // Pooled droplets thrown off the plate where the stream strikes it.
+        const drops=Array.from({length:dropsPerLane},(_,d)=>{
+            const e=solid(world,"Lane "+(i+1)+" droplet "+d,"sphere",water,[0,0,0],[.01,.01,.01]);
+            e.render.castShadows=false;e.enabled=false;
+            return {e,p:new Vec3(),v:new Vec3(),life:0,size:.01};
+        });
         stream.enabled=splash.enabled=false;
-        return {stream,splash,draw,impact:new Vec3(),distance:0,phase:0};
+        return {water,stream,splash,draw,drops,next:0,owed:0,impact:new Vec3(),distance:0,phase:0};
     });
+    function tint(time){
+        if(!LED_WATER)return;
+        lanes.forEach((lane,i)=>{
+            const [r,g,b]=hsv((time*.07+i/6)%1,.75,1);
+            lane.water.diffuse.set(.45+.5*r,.45+.5*g,.45+.5*b);
+            lane.water.emissive.set(.42*r,.42*g,.42*b);
+            lane.water.update();
+        });
+    }
+    function spray(lane,at,count){
+        for(let n=0;n<count;n++){
+            const d=lane.drops[lane.next];lane.next=(lane.next+1)%lane.drops.length;
+            const angle=Math.random()*Math.PI*2,speed=.7+Math.random()*1.6;
+            d.p.copy(at);d.p.z+=.02;
+            d.v.set(Math.cos(angle)*speed,Math.abs(Math.sin(angle))*speed*.8+.4,.35+Math.random()*1.1);
+            d.life=.4+Math.random()*.3;d.size=.014+Math.random()*.014;
+            d.e.enabled=true;
+        }
+    }
+    function fall(dt){
+        for(const lane of lanes)for(const d of lane.drops){
+            if(!d.e.enabled)continue;
+            d.life-=dt;
+            if(d.life<=0||d.p.y<.95){d.e.enabled=false;continue;}
+            d.v.y-=gravity*dt;d.p.add(d.v.clone().mulScalar(dt));
+            d.e.setPosition(d.p);
+            // Stretched along its motion a little, shrinking as it fades.
+            const s=d.size*Math.min(1,d.life*3);d.e.setLocalScale(s,s*1.5,s);
+        }
+    }
     let prize;
     let ready=false,state="idle",elapsed=0,winner=-1,prizes=0,spraying=false,onTarget=false;
     asset.once("load",()=>{
@@ -32,7 +74,7 @@ export function mountDerby(app,world,group,solid) {
         ready=true;
     });
     app.assets.add(asset);app.assets.load(asset);
-    function stop(){for(const lane of lanes)lane.stream.enabled=lane.splash.enabled=false;}
+    function stop(){for(const lane of lanes){lane.stream.enabled=lane.splash.enabled=false;lane.owed=0;}}
     function reset(){
         if(prize)prize.enabled=false;
         stop();elapsed=0;winner=-1;spraying=onTarget=false;
@@ -58,7 +100,9 @@ export function mountDerby(app,world,group,solid) {
         start(){reset();state="playing";},leave(){reset();prizes=0;state="idle";},
         update(dt,eye,ray,held){
             spraying=onTarget=false;
+            fall(dt);
             if(state!=="playing")return;
+            tint(elapsed);
             const prior=elapsed;elapsed+=dt;
             const step=Math.max(0,elapsed-Math.max(3,prior));
             if(!step)return;
@@ -81,14 +125,21 @@ export function mountDerby(app,world,group,solid) {
                 aim.copy(desired);
                 const delta=aim.clone().sub(lane.gun.getPosition());
                 lane.gun.lookAt(aim);const on=i!==playerLane||held;
-                lane.stream.enabled=lane.splash.enabled=on;
+                const off=Math.hypot(aim.x-derbyX-cx,aim.y-cy);
+                const hit=on && off<=hitRadius;
+                // Through the hole the water passes clean; on the plate it bursts into droplets.
+                lane.stream.enabled=on;lane.splash.enabled=on&&!hit;
+                if(on && !hit){
+                    lane.owed+=dt*(off<=plateRadius?60:20);
+                    const count=Math.floor(lane.owed);lane.owed-=count;
+                    spray(lane,aim,count);
+                }
                 if(on){
                     const muzzle=lane.gun.getPosition().clone().add(delta.clone().normalize().mulScalar(.53));
                     lane.draw(muzzle,aim,time);
                     lane.splash.setPosition(aim);
                     const size=.035+.017*Math.sin(elapsed*41+i);lane.splash.setLocalScale(size,size,.02);
                 }
-                const hit=on && Math.hypot(aim.x-derbyX-cx,aim.y-cy)<=hitRadius;
                 lane.hit=hit;
                 if(i===playerLane){spraying=on;onTarget=hit;}
                 return hit ? raceSpeed : 0;
@@ -100,7 +151,7 @@ export function mountDerby(app,world,group,solid) {
                 lane.racer.setLocalPosition(-3.9+7.4*lane.distance,4.05-i*.42,-4.11);});
             if(winner>=0){state="results";if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
         },
-        destroy(){stop();asset.off();app.assets.remove(asset);asset.unload();water.destroy();}
+        destroy(){stop();asset.off();app.assets.remove(asset);asset.unload();lanes.forEach(lane=>lane.water.destroy());}
     };
 }
 

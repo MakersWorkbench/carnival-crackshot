@@ -135,7 +135,7 @@ export function mountBooth(app,controller) {
         ink:"#291c22",coat:"#3a5f60",glove:"#ead6ad"
     }).map(([key,value])=>[key,finish(key,value)]));
     const camera=group(world,"Player camera");
-    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:105,clearColor:new Color(.25,.17,.24)});
+    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:160,clearColor:new Color(.25,.17,.24)});
     const optics = new CameraFrame(app, camera.camera);
     optics.rendering.toneMapping = TONEMAP_ACES2;
     optics.rendering.samples = 1;
@@ -167,10 +167,12 @@ export function mountBooth(app,controller) {
     const sun=group(world,"Last light from the midway");
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
-    for(const [x,z] of [[20.5,8.5],[-14,9.5]]) {
-        const lantern=group(world,"Midway practical "+x);
-        lantern.setLocalPosition(x,3.05,z+1.05);
-        lantern.addComponent("light",{type:"omni",color:new Color(1,.84,.63),range:6,intensity:2.0});
+    // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue.
+    for(const [x,y,z,range,intensity] of [[0,3.05,18.6,6,2],[-26.5,3.05,13.55,6,2],
+        [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
+        const lantern=group(world,"Midway practical "+x+" "+z);
+        lantern.setLocalPosition(x,y,z);
+        lantern.addComponent("light",{type:"omni",color:new Color(1,.84,.63),range,intensity});
     }
     for(const x of [-3,3]) {
         const fill=group(world,"Booth reflector "+x);
@@ -189,8 +191,8 @@ export function mountBooth(app,controller) {
         ["Frontage right", 3.7, 3.5, 4.1, 6.8, 1.75],
         ["Stage reflector", 0, 3.2, -.5, 7.5, 1.75],
         ["Marquee reflector", 0, 6, 3.55, 5.8, .76],
-        ["Prize case left", -5.45, 3.9, 1.8, 3.3, 1.4],
-        ["Prize case right", 5.45, 3.9, 1.8, 3.3, 1.4]
+        ["Prize case left", -5.72, 3.9, 2.15, 3.3, 1.4],
+        ["Prize case right", 5.72, 3.9, 2.15, 3.3, 1.4]
     ]) {
         const light = group(world, name);
         light.setLocalPosition(x,y,z);
@@ -507,14 +509,17 @@ export function mountBooth(app,controller) {
         gun.setPosition(pivot.clone().add(pivot.clone().sub(placed)));
     }
     const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
-    // Walkable lot: an oval inside the ring of outer pavilions, with booths, rides and props as blockers.
-    const blockCircles=[[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[20.5,8.5,3.7],[-14,9.5,1.9],
-        [16,6,.45],[-16,6,.45],[16,13,.45],[-16,13,.45],[16,-5.5,.45],[-16,-5.5,.45]];
-    // [x0,x1,z0,z1]: the three game booths along the midway, and the neighbouring stands.
-    const blockBoxes=[[-17.6,17.6,-60,3.9],[-25.4,-18.6,-60,4.95],[17.6,24.4,-6,1.9],[15.9,22.1,-15.2,-6.6],[-20.1,-13.9,-13.2,-4.8]];
+    // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
+    // Circles: counter stools, carousel, balloon cart, hay bales and the festoon masts.
+    const crossMasts=[-36.6,-30.2,-23.8,-17.5,-5.8,5.8,17.5,23.8,30.2,36.6];
+    const blockCircles=[[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[0,22.2,3.7],[-26.5,12.5,1.9],
+        [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
+        ...crossMasts.map(x=>[x,4.15,.3]),...[...crossMasts,-11.65,11.65].map(x=>[x,17.35,.3])];
+    // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60]];
     function collideWalker(p) {
-        const ex=p.x/25, ez=(p.z-4)/21, r=Math.hypot(ex,ez);
-        if(r>1){p.x=p.x/r;p.z=4+(p.z-4)/r;}
+        p.x=Math.max(-38,Math.min(38,p.x));
+        p.z=Math.max(-9,Math.min(21.5,p.z));
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
             if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}
@@ -642,6 +647,7 @@ export function mountBooth(app,controller) {
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
+        player,derby,
         app
     };
     const handle=app.on("update",frame);

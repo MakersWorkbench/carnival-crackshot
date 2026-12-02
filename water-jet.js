@@ -18,10 +18,10 @@ export function waterJet(device,entity,material) {
         const length=Math.hypot(dx,dz);
         const sideX=-dz/length,sideZ=dx/length;
         for(let row=0;row<=segments;row++) {
-            const u=row/segments, rise=.075*4*u*(1-u);
-            const slope=dy+.30*(1-2*u), norm=Math.hypot(length,slope);
+            const u=row/segments, rise=.048*4*u*(1-u);
+            const slope=dy+.19*(1-2*u), norm=Math.hypot(length,slope);
             const upX=-slope*dx/(norm*length),upY=length/norm,upZ=-slope*dz/(norm*length);
-            const radius=.0105*(1-.21*u)*(1+.045*Math.sin(15*u-10*time));
+            const radius=.0135*(1-.18*u)*(1+.07*Math.sin(22*u-18*time));
             for(let col=0;col<sides;col++){
                 const theta=2*Math.PI*col/sides,c=Math.cos(theta),s=Math.sin(theta);
                 const nx=sideX*c+upX*s,ny=upY*s,nz=sideZ*c+upZ*s;
