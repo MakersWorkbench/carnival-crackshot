@@ -1,3 +1,5 @@
+import { PaperTrigger, paperStroke } from "./paper-trigger.mjs";
+import { mountPaperStall, stallX, targetY, targetZ, sheetWidth } from "./paper-stall.js";
 import { gallerySound } from "./gallery-sound.js";
 import {
     Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
@@ -176,6 +178,10 @@ export function mountBooth(app,controller) {
     }
     // The concealed footlights wash the painted panels and the lamp housings.
     for (const [name,x,y,z,range,intensity] of [
+        ["Paper Punch ceiling wash", stallX, 3.95, -.18, 7.5, 4.5],
+        ["Heart lane footlight", stallX-3.25, 2.7, -1.85, 4.8, 3.25],
+        ["Bolt lane footlight", stallX+3.25, 2.7, -1.85, 4.8, 3.25],
+        ["Paper Punch marquee reflector", stallX, 4.6, 4.8, 6.4, 3.75],
         ["Frontage left", -3.2, 2.6, 4.3, 6.8, 2.15],
         ["Frontage right", 3.7, 3.5, 4.1, 6.8, 1.75],
         ["Stage reflector", 0, 3.2, -.5, 7.5, 1.75],
@@ -200,6 +206,7 @@ export function mountBooth(app,controller) {
     let panYaw=0, panPitch=0, dragging=false, aiming=false, ads=0;
     const gun=group(camera,"Held gallery BB gun");
     gun.setLocalScale(.75,.75,.75);
+    const paper=mountPaperStall(app,world,gun,group,solid);
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
     const shotFrom=new Vec3(), shotTo=new Vec3();
@@ -281,16 +288,33 @@ export function mountBooth(app,controller) {
     });
     model.once("error",()=>{prompt.textContent="The midway model could not load. Refresh to retry.";});
     app.assets.add(model); app.assets.load(model);
-    function start() {
-        if(!ready || approaching || controller.round.phase==="playing") return;
+    let paperSelected=false;
+    const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
+    const adsPreference="carnival-crackshot.paper.showGunInAds";
+    try {adsGun.checked=localStorage.getItem(adsPreference)!=="false";} catch {}
+    on(adsGun,"change",()=>{
+        try {localStorage.setItem(adsPreference,String(adsGun.checked));} catch {}
+    });
+    const trigger=new PaperTrigger(firePaper,paperSweep);
+    const paperAction=ui.getElementById("paper-action");
+    const nearestPaper=()=>player.x>stallX/2;
+    const isPlaying=()=>atCounter && (paperSelected?paper.phase:controller.round.phase)==="playing";
+    function beginRound() {
+        trigger.cancel();held=0;
+        if(paperSelected) paper.start();
+        else app.fire("crackshot:start");
+    }
+    function start(choosePaper=atCounter?paperSelected:nearestPaper()) {
+        if(!ready || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
         audio.unlock();
         dragging=false;
-        if(!atCounter) {entryPosition.copy(player);approaching=true;return;}
-        app.fire("crackshot:start");
+        if(!atCounter) {paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;return;}
+        beginRound();
     }
     function stepAway() {
         if (!atCounter && !approaching) return;
         controller.round.leave();
+        paperSelected=false;paper.setActive(false);trigger.cancel();held=0;aiming=false;
         approaching=false;
         atCounter=false;
         keys.clear();
@@ -301,11 +325,13 @@ export function mountBooth(app,controller) {
         action.focus({preventScroll:true});
     }
     on(leave,"click",stepAway);
-    on(action,"click",start);
+    on(action,"click",()=>start(atCounter?paperSelected:false));
+    on(paperAction,"click",()=>start(true));
     on(window,"keydown",e=>{
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
-        if(e.code==="KeyR") app.fire("crackshot:reload");
+        if(paperSelected && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {paper.setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
+        if(!paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
         if(e.code==="KeyM" && !e.repeat) audio.toggleMusic();
         if(e.code==="Escape") stepAway();
     });
@@ -319,12 +345,21 @@ export function mountBooth(app,controller) {
     let held=0;
     function buttons(e) {
         const now=e.buttons??0, pressed=now&~held;
+        if((held&1) && !(now&1) && paperSelected) {
+            aim(e);trigger.move(e.timeStamp,cursor.x,cursor.y);trigger.release();
+        }
         held=now;
-        if(pressed&2){aiming=controller.round.phase==="playing";aim(e);}
+        if(pressed&2){aiming=isPlaying();aim(e);}
         if(!(now&2)) aiming=false;
         if(pressed&1) primary(e);
     }
     on(canvas,"pointermove",e=>{
+        if(paperSelected && isPlaying()) {
+            const bounds=canvas.getBoundingClientRect();
+            const samples=e.getCoalescedEvents?.() ?? [];
+            for(const sample of samples) trigger.move(sample.timeStamp,(sample.clientX-bounds.left)/bounds.width,(sample.clientY-bounds.top)/bounds.height);
+            trigger.move(e.timeStamp,(e.clientX-bounds.left)/bounds.width,(e.clientY-bounds.top)/bounds.height);
+        }
         if((e.buttons??0)!==held) buttons(e);
         aim(e);
         if(dragging && !approaching && !atCounter) {
@@ -334,19 +369,26 @@ export function mountBooth(app,controller) {
     });
     on(canvas,"contextmenu",e=>e.preventDefault());
     on(window,"pointerup",buttons);
-    on(window,"blur",()=>{aiming=false;held=0;});
+    on(window,"blur",()=>{aiming=false;held=0;trigger.cancel();});
     on(canvas,"pointerup",()=>dragging=false);
     on(canvas,"lostpointercapture",()=>dragging=false);
     on(canvas,"pointerdown",buttons);
+    on(canvas,"pointercancel",()=>{trigger.cancel();held=0;aiming=false;dragging=false;});
     function primary(e) {
         if(!atCounter && !approaching && ready) {
             dragging=true;
-            canvas.setPointerCapture(e.pointerId);
+            if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
             return;
         }
-        if(controller.round.phase!=="playing") return;
+        if(!isPlaying()) return;
         audio.unlock();
         aim(e);
+        if(paperSelected) {
+
+            if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
+            trigger.press(paper.mode,e.timeStamp,cursor.x,cursor.y);
+            return;
+        }
         const r=controller.round;
         if(!r.loaded || r.reloadLeft) return;
         const end=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,12);
@@ -365,9 +407,29 @@ export function mountBooth(app,controller) {
         gun.getWorldTransform().transformPoint(new Vec3(0,0,-.69),shotFrom);
         shotAge=0;
     }
+    function paperSweep(x0,y0,x1,y1) {
+        if(x0===x1 && y0===y1) return null;
+        const eye=camera.getPosition();
+        function onSheet(x,y) {
+            const ray=camera.camera.screenToWorld(x*canvas.clientWidth,y*canvas.clientHeight,8).sub(eye);
+            const t=(paper.sheetZ-eye.z)/ray.z;
+            return [(eye.x+t*ray.x-stallX)/sheetWidth+.5,.5-(eye.y+t*ray.y-targetY)/sheetWidth];
+        }
+        return paperStroke(...onSheet(x0,y0),...onSheet(x1,y1));
+    }
+    let lastPaperSound=-Infinity;
+    function firePaper(x,y) {
+        if(!isPlaying()) {trigger.cancel();return;}
+        const origin=camera.getPosition();
+        const end=camera.camera.screenToWorld(x*canvas.clientWidth,y*canvas.clientHeight,8);
+        targetHit=paper.fire(origin,end.sub(origin).normalize(),2*(origin.z-paper.sheetZ)*Math.tan(camera.camera.fov*Math.PI/360)/canvas.clientHeight);
+        recoil=1;flash=.12;
+        const now=performance.now();
+        if(now-lastPaperSound>32) {audio.fire(false);lastPaperSound=now;}
+    }
     // Gun-entity-local anchor points (before the 0.75 entity scale): the butt plate
     // and the rear sight notch, which lies on the sight line through the bead.
-    const buttAnchor=new Vec3(0,-.101,.29), sightAnchor=new Vec3(0,.040,-.012);
+    const buttAnchor=new Vec3(0,-.101,.29), sightAnchor=new Vec3(0,.040,-.012), paperSightAnchor=new Vec3(0,.0445,-.012);
     const shoulder=new Vec3(.15,-.205,-.2), pivot=new Vec3(), shoulderWorld=new Vec3(), eyeDir=new Vec3(), hipDir=new Vec3(), anchor=new Vec3(), placed=new Vec3();
     function poseGun(eye,target,reloading) {
         const sway=(1-.9*ads)*.0035;
@@ -379,7 +441,7 @@ export function mountBooth(app,controller) {
         // Hip: pivot on the shoulder. Sights: pivot on a point 0.27 m along the eye ray.
         pivot.copy(eye).add(eyeDir.clone().mulScalar(.27)).lerp(shoulderWorld,pivot,ads);
         pivot.sub(dir.clone().mulScalar(recoil*(.03+.01*ads)));
-        anchor.lerp(buttAnchor,sightAnchor,ads);
+        anchor.lerp(buttAnchor,paperSelected ? paperSightAnchor : sightAnchor,ads);
         gun.setPosition(pivot);
         gun.lookAt(pivot.x+dir.x,pivot.y+dir.y,pivot.z+dir.z);
         gun.rotateLocal(recoil*(4-2*ads),0,0);
@@ -389,39 +451,43 @@ export function mountBooth(app,controller) {
     }
     const set=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
     function frame(dt) {
-        const r=controller.round, playing=r.phase==="playing";
+        paper.tick(dt);
+        const r=controller.round, playing=isPlaying();
+        if(paperSelected && playing) trigger.move(performance.now(),cursor.x,cursor.y);
+        const focusX=paperSelected?stallX:atCounter||approaching?0:Math.max(0,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
         ads+=((aiming&&!r.reloadLeft?1:0)-ads)*Math.min(1,dt*11);
-        if(ads<.001) ads=0;
+        if(ads<.001) ads=0;else if(ads>.999) ads=1;
         if(approaching) {
             panYaw*=Math.exp(-dt*7);
             panPitch*=Math.exp(-dt*7);
-            const destination=new Vec3(0,1.72,4.3), delta=destination.clone().sub(player);
-            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;app.fire("crackshot:start");}
+            const destination=new Vec3(focusX,1.72,4.3), delta=destination.clone().sub(player);
+            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;beginRound();}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
         } else if(!playing && !atCounter && ready) {
             const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"));
             const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"));
             const speed=dt*4/Math.max(1,Math.hypot(dx,dz));
-            player.x=Math.max(-6,Math.min(6,player.x+dx*speed));
+            player.x=Math.max(-6,Math.min(stallX+2,player.x+dx*speed));
             player.z=Math.max(3.9,Math.min(18,player.z+dz*speed));
-            const easelDx=player.x+3.85, easelDz=player.z-5.16;
-            const easelDistance=Math.hypot(easelDx,easelDz);
-            if(easelDistance<.73) {
-                const push=.73/Math.max(easelDistance,.001);
-                player.x=-3.85+easelDx*push;
-                player.z=5.16+easelDz*push;
+            for(const [x,z] of [[-3.85,5.16],[stallX-3.86,4.97]]) {
+                const dx=player.x-x,dz=player.z-z,distance=Math.hypot(dx,dz);
+                if(distance<.73) {
+                    player.x=x+(distance ? dx/distance : 0)*.73;
+                    player.z=z+(distance ? dz/distance : 1)*.73;
+                }
             }
             if(dx||dz)walkingTime+=dt*9;
         }
         camera.setPosition(player.x,player.y+(atCounter?0:.026*Math.sin(walkingTime)),player.z);
-        if(ads>0) {
+        if(paperSelected && atCounter) camera.lookAt(stallX,targetY,paper.sheetZ);
+        else if(ads>0) {
             // Leaning into the sights: the view drifts toward the aimed point so the bead stays near centre.
             const reach=6.9, half=Math.tan(camera.camera.fov*Math.PI/360)*reach;
-            camera.lookAt((cursor.x-.5)*2*half*aspect*.55*ads,2.14-(cursor.y-.5)*2*half*.5*ads,-3.15);
-        } else camera.lookAt(0,atCounter?2.14:2.72,atCounter?-3.15:0);
+            camera.lookAt(focusX+(cursor.x-.5)*2*half*aspect*.55*ads,2.14-(cursor.y-.5)*2*half*.5*ads,-3.15);
+        } else camera.lookAt(focusX,atCounter?2.14:2.72,atCounter&&!paperSelected?-3.15:0);
         if(!atCounter && (panYaw || panPitch)) {
             const dir=camera.forward, yaw=Math.atan2(dir.x,-dir.z)-panYaw;
             const pitch=Math.asin(dir.y)+panPitch;
@@ -433,7 +499,7 @@ export function mountBooth(app,controller) {
             mat.emissiveIntensity=steadyLights.matches ? 2.4 : .52+4.4*wave*wave;
             mat.update();
         }
-        camera.camera.fov=Math.min(96,Math.max(atCounter?47:50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-.4*ads);
+        camera.camera.fov=Math.min(96,Math.max(atCounter?47:50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : .4)*ads);
         const elapsed=(r.rules.duration-(r.remaining??r.rules.duration));
         for(const duck of ducks) {
             const extent=layout.turnX, span=2*extent;
@@ -451,17 +517,21 @@ export function mountBooth(app,controller) {
             const fall=recovery ? Math.min(1,(recovery.duration-recovery.remaining)/.24,recovery.remaining/.22) : 0;
             duck.pivot.setLocalEulerAngles(-88*fall,0,0);
         }
-        gun.enabled=playing;
+        const clearAds=paperSelected && !adsGun.checked;
+        adsOption.hidden=!ready || ((atCounter || approaching) && !paperSelected);
+        gun.enabled=playing && !(clearAds && ads>.82);
+        const gunScale=paperSelected ? .75-.675*ads : .75;
+        gun.setLocalScale(gunScale,gunScale,gunScale);
         if(playing) {
             recoil=Math.max(0,recoil-dt*6);flash=Math.max(0,flash-dt);
             const aimPoint=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8);
             const origin=camera.getPosition();
             const ray=aimPoint.sub(origin);
-            aimPoint.mulScalar((-2.9-origin.z)/ray.z).add(origin);
+            aimPoint.mulScalar(((paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
             walkingTime+=dt*1.7;
             poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
-            sight.style.opacity=String(1-ads);
+            sight.style.opacity=String(clearAds ? 1 : 1-ads);
             scope.style.opacity=String(ads);
             scope.style.setProperty("--x",cursor.x*100+"%");scope.style.setProperty("--y",cursor.y*100+"%");
             sight.className=flash>0 && targetHit?"hit":"";
@@ -471,15 +541,17 @@ export function mountBooth(app,controller) {
         bead.enabled=playing && shotAge<.085;
         if(bead.enabled) bead.setPosition(new Vec3().lerp(shotFrom,shotTo,shotAge/.085));
         canvas.style.cursor=playing?"none":dragging?"grabbing":"grab";
-        sight.hidden=!playing;scope.hidden=!playing;hud.hidden=!playing;action.hidden=playing||approaching||!ready;
+        sight.hidden=!playing;scope.hidden=!playing;hud.hidden=!playing;action.hidden=playing||approaching||!ready||(paperSelected && paper.phase==="returning");
         message.hidden=playing;
         leave.hidden=!atCounter && !approaching;
-        set(hud,playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
+        paperAction.hidden=action.hidden||atCounter||!paper.ready;
+        set(hud,paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% cleared",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
         if(!ready)return;
-        set(prompt,approaching?"Walking to the counter…":r.phase==="results" && atCounter?
+        set(prompt,paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
+            (paper.percent===100?paper.targetName+" cleared!":"Magazine empty")+" · "+paper.score+" pts · "+paper.percent+"% cleared · "+paper.seconds.toFixed(1)+"s · "+paper.used+" BBs used · "+paper.ammo+" left":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best:
-            "WASD to walk · Drag to look around · E to play · M music");
-        set(action,atCounter?"Play again":"Step up to the booth");
+            "WASD to walk · Drag to look around · E to play "+(nearestPaper()?"Paper Punch":"Mallard Lake")+" · M music");
+        set(action,atCounter?"Play again":"Mallard Lake");
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
@@ -490,7 +562,7 @@ export function mountBooth(app,controller) {
     const handle=app.on("update",frame);
     frame(0);
     return ()=>{
-        handle.off();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
+        handle.off();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
         optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

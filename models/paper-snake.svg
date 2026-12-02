@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>snake</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M120 344 C86 320 99 273 145 266 C184 260 223 280 267 292 C315 305 366 301 376 279 C385 257 356 249 326 245 C258 236 201 231 182 198 C161 161 193 123 235 120 C287 116 321 138 355 150 C382 160 406 160 425 151 C448 140 465 141 484 153 L510 162 L501 180 L482 183 C473 200 450 205 430 193 C408 207 374 209 342 198 C298 183 270 171 243 173 C229 174 222 185 236 191 C259 203 309 201 347 208 C415 220 443 253 426 294 C408 338 349 353 291 344 C240 337 190 314 157 316 C144 317 140 325 153 333 C163 339 170 346 173 355 C155 365 136 359 120 344 Z" fill="#b62c2a"/>
+  </g>
+</svg>

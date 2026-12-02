@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>duck</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M108 302 C137 312 170 312 198 305 C184 276 184 240 200 217 C220 187 257 188 281 207 C293 216 302 230 306 243 L356 243 L356 263 L307 275 C302 304 285 331 257 345 C222 363 166 358 133 340 C117 331 109 319 108 302 Z" fill="#b62c2a"/>
+  </g>
+</svg>

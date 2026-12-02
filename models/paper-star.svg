@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>star</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <polygon id="Shootable_silhouette" data-name="Shootable silhouette" points="300,70 350,210 500,210 380,300 425,450 300,360 175,450 220,300 100,210 250,210" fill="#b62c2a"/>
+  </g>
+</svg>

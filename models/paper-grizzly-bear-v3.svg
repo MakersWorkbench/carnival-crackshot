@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>grizzly-bear-v3</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M72 326 C65 311 69 293 83 284 C85 249 106 218 140 205 C175 185 220 181 265 185 C280 155 307 140 335 144 C359 148 375 165 383 187 C394 184 402 188 409 195 C421 188 437 194 441 207 C451 208 458 218 457 228 L483 243 L494 252 L489 270 L466 274 L447 266 C439 285 420 293 399 291 C394 306 388 323 389 343 L399 383 L429 392 L431 406 L370 406 L358 387 L348 350 L307 355 L293 383 L308 396 L306 406 L256 406 L243 392 L248 360 L196 351 L184 384 L200 395 L199 406 L150 406 L138 391 L144 348 L119 341 L107 380 L125 394 L122 406 L74 406 L62 390 L72 345 Z" fill="#b62c2a"/>
+  </g>
+</svg>

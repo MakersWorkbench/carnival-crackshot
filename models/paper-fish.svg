@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>fish</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M90 260 L160 209 L164 239 C207 191 277 175 349 197 L379 165 L401 207 C436 217 466 238 490 260 C466 282 436 303 401 313 L379 355 L349 323 C277 345 207 329 164 281 L160 311 Z" fill="#b62c2a"/>
+  </g>
+</svg>

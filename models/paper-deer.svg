@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>deer</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M183 391 L190 328 C174 312 168 288 171 259 C176 221 208 211 247 216 L318 225 C339 220 349 208 352 185 L357 157 L346 140 L351 113 L363 132 L372 145 L381 110 L385 82 L395 80 L394 122 L388 149 L405 141 L420 118 L428 124 L415 149 L397 162 L398 179 L423 190 L447 191 L448 207 L427 215 L406 211 C402 233 389 253 373 269 L367 332 L379 390 L367 396 L348 344 L343 302 L320 315 L309 395 L296 395 L295 326 L248 325 L235 393 L221 394 L221 323 L207 312 L198 392 Z" fill="#b62c2a"/>
+  </g>
+</svg>

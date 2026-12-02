@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>squirrel</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M110 350 C73 323 81 257 100 223 C124 179 180 157 205 178 C161 176 146 220 155 245 C165 270 186 271 211 268 C216 239 237 220 264 214 L271 191 L288 203 C307 196 330 203 340 220 L359 228 L355 244 L337 247 C331 262 318 270 307 275 L313 309 L354 331 L352 347 L315 348 L289 331 L280 366 L305 379 L301 391 L252 391 L239 374 L246 338 C222 348 201 354 179 350 L168 377 L188 385 L184 396 L135 396 L124 381 Z" fill="#b62c2a"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>mascot-provisional</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M300 85 L339 133 L391 112 L388 168 C428 190 450 230 445 270 C445 338 382 389 300 389 C218 389 155 338 155 270 C150 230 172 190 212 168 L209 112 L261 133 Z" fill="#b62c2a"/>
+  </g>
+</svg>

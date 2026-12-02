@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>horse</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M103 334 C100 310 105 281 121 267 C139 251 169 248 197 251 L290 253 C312 250 326 241 333 219 L344 184 L335 167 L340 143 L353 158 L366 136 L369 161 C384 166 396 181 399 195 L426 210 L450 213 L449 230 L424 237 L403 231 C396 245 383 252 371 260 L371 333 L389 389 L375 394 L348 342 L339 290 L315 310 L303 390 L288 391 L287 325 L227 325 L213 390 L199 391 L198 327 L179 319 L169 359 L183 389 L169 394 L147 364 L149 319 C135 314 126 310 117 303 C104 317 93 327 79 330 Z" fill="#b62c2a"/>
+  </g>
+</svg>

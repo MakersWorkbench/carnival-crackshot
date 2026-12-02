@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>alligator</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M60 285 C92 253 140 254 180 268 C222 224 294 219 350 237 L380 221 L395 240 L423 228 L434 247 L464 239 L480 257 L535 259 L542 281 L498 289 L527 305 L513 318 L468 314 C438 333 411 339 379 338 L392 373 L353 374 L337 342 L242 341 L224 374 L186 374 L200 336 C151 337 101 319 60 285 Z" fill="#b62c2a"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>hog</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M82 298 C80 258 103 230 141 222 C156 190 189 183 215 199 C246 195 277 201 298 210 C328 202 357 208 372 224 L393 211 L401 232 L422 239 L437 256 L470 265 L474 288 L455 297 L424 291 C416 307 403 317 387 322 L388 361 L403 375 L399 389 L357 389 L346 374 L344 336 L225 337 L215 373 L228 381 L225 391 L182 391 L170 377 L176 331 L146 322 L135 372 L147 381 L144 391 L104 391 L95 375 L100 320 Z" fill="#b62c2a"/>
+  </g>
+</svg>

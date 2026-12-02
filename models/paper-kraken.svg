@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>kraken</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M300 118 C252 118 225 154 225 201 C225 224 232 242 245 253 C225 270 214 300 196 329 C183 349 162 347 164 320 C134 341 151 376 185 369 C211 365 225 339 240 317 C223 358 218 406 178 410 C158 412 148 398 149 384 C124 419 155 449 188 443 C231 436 248 401 261 367 L270 447 L295 445 L300 358 L305 445 L330 447 L339 367 C352 401 369 436 412 443 C445 449 476 419 451 384 C452 398 442 412 422 410 C382 406 377 358 360 317 C375 339 389 365 415 369 C449 376 466 341 436 320 C438 347 417 349 404 329 C386 300 375 270 355 253 C368 242 375 224 375 201 C375 154 348 118 300 118 Z" fill="#b62c2a"/>
+  </g>
+</svg>

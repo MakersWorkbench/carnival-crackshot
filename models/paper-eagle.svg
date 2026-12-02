@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="520" viewBox="0 0 600 520">
+  <title>eagle</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect id="Paper" x="0" y="0" width="600" height="520" fill="#f6edd8"/>
+    <path id="Shootable_silhouette" data-name="Shootable silhouette" d="M300 218 C278 195 252 172 224 159 L103 115 L134 158 L84 151 L123 185 L77 183 L130 213 L90 218 L156 241 L202 244 C224 251 239 262 252 276 L268 300 L253 329 L279 317 L300 337 L321 317 L347 329 L332 300 L348 276 C361 262 376 251 398 244 L444 241 L510 218 L470 213 L523 183 L477 185 L516 151 L466 158 L497 115 L376 159 C348 172 322 195 300 218 Z" fill="#b62c2a"/>
+  </g>
+</svg>
