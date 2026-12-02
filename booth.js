@@ -264,7 +264,7 @@ export function mountBooth(app,controller) {
     document.body.append(host);
     const ui=host.attachShadow({mode:"open"});
     ui.innerHTML=controls;
-    const hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
+    const action=ui.getElementById("action"), hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
     const walkup=ui.getElementById("walkup"), walkupBooth=ui.getElementById("walkup-booth");
     const leave=ui.getElementById("leave"), scope=ui.getElementById("scope"), reticle=ui.getElementById("reticle");
     const card=ui.getElementById("card"), cardTitle=ui.getElementById("card-title"), cardTagline=ui.getElementById("card-tagline");
@@ -376,6 +376,7 @@ export function mountBooth(app,controller) {
     }
     on(leave,"click",stepAway);
     on(cardOk,"click",closeCard);
+    on(action,"click",()=>start());
     on(document,"pointerlockchange",()=>{looking=document.pointerLockElement===canvas;if(looking)dragging=false;});
     on(window,"keydown",e=>{
         if(briefing) {if(e.code==="Escape")stepAway();return;}
@@ -628,6 +629,8 @@ export function mountBooth(app,controller) {
         const showWalkup=ready && nearBooth && !atCounter && !approaching && !briefing;
         if(showWalkup) set(walkupBooth,player.x<derbyX/2?"Splash & Dash":nearestPaper()?"Paper Punch":"Mallard Lake");
         walkup.hidden=!showWalkup;
+        // After a round, Play again sits under the results at the counter.
+        action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
         set(hud,derbySelected && playing ? derby.hud : paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% cleared",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
         if(!ready)return;
         set(prompt,derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?

@@ -1,5 +1,5 @@
 import {waterJet} from "./water-jet.js";
-import {createWander,createRival,hitRadius,raceSpeed} from "./derby-motion.mjs";
+import {createWander,createRival,hitRadius,raceSpeed,separate} from "./derby-motion.mjs";
 import { Asset, StandardMaterial, Vec3 } from "playcanvas";
 import modelUrl from "./models/lobster-derby.glb?url";
 
@@ -62,9 +62,10 @@ export function mountDerby(app,world,group,solid) {
             const prior=elapsed;elapsed+=dt;
             const step=Math.max(0,elapsed-Math.max(3,prior));
             if(!step)return;
+            const time=elapsed-3;
+            lanes.forEach(lane=>lane.wander.step(step,time,lane.hit));
+            separate(lanes.map(lane=>lane.wander),1.46);
             const speeds=lanes.map((lane,i)=>{
-                const time=elapsed-3;
-                lane.wander.step(step,time,lane.hit);
                 const cx=laneX(i)+lane.wander.x;
                 const cy=1.48+lane.wander.y;
                 lane.target.setLocalPosition(cx,cy,targetZ);

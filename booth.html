@@ -56,7 +56,7 @@ button:focus-visible{outline:3px solid white}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.marquee,#card,#walkup{animation:none}}
 </style>
-<div id="message"><p id="prompt" role="status">Opening the midway…</p></div>
+<div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Play again</button></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
 <div id="walkup" hidden aria-live="polite"><div class="press">Press <kbd>E</kbd> to play</div><div class="booth" id="walkup-booth"></div></div>
