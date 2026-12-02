@@ -281,9 +281,11 @@ export function mountBooth(app,controller) {
             rules:[["LMB","Fire the BB gun at a passing duck"],["RMB","Hold to aim down the sights"],["R","Reload: six BBs a load, 24 in all"],
                    ["Score","Bottom row 10, then 20, 30 and 40 up top. 45 seconds on the clock"]],
             fine:"Esc steps away from the counter."},
-        paper:{title:"Paper Punch",tagline:"Shoot the printed shape clean out of the paper.",ok:"OK · Let's play!",
+        paper:{title:"Paper Punch",tagline:"Punch every bit of the red shape out with your BBs.",ok:"OK · Let's play!",
             rules:[["LMB","Fire. Every BB punches a hole"],["1 · 2 · 3","Semi, three-shot Burst or full Automatic"],["RMB","Hold to use the iron sights"],
-                   ["Score","Clear all the ink. Fewer BBs and less time score higher"]],
+                   ["Score","Points for every bit of red your BBs punch away. A hit that also tears white paper pays half"],
+                   ["No cheating","Shooting just the outline so the middle drops out does not pay: red that falls away scores nothing"],
+                   ["Prizes","Punch 99% of the red to win the most tickets; 88% still pays. Hit 99% with 10 BBs left for 5 bonus tickets"]],
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         derby:{title:"Splash & Dash",tagline:"Race your lobster to the top of the board!",ok:"OK · Let's race!",
             rules:[["Lane 3","That lobster is yours"],["LMB","Hold to spray water at your target"],["Aim","Keep the jet on the bullseye to push your lobster up"],
@@ -636,10 +638,10 @@ export function mountBooth(app,controller) {
         walkup.hidden=!showWalkup;
         // After a round, Play again sits under the results at the counter.
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
-        set(hud,derbySelected && playing ? derby.hud : paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% cleared",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
+        set(hud,derbySelected && playing ? derby.hud : paperSelected&&playing?["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]].join("   |   "):playing?[r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"].join("    |    "):"");
         if(!ready)return;
         set(prompt,derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
-            (paper.percent===100?paper.targetName+" cleared!":"Magazine empty")+" · "+paper.score+" pts · "+paper.percent+"% cleared · "+paper.seconds.toFixed(1)+"s · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
+            (paper.won?"Winner! "+paper.targetName+" punched clean":paper.paid?"Nice shooting":"No prize this time")+" · "+paper.score+" pts · "+paper.percent+"% red punched"+(paper.lostPercent?" · "+paper.lostPercent+"% fell away":"")+" · "+paper.tickets+" tickets"+(paper.bonus?" (incl. +5 BB bonus)":"")+" · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             (looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(player.x<derbyX/2?"Splash & Dash":nearestPaper()?"Paper Punch":"Mallard Lake")+" · M music");
     }
@@ -647,7 +649,7 @@ export function mountBooth(app,controller) {
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
-        player,derby,
+        player,derby,paper,firePaper,
         app
     };
     const handle=app.on("update",frame);

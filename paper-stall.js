@@ -1,4 +1,4 @@
-import { paperScore } from "./paper-score.mjs";
+import { punchPoints, paperTickets, looseCells, WIN_FRACTION, PAY_FRACTION, BONUS_BBS } from "./paper-score.mjs";
 import { Asset, StandardMaterial, Texture } from "playcanvas";
 import { prints, drawPrint, shuffledPrints } from "./paper-prints.js";
 import boothUrl from "./models/paper-punch.glb?url";
@@ -59,20 +59,22 @@ export function mountPaperStall(app, world, gun, group, solid) {
     hangSheet(stall, "Unclaimed lightning target", printedSheet("lightning").canvas, 3.12);
     const ctx = printedSheet("star");
     const paper = hangSheet(carrier,"Active target sheet",ctx.canvas,0);
-    const live = new Uint8Array(maskWidth * maskWidth);
+    // Per-cell state: paper still hanging, and which cells are printed red.
+    const sheet = new Uint8Array(maskWidth * maskWidth), red = new Uint8Array(maskWidth * maskWidth);
+    const loose = new Uint8Array(maskWidth * maskWidth), floodStack = new Int32Array(maskWidth * maskWidth);
     let bag=[], current=prints.find(p=>p.id==="star");
-    let startedAt=0, elapsed=0, remaining=0, total=0, ammo=0, phase="ready", mode=0, progress=0;
+    let startedAt=0, elapsed=0, total=0, redLeft=0, redShot=0, redLost=0, points=0, ammo=0, phase="ready", mode=0, progress=0;
     function loadPrint() {
         if(!bag.length) bag=shuffledPrints(total ? current : null);
         current=bag.pop();
         const path=drawPrint(ctx,current);
-        total=0;
+        total=0;sheet.fill(1);
         for(let row=0;row<maskWidth;row++) for(let col=0;col<maskWidth;col++) {
             const value=Number(ctx.isPointInPath(path,col*sampleStep+1,row*sampleStep+1));
-            live[row*maskWidth+col]=value;
+            red[row*maskWidth+col]=value;
             total+=value;
         }
-        remaining=total;
+        redLeft=total;redShot=redLost=points=0;
         elapsed=0;startedAt=performance.now();
         ammo=current.magazine;
         paper.upload();
@@ -129,6 +131,55 @@ export function mountPaperStall(app, world, gun, group, solid) {
             f.entity.setLocalPosition(f.x,f.y,f.z);
         }
     }
+    // Paper cut loose from the clipped top edge drops away as its own piece.
+    const chunks=[];
+    function dropLoose() {
+        let minCol=maskWidth,maxCol=-1,minRow=maskWidth,maxRow=-1;
+        for(let i=0;i<loose.length;i++) if(loose[i]) {
+            const col=i%maskWidth,row=(i-col)/maskWidth;
+            sheet[i]=0;
+            if(red[i]){redLeft--;redLost++;}
+            if(col<minCol)minCol=col;if(col>maxCol)maxCol=col;if(row<minRow)minRow=row;if(row>maxRow)maxRow=row;
+        }
+        const left=minCol*sampleStep,top=minRow*sampleStep;
+        const w=(maxCol-minCol+1)*sampleStep,h=(maxRow-minRow+1)*sampleStep;
+        const src=ctx.getImageData(left,top,w,h), piece=new ImageData(w,h);
+        for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+            if(!loose[(minRow+(y>>1))*maskWidth+minCol+(x>>1)]) continue;
+            const i=(y*w+x)*4;
+            for(let k=0;k<4;k++) piece.data[i+k]=src.data[i+k];
+            src.data[i+3]=0;
+        }
+        ctx.putImageData(src,left,top);
+        if(chunks.length>=6) retireChunk(chunks[0]);
+        const canvas=document.createElement("canvas");
+        canvas.width=w;canvas.height=h;
+        canvas.getContext("2d").putImageData(piece,0,0);
+        const texture=new Texture(app.graphicsDevice,{name:"Falling paper",mipmaps:true});
+        texture.setSource(canvas);
+        const mat=new StandardMaterial();
+        mat.diffuseMap=mat.opacityMap=mat.emissiveMap=texture;
+        mat.opacityMapChannel="a";mat.alphaTest=.5;mat.emissive.set(.43,.43,.43);mat.cull=0;mat.update();
+        const x=((left+w/2)/resolution-.5)*sheetWidth, y=targetY+(.5-(top+h/2)/resolution)*sheetWidth;
+        const entity=solid(stall,"Falling paper","plane",mat,[x,y,targetZ+.014],[w/resolution*sheetWidth,1,h/resolution*sheetWidth]);
+        entity.render.castShadows=false;
+        chunks.push({entity,texture,mat,x,y,z:targetZ+.014,vx:(Math.random()-.5)*.12,vy:0,vz:.05+Math.random()*.05,
+            tilt:0,spin:(Math.random()-.5)*160,sway:Math.random()*6,life:2.2});
+    }
+    function retireChunk(c) {
+        chunks.splice(chunks.indexOf(c),1);
+        c.entity.destroy();c.mat.destroy();c.texture.destroy();
+    }
+    function fall(dt) {
+        for(const c of [...chunks]) {
+            c.life-=dt;
+            if(c.life<=0 || c.y<-.2){retireChunk(c);continue;}
+            c.vy=Math.max(-1.1,c.vy-dt*3.2);c.sway+=dt*4;
+            c.x+=dt*(c.vx+.09*Math.sin(c.sway));c.y+=dt*c.vy;c.z+=dt*c.vz;c.tilt+=dt*c.spin;
+            c.entity.setLocalPosition(c.x,c.y,c.z);
+            c.entity.setLocalEulerAngles(90+25*Math.sin(c.sway*.7),0,c.tilt);
+        }
+    }
     function moveCarrier(offset) {
         carrier.setLocalPosition(0,0,offset);
         trolley?.setLocalPosition(0,0,offset);
@@ -136,21 +187,27 @@ export function mountPaperStall(app, world, gun, group, solid) {
     function reset() {
         phase = "ready";
         flakes.forEach(f=>f.entity.enabled=false);
+        [...chunks].forEach(retireChunk);
         progress=0;
         moveCarrier(0);
     }
     return {
         get used(){return current.magazine-ammo;}, get seconds(){return elapsed;},
-        get score(){return total ? paperScore(1-remaining/total,elapsed,this.used,current.magazine) : 0;},
+        get score(){return Math.round(points);},
+        get fraction(){return total ? redShot/total : 0;},
+        get tickets(){return paperTickets(this.fraction,ammo);},
+        get bonus(){return this.fraction>=WIN_FRACTION && ammo>=BONUS_BBS;},
+        get won(){return this.fraction>=WIN_FRACTION;}, get paid(){return this.fraction>=PAY_FRACTION;},
+        get lostPercent(){return total ? Math.round(100*redLost/total) : 0;},
         get targetName(){return current.name;}, get phase(){return phase;}, get ammo(){return ammo;}, get mode(){return mode;},
-        get percent(){return Math.floor(100*(total-remaining)/total);},
+        get percent(){return total ? Math.floor(100*redShot/total) : 0;},
         get sheetZ(){return targetZ+.012+carrier.getLocalPosition().z;},
         get ready(){return !!trolley;},
         setActive(value){active=value;if(dial) dial.enabled=value;if(!value) reset();},
         setMode(value){mode=value;if(dial) dial.setLocalEulerAngles(0,(value-1)*55,0);},
         start(){reset();loadPrint();this.setMode(0);phase="playing";},
         tick(dt){
-            drift(dt);
+            drift(dt);fall(dt);
             if(phase==="playing") elapsed=(performance.now()-startedAt)/1000;
             if(phase!=="returning") return;
             progress=Math.min(1,progress+dt/2.7);
@@ -165,7 +222,7 @@ export function mountPaperStall(app, world, gun, group, solid) {
             const t=(this.sheetZ-origin.z)/dir.z;
             const px=((origin.x+dir.x*t-stallX)/sheetWidth+.5)*resolution;
             const py=(.5-(origin.y+dir.y*t-targetY)/sheetWidth)*resolution;
-            let cleared=0;
+            let redCut=0, whiteCut=0;
             if(t>0 && px>=0 && px<resolution && py>=0 && py<resolution) {
                 shedPaper(px,py,metresPerPixel);
                 ctx.save();
@@ -174,23 +231,26 @@ export function mountPaperStall(app, world, gun, group, solid) {
                 ctx.arc(px,py,radius,0,2*Math.PI);
                 ctx.fill();
                 ctx.restore();
-                paper.upload();
                 const left=Math.max(0,Math.floor((px-radius)/sampleStep));
                 const top=Math.max(0,Math.floor((py-radius)/sampleStep));
                 const right=Math.min(maskWidth,Math.ceil((px+radius)/sampleStep));
                 const bottom=Math.min(maskWidth,Math.ceil((py+radius)/sampleStep));
                 for(let row=top;row<bottom;row++) for(let col=left;col<right;col++) {
                     const i=row*maskWidth+col;
-                    if(live[i] && (sampleStep*col+1-px)**2+(sampleStep*row+1-py)**2<=radius**2){
-                        live[i]=0;cleared++;
+                    if(sheet[i] && (sampleStep*col+1-px)**2+(sampleStep*row+1-py)**2<=radius**2){
+                        sheet[i]=0;
+                        if(red[i]) redCut++; else whiteCut++;
                     }
                 }
+                points+=punchPoints(redCut,whiteCut,total);
+                redShot+=redCut;redLeft-=redCut;
+                if((redCut || whiteCut) && looseCells(sheet,maskWidth,maskWidth,loose,floodStack)) dropLoose();
+                paper.upload();
             }
-            remaining-=cleared;
-            if(!remaining || !ammo) phase="returning";
-            return cleared>0;
+            if(redShot>=WIN_FRACTION*total || !redLeft || !ammo) phase="returning";
+            return redCut>0;
         },
-        destroy(){model.off();app.assets.remove(model);model.unload();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
+        destroy(){[...chunks].forEach(retireChunk);model.off();app.assets.remove(model);model.unload();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
     };
 }
 
