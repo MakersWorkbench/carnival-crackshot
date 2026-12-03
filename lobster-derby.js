@@ -1,6 +1,7 @@
 import {waterJet} from "./water-jet.js";
 import {createWander,createRival,hitRadius,raceSpeed,separate} from "./derby-motion.mjs";
 import { Asset, StandardMaterial, Vec3 } from "playcanvas";
+import { shareTextures } from "./shared-textures.js";
 import modelUrl from "./models/lobster-derby.glb?url";
 
 export const derbyX=-12;
@@ -12,7 +13,9 @@ const LED_WATER=true;
 const plateRadius=.35, gravity=9.8, dropsPerLane=36;
 function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1));};return [f(5),f(3),f(1)];}
 
-export function mountDerby(app,world,group,solid,after=Promise.resolve()) {
+// fetchModel(url) resolves to the URL to load the model from (booth.js downloads it
+// behind the loading screen and hands back a blob URL).
+export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve(url)) {
     const booth=group(world,"Lobster Derby");booth.setPosition(derbyX,0,0);
     const asset=new Asset("Lobster Derby","container",{url:modelUrl,filename:"lobster-derby.glb"});
     function waterMaterial(){const m=new StandardMaterial();m.diffuse.fromString("#8bdaec");m.emissive.set(.09,.27,.32);m.gloss=.93;m.specular.set(.95,.98,1);m.cull=0;m.update();return m;}
@@ -62,8 +65,11 @@ export function mountDerby(app,world,group,solid,after=Promise.resolve()) {
         }
     }
     let prize;
+    let markLoaded;
+    const loaded=new Promise(resolve=>{markLoaded=resolve;});
     let ready=false,state="idle",elapsed=0,winner=-1,prizes=0,spraying=false,onTarget=false;
     asset.once("load",()=>{
+        shareTextures(asset.resource);
         const model=asset.resource.instantiateRenderEntity();booth.addChild(model);
         lanes.forEach((lane,i)=>{
             lane.racer=model.findByName("Lobster "+(i+1));
@@ -71,10 +77,10 @@ export function mountDerby(app,world,group,solid,after=Promise.resolve()) {
             lane.gun=model.findByName("Water cannon "+(i+1));
         });
         prize=model.findByName("Won lobster plush");prize.enabled=false;
-        ready=true;
+        ready=true;markLoaded();
     });
     let destroyed=false;
-    after.then(()=>{if(!destroyed){app.assets.add(asset);app.assets.load(asset);}});
+    fetchModel(modelUrl).then(url=>{if(destroyed)return;asset.file={url,filename:"lobster-derby.glb"};app.assets.add(asset);app.assets.load(asset);},()=>{});
     function stop(){for(const lane of lanes){lane.stream.enabled=lane.splash.enabled=false;lane.owed=0;}}
     function reset(){
         if(prize)prize.enabled=false;
@@ -92,7 +98,7 @@ export function mountDerby(app,world,group,solid,after=Promise.resolve()) {
         });
     }
     return {
-        get ready(){return ready;},get state(){return state;},
+        loaded,get ready(){return ready;},get state(){return state;},
         get spraying(){return spraying;},get onTarget(){return onTarget;},get progress(){return lanes[playerLane].distance;},
         get hud(){return elapsed<3?"Lane 3 · Race starts in "+Math.ceil(3-elapsed):
             "Lane 3 · Hold LMB to spray · RMB to zoom · "+Math.floor(lanes[playerLane].distance*100)+"%";},

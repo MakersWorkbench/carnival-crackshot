@@ -2,13 +2,22 @@ import { mountDerby,derbyX } from "./lobster-derby.js";
 import { PaperTrigger, paperStroke } from "./paper-trigger.mjs";
 import { mountPaperStall, stallX, targetY, targetZ, sheetWidth } from "./paper-stall.js";
 import { gallerySound } from "./gallery-sound.js";
+import { shareTextures } from "./shared-textures.js";
+import { paceFrames } from "./frame-pacer.js";
 import {
     Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
-    Texture, TONEMAP_ACES2, Vec3, meshoptInitialize
+    Texture, TONEMAP_ACES2, Vec3, basisInitialize, meshoptInitialize
 } from "playcanvas";
 
 // The midway GLB uses EXT_meshopt_compression; the decoder is bundled (no extra file to host).
 meshoptInitialize({ decoder: MeshoptDecoder });
+// KTX2 (Basis) textures, transcoded in a worker to the GPU's compressed format.
+// Absolute URLs from the page, so it works from a subfolder and inside the worker.
+basisInitialize({
+    glueUrl: new URL("basis/basis.wasm.js", document.baseURI).href,
+    wasmUrl: new URL("basis/basis.wasm.wasm", document.baseURI).href,
+    lazyInit: true
+});
 import midwayUrl from "./models/midway.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
 import layout from "./rail-layout.json" with { type: "json" };
@@ -161,6 +170,14 @@ export function mountBooth(app,controller) {
     optics.vignette.intensity = .14;
     optics.vignette.inner = .64;
     optics.update();
+    // Point lights never cast shadows here, so the clustered shader needs no
+    // shadow code (about 4 ms per frame on integrated GPUs), and a finer grid
+    // means fewer lights tested per pixel.
+    const lighting = app.scene.lighting;
+    const previousLighting = {shadows: lighting.shadowsEnabled, cells: lighting.cells.clone()};
+    lighting.shadowsEnabled = false;
+    lighting.cells = new Vec3(32, 4, 24);
+    const pacer = paceFrames(app, optics);
     const clearSky=twilight(app,world);
     const previousAmbient=app.scene.ambientLight.clone();
     app.scene.ambientLight.set(.48,.44,.52);
@@ -211,11 +228,32 @@ export function mountBooth(app,controller) {
     let panYaw=-.215, panPitch=.055, dragging=false, aiming=false, ads=0;
     const gun=group(camera,"Held gallery BB gun");
     gun.setLocalScale(.75,.75,.75);
-    // The midway loads first; the two other booths start downloading once it is in.
-    let midwayLoaded;
-    const midwayReady=new Promise(resolve=>{midwayLoaded=resolve;});
-    const derby=mountDerby(app,world,group,solid,midwayReady);
-    const paper=mountPaperStall(app,world,gun,group,solid,midwayReady);
+    // All three models download at once behind the full-screen loading screen,
+    // which stays up until every booth is built and has drawn once.
+    const download=new AbortController(), files=[], blobUrls=[];
+    let loadFailed=false, allReady=false;
+    function fetchModel(url) {
+        const file={loaded:0,total:0};files.push(file);
+        return (async()=>{
+            const response=await fetch(url,{signal:download.signal});
+            if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
+            // Content-Length is the compressed size when the server sends brotli/gzip,
+            // so prefer the decoded size our server reports.
+            file.total=Number(response.headers.get("X-Decoded-Length"))||
+                (response.headers.get("Content-Encoding")?0:Number(response.headers.get("Content-Length")))||0;
+            const reader=response.body.getReader(), parts=[];
+            for(;;) {
+                const {done,value}=await reader.read();
+                if(done) break;
+                parts.push(value);file.loaded+=value.length;showLoading();
+            }
+            const blobUrl=URL.createObjectURL(new Blob(parts,{type:"model/gltf-binary"}));
+            blobUrls.push(blobUrl);
+            return blobUrl;
+        })().catch(error=>{if(!download.signal.aborted){console.error(error);loadingFailed();}throw error;});
+    }
+    const derby=mountDerby(app,world,group,solid,fetchModel);
+    const paper=mountPaperStall(app,world,gun,group,solid,fetchModel);
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
     const shotFrom=new Vec3(), shotTo=new Vec3();
@@ -298,12 +336,18 @@ export function mountBooth(app,controller) {
     function showCard(kind) {
         const b=briefings[kind];briefing=kind;
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=b.fine;
-        cardOk.disabled=false;card.classList.toggle("loading",kind==="welcome"&&!ready);
-        if(kind==="welcome"&&!ready) showLoading();
+        cardOk.disabled=kind==="welcome"&&!allReady;
         cardRules.replaceChildren(...b.rules.map(([key,text])=>{const li=document.createElement("li"),k=document.createElement("b");k.textContent=key;li.append(k,text);return li;}));
-        card.hidden=false;keys.clear();
+        card.hidden=false;keys.clear();fitCard();
         if(document.pointerLockElement)document.exitPointerLock();
         requestAnimationFrame(()=>cardOk.focus({preventScroll:true}));
+    }
+    // Shrink the card to fit short windows, so the OK button never falls off screen.
+    function fitCard() {
+        const frame=card.querySelector(".marquee");
+        frame.style.zoom="";
+        const k=Math.min(1,(window.innerHeight-40)/frame.offsetHeight);
+        if(k<1) frame.style.zoom=String(Math.max(.5,k));
     }
     function closeCard() {
         const kind=briefing;if(!kind||cardOk.disabled)return;
@@ -315,6 +359,7 @@ export function mountBooth(app,controller) {
     const canvas=app.graphicsDevice.canvas;
     const input=new AbortController();
     const on=(object,event,fn)=>object.addEventListener(event,fn,{signal:input.signal});
+    on(window,"resize",()=>{if(!card.hidden)fitCard();});
     const keys=new Set();
     // Free look: the mouse turns the view (pointer lock) while walking the midway.
     let looking=false;
@@ -326,39 +371,44 @@ export function mountBooth(app,controller) {
     let ready=false, approaching=false, atCounter=false, recoil=0, flash=0, targetHit=false, walkingTime=0;
     const player=new Vec3(3.1,1.92,14.1);
     const model=new Asset("Blender-built carnival midway","container",{url:midwayUrl,filename:"midway.glb"});
-    // Download the midway ourselves so the welcome card can show real progress.
-    const progressBar=ui.getElementById("card-progress"), progressFill=progressBar.firstElementChild;
-    let loadedBytes=0, totalBytes=0, loadFailed=false, blobUrl=null;
-    function showLoading() {
-        if(briefing!=="welcome") return;
-        cardOk.disabled=true;
-        if(loadFailed) {cardOk.textContent="Could not load · Refresh to retry";return;}
-        const pct=totalBytes?Math.min(99,Math.floor(loadedBytes/totalBytes*100)):0;
-        cardOk.textContent=totalBytes?`Loading the midway… ${pct}%`:"Loading the midway…";
-        progressFill.style.width=(totalBytes?pct:8)+"%";progressBar.setAttribute("aria-valuenow",pct);
+    const loader=ui.getElementById("loader"), loaderBar=ui.getElementById("loader-bar"), loaderText=ui.getElementById("loader-text");
+    // Downloading fills the bar to 90%; building and warming up the booths fills the rest.
+    function showLoading(stage) {
+        if(allReady) return;
+        if(loadFailed) {loaderText.textContent="The carnival could not load · Refresh to retry";return;}
+        const loaded=files.reduce((sum,f)=>sum+f.loaded,0), total=files.reduce((sum,f)=>sum+f.total,0);
+        const pct=stage?92:total&&files.every(f=>f.total)?Math.min(90,Math.floor(loaded/total*90)):Math.min(8,loaded?4:0);
+        loaderText.textContent=stage||(loaded>=total&&total?"Building the booths…":`Raising the tents… ${pct}%`);
+        loaderBar.firstElementChild.style.width=Math.max(4,pct)+"%";loaderBar.setAttribute("aria-valuenow",pct);
     }
-    function midwayFailed() {
-        loadFailed=true;prompt.textContent="The midway model could not load. Refresh to retry.";showLoading();
+    function loadingFailed() {
+        loadFailed=true;showLoading();
     }
-    const download=new AbortController();
-    (async()=>{
-        const response=await fetch(midwayUrl,{signal:download.signal});
-        if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
-        // Content-Length is the compressed size when the server sends brotli/gzip,
-        // so prefer the decoded size our server reports.
-        totalBytes=Number(response.headers.get("X-Decoded-Length"))||
-            (response.headers.get("Content-Encoding")?0:Number(response.headers.get("Content-Length")))||0;
-        const reader=response.body.getReader(), parts=[];
-        for(;;) {
-            const {done,value}=await reader.read();
-            if(done) break;
-            parts.push(value);loadedBytes+=value.length;showLoading();
-        }
-        blobUrl=URL.createObjectURL(new Blob(parts,{type:"model/gltf-binary"}));
-        model.file={url:blobUrl,filename:"midway.glb"};
-        app.assets.add(model);app.assets.load(model);
-    })().catch(error=>{if(!download.signal.aborted){console.error(error);midwayFailed();}});
+    showLoading();
+    fetchModel(midwayUrl).then(url=>{model.file={url,filename:"midway.glb"};app.assets.add(model);app.assets.load(model);},()=>{});
+    let midwayIn;
+    const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
+    // Draw every booth once with culling off, so shaders compile and textures
+    // upload while the loading screen is still up, not when the player turns.
+    const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
+    Promise.all([midwayLoaded,derby.loaded,paper.loaded]).then(async()=>{
+        if(download.signal.aborted) return;
+        showLoading("Lighting the bulbs…");
+        await nextFrame();
+        camera.camera.frustumCulling=false;
+        sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
+        for(let i=0;i<3;i++) await nextFrame();
+        if(download.signal.aborted) return;
+        camera.camera.frustumCulling=true;
+        blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
+        allReady=true;
+        loaderBar.firstElementChild.style.width="100%";
+        loader.classList.add("done");
+        setTimeout(()=>{loader.hidden=true;},700);
+        if(briefing==="welcome") {cardOk.disabled=false;cardOk.focus({preventScroll:true});}
+    });
     model.once("load",()=>{
+        shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
         const prop = midway.findByName("Handheld gallery BB gun");
@@ -370,16 +420,10 @@ export function mountBooth(app,controller) {
                 if(match) bulbs.set(Number(match[1]),mi.material);
             }
         }
-        sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
         ready=true;
-        midwayLoaded();
-        if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null;}
-        if(briefing==="welcome") {
-            card.classList.remove("loading");cardOk.disabled=false;cardOk.textContent=briefings.welcome.ok;
-            cardOk.focus({preventScroll:true});
-        }
+        midwayIn();
     });
-    model.once("error",midwayFailed);
+    model.once("error",loadingFailed);
     let paperSelected=false, derbySelected=false;
     const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
@@ -692,14 +736,14 @@ export function mountBooth(app,controller) {
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
         player,derby,paper,firePaper,
-        app
+        app,optics,sun,pacer
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();if(blobUrl)URL.revokeObjectURL(blobUrl);derby.destroy();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
-        optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));derby.destroy();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
+        pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };
 }

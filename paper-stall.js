@@ -1,5 +1,6 @@
 import { punchPoints, paperTickets, looseCells, WIN_FRACTION, PAY_FRACTION, BONUS_BBS } from "./paper-score.mjs";
 import { Asset, StandardMaterial, Texture } from "playcanvas";
+import { shareTextures } from "./shared-textures.js";
 import { prints, drawPrint, shuffledPrints } from "./paper-prints.js";
 import boothUrl from "./models/paper-punch.glb?url";
 
@@ -21,13 +22,16 @@ function printedSheet(id) {
     drawPrint(ctx, prints.find(print=>print.id===id));
     return ctx;
 }
-export function mountPaperStall(app, world, gun, group, solid, after = Promise.resolve()) {
+// fetchModel(url) resolves to the URL to load the model from (see mountDerby).
+export function mountPaperStall(app, world, gun, group, solid, fetchModel = url => Promise.resolve(url)) {
     const stall = group(world, "Paper Punch");
     stall.setLocalPosition(stallX, 0, 0);
     const carrier = group(stall, "Moving paper sheet");
     const model = new Asset("Paper Punch booth", "container", {url:boothUrl, filename:"paper-punch.glb"});
-    let dial, trolley, active = false;
+    let dial, trolley, active = false, markLoaded;
+    const loaded = new Promise(resolve => {markLoaded = resolve;});
     model.once("load", () => {
+        shareTextures(model.resource);
         const shell = model.resource.instantiateRenderEntity();
         stall.addChild(shell);
         trolley = shell.findByName("Center return trolley");
@@ -35,9 +39,10 @@ export function mountPaperStall(app, world, gun, group, solid, after = Promise.r
         dial.reparent(gun);
         dial.setLocalPosition(.028,.009,.008);
         dial.enabled = active;
+        markLoaded();
     });
     let destroyed = false;
-    after.then(() => {if(!destroyed) {app.assets.add(model); app.assets.load(model);}});
+    fetchModel(boothUrl).then(url => {if(destroyed) return; model.file = {url, filename:"paper-punch.glb"}; app.assets.add(model); app.assets.load(model);}, () => {});
 
     const textures = [], materials = [];
     function hangSheet(parent, name, canvas, x) {
@@ -202,7 +207,7 @@ export function mountPaperStall(app, world, gun, group, solid, after = Promise.r
         get targetName(){return current.name;}, get phase(){return phase;}, get ammo(){return ammo;}, get mode(){return mode;},
         get percent(){return total ? Math.floor(100*redShot/total) : 0;},
         get sheetZ(){return targetZ+.012+carrier.getLocalPosition().z;},
-        get ready(){return !!trolley;},
+        loaded, get ready(){return !!trolley;},
         setActive(value){active=value;if(dial) dial.enabled=value;if(!value) reset();},
         setMode(value){mode=value;if(dial) dial.setLocalEulerAngles(0,(value-1)*55,0);},
         start(){reset();loadPrint();this.setMode(0);phase="playing";},
