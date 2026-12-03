@@ -68,6 +68,47 @@ export function gallerySound() {
         osc.onended = ()=>{osc.disconnect(); gain.disconnect();};
         osc.start(time); osc.stop(time+decay);
     }
+    // size: 0 large, 1 medium, 2 small. Small keeps the original snap; big ones bang.
+    function dartImpact(pop, size=2){
+        if(!context || context.state!=="running")return;
+        const now=context.currentTime;
+        if(!pop){tone(now,160,78,.16,.05);return;}
+        const loud=[2.6,1.6,1][size]??1, length=[1.9,1.35,1][size]??1;
+        const burst=context.createBufferSource();burst.buffer=noise;
+        burst.playbackRate.value=(.88+Math.random()*.28)/length;
+        const filter=context.createBiquadFilter();filter.type="highpass";filter.frequency.value=940/length;
+        burst.connect(filter);
+        const gain=envelope(filter,now,.64*loud,.034*length);
+        burst.onended=()=>{burst.disconnect();filter.disconnect();gain.disconnect();};burst.start(now);
+        tone(now,(340+Math.random()*70)/length,65/length,.44*loud,.052*length);
+        // A big balloon adds a low body thump under the crack.
+        if(size===0)tone(now,120,42,.9,.16);
+    }
+    // A dart springing off taut latex: a short rubbery boing.
+    function bounce(){
+        if(!context || context.state!=="running")return;
+        const now=context.currentTime, osc=context.createOscillator(), wobble=context.createOscillator(), depth=context.createGain();
+        osc.type="triangle";osc.frequency.setValueAtTime(260,now);osc.frequency.exponentialRampToValueAtTime(520,now+.05);
+        osc.frequency.exponentialRampToValueAtTime(170,now+.3);
+        wobble.frequency.value=28;depth.gain.value=38;wobble.connect(depth);depth.connect(osc.frequency);
+        const gain=envelope(osc,now,.42,.32);
+        osc.onended=()=>{osc.disconnect();wobble.disconnect();depth.disconnect();gain.disconnect();};
+        osc.start(now);wobble.start(now);osc.stop(now+.32);wobble.stop(now+.32);
+        tone(now,180,90,.18,.04);
+    }
+    // Bonus points or tickets found: a bright rising arpeggio with a sparkle on top.
+    function celebrate(){
+        if(!context || context.state!=="running")return;
+        const now=context.currentTime+.06;
+        [523.25,659.25,783.99,1046.5].forEach((hz,i)=>{
+            const t=now+i*.085, osc=context.createOscillator();osc.type="square";osc.frequency.value=hz;
+            const filter=context.createBiquadFilter();filter.type="lowpass";filter.frequency.value=2600;osc.connect(filter);
+            const gain=envelope(filter,t,.16,i===3?.6:.22);
+            osc.onended=()=>{osc.disconnect();filter.disconnect();gain.disconnect();};osc.start(t);osc.stop(t+(i===3?.6:.22));
+            tone(t,hz*2,hz*2,.07,.18);
+        });
+        for(let i=0;i<6;i++){const t=now+.34+i*.05;tone(t,2600+Math.random()*1800,3200+Math.random()*1500,.05,.12);}
+    }
     function fire(hit) {
         if (!context || context.state !== "running") return;
         const now=context.currentTime;
@@ -269,7 +310,7 @@ export function gallerySound() {
         w.fifth.frequency.setTargetAtTime(base*1.5, t, .2);
     }
     return {
-        unlock, fire, water,
+        unlock, fire, water, dartImpact, bounce, celebrate,
         // Lower the organ while a round is in play so shots and pings stay clear.
         musicDuck(playing) {
             const next = playing ? .55 : 1;
