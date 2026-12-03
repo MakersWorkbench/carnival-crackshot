@@ -21,7 +21,7 @@ function printedSheet(id) {
     drawPrint(ctx, prints.find(print=>print.id===id));
     return ctx;
 }
-export function mountPaperStall(app, world, gun, group, solid) {
+export function mountPaperStall(app, world, gun, group, solid, after = Promise.resolve()) {
     const stall = group(world, "Paper Punch");
     stall.setLocalPosition(stallX, 0, 0);
     const carrier = group(stall, "Moving paper sheet");
@@ -36,8 +36,8 @@ export function mountPaperStall(app, world, gun, group, solid) {
         dial.setLocalPosition(.028,.009,.008);
         dial.enabled = active;
     });
-    app.assets.add(model);
-    app.assets.load(model);
+    let destroyed = false;
+    after.then(() => {if(!destroyed) {app.assets.add(model); app.assets.load(model);}});
 
     const textures = [], materials = [];
     function hangSheet(parent, name, canvas, x) {
@@ -250,7 +250,7 @@ export function mountPaperStall(app, world, gun, group, solid) {
             if(redShot>=WIN_FRACTION*total || !redLeft || !ammo) phase="returning";
             return redCut>0;
         },
-        destroy(){[...chunks].forEach(retireChunk);model.off();app.assets.remove(model);model.unload();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
+        destroy(){destroyed = true;[...chunks].forEach(retireChunk);model.off();app.assets.remove(model);model.unload();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
     };
 }
 

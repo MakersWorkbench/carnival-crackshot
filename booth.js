@@ -211,8 +211,11 @@ export function mountBooth(app,controller) {
     let panYaw=-.215, panPitch=.055, dragging=false, aiming=false, ads=0;
     const gun=group(camera,"Held gallery BB gun");
     gun.setLocalScale(.75,.75,.75);
-    const derby=mountDerby(app,world,group,solid);
-    const paper=mountPaperStall(app,world,gun,group,solid);
+    // The midway loads first; the two other booths start downloading once it is in.
+    let midwayLoaded;
+    const midwayReady=new Promise(resolve=>{midwayLoaded=resolve;});
+    const derby=mountDerby(app,world,group,solid,midwayReady);
+    const paper=mountPaperStall(app,world,gun,group,solid,midwayReady);
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
     const shotFrom=new Vec3(), shotTo=new Vec3();
@@ -295,13 +298,15 @@ export function mountBooth(app,controller) {
     function showCard(kind) {
         const b=briefings[kind];briefing=kind;
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=b.fine;
+        cardOk.disabled=false;card.classList.toggle("loading",kind==="welcome"&&!ready);
+        if(kind==="welcome"&&!ready) showLoading();
         cardRules.replaceChildren(...b.rules.map(([key,text])=>{const li=document.createElement("li"),k=document.createElement("b");k.textContent=key;li.append(k,text);return li;}));
         card.hidden=false;keys.clear();
         if(document.pointerLockElement)document.exitPointerLock();
         requestAnimationFrame(()=>cardOk.focus({preventScroll:true}));
     }
     function closeCard() {
-        const kind=briefing;if(!kind)return;
+        const kind=briefing;if(!kind||cardOk.disabled)return;
         briefing=null;card.hidden=true;audio.unlock();
         if(kind==="welcome") lockLook();
         else if(atCounter) beginRound();
@@ -321,6 +326,38 @@ export function mountBooth(app,controller) {
     let ready=false, approaching=false, atCounter=false, recoil=0, flash=0, targetHit=false, walkingTime=0;
     const player=new Vec3(3.1,1.92,14.1);
     const model=new Asset("Blender-built carnival midway","container",{url:midwayUrl,filename:"midway.glb"});
+    // Download the midway ourselves so the welcome card can show real progress.
+    const progressBar=ui.getElementById("card-progress"), progressFill=progressBar.firstElementChild;
+    let loadedBytes=0, totalBytes=0, loadFailed=false, blobUrl=null;
+    function showLoading() {
+        if(briefing!=="welcome") return;
+        cardOk.disabled=true;
+        if(loadFailed) {cardOk.textContent="Could not load · Refresh to retry";return;}
+        const pct=totalBytes?Math.min(99,Math.floor(loadedBytes/totalBytes*100)):0;
+        cardOk.textContent=totalBytes?`Loading the midway… ${pct}%`:"Loading the midway…";
+        progressFill.style.width=(totalBytes?pct:8)+"%";progressBar.setAttribute("aria-valuenow",pct);
+    }
+    function midwayFailed() {
+        loadFailed=true;prompt.textContent="The midway model could not load. Refresh to retry.";showLoading();
+    }
+    const download=new AbortController();
+    (async()=>{
+        const response=await fetch(midwayUrl,{signal:download.signal});
+        if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
+        // Content-Length is the compressed size when the server sends brotli/gzip,
+        // so prefer the decoded size our server reports.
+        totalBytes=Number(response.headers.get("X-Decoded-Length"))||
+            (response.headers.get("Content-Encoding")?0:Number(response.headers.get("Content-Length")))||0;
+        const reader=response.body.getReader(), parts=[];
+        for(;;) {
+            const {done,value}=await reader.read();
+            if(done) break;
+            parts.push(value);loadedBytes+=value.length;showLoading();
+        }
+        blobUrl=URL.createObjectURL(new Blob(parts,{type:"model/gltf-binary"}));
+        model.file={url:blobUrl,filename:"midway.glb"};
+        app.assets.add(model);app.assets.load(model);
+    })().catch(error=>{if(!download.signal.aborted){console.error(error);midwayFailed();}});
     model.once("load",()=>{
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
@@ -335,9 +372,14 @@ export function mountBooth(app,controller) {
         }
         sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
         ready=true;
+        midwayLoaded();
+        if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null;}
+        if(briefing==="welcome") {
+            card.classList.remove("loading");cardOk.disabled=false;cardOk.textContent=briefings.welcome.ok;
+            cardOk.focus({preventScroll:true});
+        }
     });
-    model.once("error",()=>{prompt.textContent="The midway model could not load. Refresh to retry.";});
-    app.assets.add(model); app.assets.load(model);
+    model.once("error",midwayFailed);
     let paperSelected=false, derbySelected=false;
     const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
@@ -656,7 +698,7 @@ export function mountBooth(app,controller) {
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();derby.destroy();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();if(blobUrl)URL.revokeObjectURL(blobUrl);derby.destroy();paper.destroy();audio.destroy();input.abort();host.remove();canvas.style.cursor="";
         optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

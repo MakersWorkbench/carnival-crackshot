@@ -22,9 +22,25 @@ createServer((req, res) => {
   try { if (statSync(file).isDirectory()) file = join(file, 'index.html'); statSync(file); }
   catch { res.writeHead(404).end('Not found'); return; }
   const hashed = path.startsWith('/assets/');
-  res.writeHead(200, {
+  // Send the precompressed copy written at build time when the browser takes it.
+  const accepts = String(req.headers['accept-encoding'] || '').split(',')
+    .map(part => part.split(';')[0].trim().toLowerCase());
+  const size = statSync(file).size;
+  let body = file, encoding = null;
+  for (const [token, ext] of [['br', '.br'], ['gzip', '.gz']]) {
+    if (!accepts.includes(token)) continue;
+    try { statSync(file + ext); body = file + ext; encoding = token; break; } catch {}
+  }
+  const headers = {
     'Content-Type': types[extname(file)] || 'application/octet-stream',
     'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
-  });
-  createReadStream(file).pipe(res);
+    'Content-Length': statSync(body).size,
+    'Vary': 'Accept-Encoding',
+    // Uncompressed size, so the loading bar can count decoded bytes.
+    'X-Decoded-Length': size,
+    'Access-Control-Expose-Headers': 'X-Decoded-Length',
+  };
+  if (encoding) headers['Content-Encoding'] = encoding;
+  res.writeHead(200, headers);
+  createReadStream(body).pipe(res);
 }).listen(port, () => console.log(`Serving ${root} on ${port}`));

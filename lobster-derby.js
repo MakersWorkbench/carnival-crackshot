@@ -12,7 +12,7 @@ const LED_WATER=true;
 const plateRadius=.35, gravity=9.8, dropsPerLane=36;
 function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1));};return [f(5),f(3),f(1)];}
 
-export function mountDerby(app,world,group,solid) {
+export function mountDerby(app,world,group,solid,after=Promise.resolve()) {
     const booth=group(world,"Lobster Derby");booth.setPosition(derbyX,0,0);
     const asset=new Asset("Lobster Derby","container",{url:modelUrl,filename:"lobster-derby.glb"});
     function waterMaterial(){const m=new StandardMaterial();m.diffuse.fromString("#8bdaec");m.emissive.set(.09,.27,.32);m.gloss=.93;m.specular.set(.95,.98,1);m.cull=0;m.update();return m;}
@@ -73,7 +73,8 @@ export function mountDerby(app,world,group,solid) {
         prize=model.findByName("Won lobster plush");prize.enabled=false;
         ready=true;
     });
-    app.assets.add(asset);app.assets.load(asset);
+    let destroyed=false;
+    after.then(()=>{if(!destroyed){app.assets.add(asset);app.assets.load(asset);}});
     function stop(){for(const lane of lanes){lane.stream.enabled=lane.splash.enabled=false;lane.owed=0;}}
     function reset(){
         if(prize)prize.enabled=false;
@@ -151,7 +152,7 @@ export function mountDerby(app,world,group,solid) {
                 lane.racer.setLocalPosition(-3.9+7.4*lane.distance,4.05-i*.42,-4.11);});
             if(winner>=0){state="results";if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
         },
-        destroy(){stop();asset.off();app.assets.remove(asset);asset.unload();lanes.forEach(lane=>lane.water.destroy());}
+        destroy(){destroyed=true;stop();asset.off();app.assets.remove(asset);asset.unload();lanes.forEach(lane=>lane.water.destroy());}
     };
 }
 
