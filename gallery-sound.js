@@ -1,38 +1,13 @@
-// Original synthesized effects and band-organ music. A user gesture opens the browser audio device.
+// Original synthesized effects and the midway music. A user gesture opens the browser audio device.
 //
-// The music is an original carousel waltz in C major, played live by a small Web Audio
-// band organ: a vibrato calliope melody, oom-pah-pah bass and chords, glockenspiel
-// accents and soft organ percussion, heard through a little hall reverb as if it were
-// drifting over from the carousel. Nothing is sampled or licensed.
+// The music is a set of original loops composed in LoopCraft (public/music, sources in Assets/Music):
+// all played from one pole speaker in random order. listen(x, z) sets the level from how far
+// the player stands from that speaker (see midway-music.mjs).
 
-const BEAT = 60 / 152;                    // waltz tempo, seconds per beat
-// Melody: [midi note, beats] per bar; three beats a bar. Chords name each bar's harmony.
-const TUNE = [
-    // A section
-    [[76,2],[79,1]], [[84,2],[83,1]], [[81,1],[79,1],[77,1]], [[76,3]],
-    [[74,2],[77,1]], [[83,2],[81,1]], [[79,1],[77,1],[74,1]], [[76,3]],
-    [[76,2],[79,1]], [[84,2],[88,1]], [[86,1],[84,1],[81,1]], [[79,3]],
-    [[77,1],[81,1],[86,1]], [[84,2],[83,1]], [[86,1],[83,1],[79,1]], [[84,3]],
-    // B section
-    [[81,1],[81,1],[84,1]], [[89,2],[84,1]], [[83,1],[81,1],[79,1]], [[76,3]],
-    [[79,1],[79,1],[83,1]], [[86,2],[83,1]], [[81,1],[79,1],[77,1]], [[76,2],[79,1]],
-    [[81,1],[84,1],[89,1]], [[88,2],[86,1]], [[84,1],[83,1],[81,1]], [[79,3]],
-    [[76,1],[79,1],[84,1]], [[83,1],[86,1],[89,1]], [[88,1],[86,1],[83,1]], [[84,3]],
-];
-const HARMONY = ["C","C","F","C","G","G7","G7","C", "C","C","F","C","Dm","G7","G7","C",
-                 "F","F","C","C","G","G7","G7","C", "F","C","Am","G", "C","G7","G7","C"];
-const CHORDS = {
-    C:  {bass:[36,43], tones:[60,64,67]},
-    F:  {bass:[41,36], tones:[60,65,69]},
-    G:  {bass:[43,38], tones:[59,62,67]},
-    G7: {bass:[43,38], tones:[59,62,65]},
-    Am: {bass:[45,40], tones:[60,64,69]},
-    Dm: {bass:[38,45], tones:[62,65,69]},
-};
-const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+import { TRACK_IDS, speakerGain, shuffleBag } from "./midway-music.mjs";
 
 export function gallerySound() {
-    let context, master, noise, musicBus, musicLevel, timer = null, nextBar = 0, barIndex = 0;
+    let context, master, noise, musicLevel, speakerBus;
     let musicOn = true;
     try { musicOn = localStorage.getItem("carnival-crackshot.music") !== "off"; } catch { /* storage may be blocked */ }
     function unlock() {
@@ -129,127 +104,77 @@ export function gallerySound() {
         }
     }
 
-    // ---- Band organ -------------------------------------------------------------------
+    // ---- Midway music -----------------------------------------------------------------
+    // Every track is decoded once; the pole speaker plays them one after another in random
+    // order, overlapping the end of one with the start of the next for a short crossfade.
+    const FADE = 1.2;
+    const buffers = {};
+    let tracksLoading = false, listener = null, appliedLevel = -1, bag = [], lastId = null, nextAt = 0, playTimer = null;
     function buildMusicBus() {
         musicLevel = context.createGain();
         musicLevel.gain.value = 0;
-        // Heard from across the midway: a gentle top cut and a short hall.
-        const tone = context.createBiquadFilter();
-        tone.type = "lowpass"; tone.frequency.value = 3600; tone.Q.value = .4;
-        const verb = context.createConvolver();
-        const length = Math.ceil(context.sampleRate * 1.6);
-        const impulse = context.createBuffer(2, length, context.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-            const data = impulse.getChannelData(ch);
-            for (let i = 0; i < length; i++) data[i] = (Math.random()*2 - 1) * Math.pow(1 - i/length, 3.2);
-        }
-        verb.buffer = impulse;
-        const wet = context.createGain(); wet.gain.value = .28;
-        musicBus = context.createGain(); musicBus.gain.value = 1;
-        musicBus.connect(tone);
-        tone.connect(musicLevel);
-        tone.connect(verb); verb.connect(wet); wet.connect(musicLevel);
+        speakerBus = context.createGain();
+        speakerBus.gain.value = 0;
+        speakerBus.connect(musicLevel);
         musicLevel.connect(master);
     }
-    function voice(type, freq, start, length, level, opts = {}) {
-        const osc = context.createOscillator();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, start);
-        osc.detune.value = opts.detune || 0;
-        const gain = context.createGain();
-        const attack = opts.attack ?? .012, release = opts.release ?? .06;
+    function applyMix() {
+        if (!context || !speakerBus || !listener) return;
+        const level = speakerGain(listener.x, listener.z);
+        if (Math.abs(level - appliedLevel) < .002) return;
+        appliedLevel = level;
+        speakerBus.gain.setTargetAtTime(level, context.currentTime, .12);
+    }
+    function playNext() {
+        const ready = TRACK_IDS.filter(id => buffers[id]);
+        if (!ready.length) return;
+        if (!bag.length) bag = shuffleBag(ready, lastId);
+        const id = bag.shift();
+        if (!buffers[id]) return playNext();
+        lastId = id;
+        const buffer = buffers[id], start = Math.max(nextAt, context.currentTime + .05);
+        const source = context.createBufferSource(), gain = context.createGain();
+        source.buffer = buffer;
         gain.gain.setValueAtTime(.0001, start);
-        gain.gain.exponentialRampToValueAtTime(level, start + attack);
-        if (opts.decay) gain.gain.exponentialRampToValueAtTime(.0001, start + opts.decay);
-        else {
-            gain.gain.setValueAtTime(level, start + Math.max(attack, length - release));
-            gain.gain.exponentialRampToValueAtTime(.0001, start + length);
-        }
-        let lfo, lfoGain;
-        if (opts.vibrato) {
-            lfo = context.createOscillator(); lfo.frequency.value = 6.2;
-            lfoGain = context.createGain(); lfoGain.gain.value = freq * opts.vibrato;
-            lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
-            lfo.start(start); lfo.stop(start + length + .05);
-        }
-        let out = osc;
-        if (opts.lowpass) {
-            const f = context.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = opts.lowpass;
-            osc.connect(f); out = f;
-        }
-        out.connect(gain); gain.connect(musicBus);
-        const end = start + (opts.decay || length) + .05;
-        osc.start(start); osc.stop(end);
-        osc.onended = () => { osc.disconnect(); gain.disconnect(); if (out !== osc) out.disconnect(); lfo?.disconnect(); lfoGain?.disconnect(); };
-    }
-    function thump(start, level, freq = 90) {
-        const osc = context.createOscillator();
-        osc.frequency.setValueAtTime(freq, start);
-        osc.frequency.exponentialRampToValueAtTime(40, start + .12);
-        const g = context.createGain();
-        g.gain.setValueAtTime(level, start);
-        g.gain.exponentialRampToValueAtTime(.0001, start + .16);
-        osc.connect(g); g.connect(musicBus);
-        osc.start(start); osc.stop(start + .18);
-        osc.onended = () => { osc.disconnect(); g.disconnect(); };
-    }
-    function tap(start, level, freq = 5200, length = .05) {
-        const src = context.createBufferSource(); src.buffer = noise;
-        const f = context.createBiquadFilter(); f.type = "highpass"; f.frequency.value = freq;
-        const g = context.createGain();
-        g.gain.setValueAtTime(level, start);
-        g.gain.exponentialRampToValueAtTime(.0001, start + length);
-        src.connect(f); f.connect(g); g.connect(musicBus);
-        src.start(start); src.stop(start + length + .01);
-        src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
-    }
-    function scheduleBar(t, index) {
-        const melody = TUNE[index % TUNE.length];
-        const chord = CHORDS[HARMONY[index % HARMONY.length]];
-        // Calliope melody: a reedy square doubled by a soft triangle an octave down.
-        let beat = 0;
-        for (const [note, beats] of melody) {
-            const start = t + beat*BEAT, length = beats*BEAT*.92;
-            voice("square", hz(note), start, length, .045, {vibrato: .006, lowpass: 2600, detune: 4});
-            voice("triangle", hz(note - 12), start, length, .05, {vibrato: .005, detune: -5});
-            if (index % 2 === 0 && beat === 0) voice("sine", hz(note + 12), start, .5, .05, {attack: .003, decay: .7});
-            beat += beats;
-        }
-        // Oom: bass on beat one (alternating root and fifth each bar), pah-pah chords on two and three.
-        const bass = chord.bass[index % 2];
-        voice("triangle", hz(bass), t, BEAT*.85, .16, {release: .08});
-        voice("sine", hz(bass - 12), t, BEAT*.7, .1, {release: .08});
-        for (const b of [1, 2]) for (const n of chord.tones)
-            voice("square", hz(n), t + b*BEAT, BEAT*.42, .016, {lowpass: 1500, attack: .006, release: .05});
-        thump(t, .22);
-        tap(t + BEAT, .03); tap(t + 2*BEAT, .03);
-        if (index % 8 === 7) tap(t + 2*BEAT, .05, 3000, .6);   // cymbal at the end of each phrase
+        gain.gain.linearRampToValueAtTime(1, start + FADE);
+        gain.gain.setValueAtTime(1, start + buffer.duration - FADE);
+        gain.gain.linearRampToValueAtTime(.0001, start + buffer.duration);
+        source.connect(gain); gain.connect(speakerBus);
+        source.onended = () => { source.disconnect(); gain.disconnect(); };
+        source.start(start);
+        nextAt = start + buffer.duration - FADE;
     }
     function pump() {
-        if (!context || !musicOn) return;
-        while (nextBar < context.currentTime + .35) {
-            scheduleBar(nextBar, barIndex++);
-            nextBar += 3*BEAT;
-        }
+        if (!context || context.state === "closed") return;
+        if (context.currentTime > nextAt - 2) playNext();
+    }
+    async function loadTracks() {
+        await Promise.all(TRACK_IDS.map(async id => {
+            try {
+                const response = await fetch(new URL(`music/${id}.ogg`, document.baseURI).href);
+                if (!response.ok) throw new Error(response.status);
+                buffers[id] = await context.decodeAudioData(await response.arrayBuffer());
+            } catch (error) { console.warn(`Music track ${id} did not load`, error); }
+        }));
+        if (!context || context.state === "closed") return;
+        nextAt = context.currentTime + .1;
+        playTimer = setInterval(pump, 500);
+        pump();
+        applyMix();
     }
     let duck = 1;
     function applyLevel(seconds = .6) {
         if (!musicLevel) return;
-        const target = musicOn ? .5 * duck : 0;
+        const target = musicOn ? .85 * duck : 0;
         musicLevel.gain.cancelScheduledValues(context.currentTime);
         musicLevel.gain.setTargetAtTime(Math.max(target, .0001), context.currentTime, seconds/3);
     }
     function startMusic() {
-        if (!context || timer) return;
-        nextBar = context.currentTime + .1;
-        timer = setInterval(pump, 60);
-        pump();
+        if (!context) return;
+        if (!tracksLoading) { tracksLoading = true; loadTracks(); }
         applyLevel(1.5);
     }
-    function stopMusic() {
-        clearInterval(timer); timer = null;
-        applyLevel(.3);
-    }
+    function stopMusic() { applyLevel(.3); }
     // Splash & Dash: a continuous water stream while spraying, and a steady soft whistle
     // only while the stream is going through the target's centre hole. The whistle's
     // pitch climbs a fifth as the player's lobster moves up the track.
@@ -311,7 +236,7 @@ export function gallerySound() {
     }
     return {
         unlock, fire, water, dartImpact, bounce, celebrate,
-        // Lower the organ while a round is in play so shots and pings stay clear.
+        // Lower the music while a round is in play so shots and pings stay clear.
         musicDuck(playing) {
             const next = playing ? .55 : 1;
             if (next !== duck) { duck = next; applyLevel(); }
@@ -323,6 +248,11 @@ export function gallerySound() {
             return musicOn;
         },
         get musicOn() { return musicOn; },
-        destroy(){ clearInterval(timer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
+        // Where the player stands on the midway: sets how loud each booth and the pole speakers are.
+        listen(x, z) {
+            if (listener && listener.x === x && listener.z === z) return;
+            listener = {x, z}; applyMix();
+        },
+        destroy(){ clearInterval(playTimer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
     };
 }

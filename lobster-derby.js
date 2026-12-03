@@ -67,7 +67,7 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
     let prize;
     let markLoaded;
     const loaded=new Promise(resolve=>{markLoaded=resolve;});
-    let ready=false,state="idle",elapsed=0,winner=-1,prizes=0,spraying=false,onTarget=false;
+    let ready=false,state="idle",elapsed=0,winner=-1,prizes=0,spraying=false,onTarget=false,sprayTime=0,hitTime=0;
     asset.once("load",()=>{
         shareTextures(asset.resource);
         const model=asset.resource.instantiateRenderEntity();booth.addChild(model);
@@ -84,7 +84,7 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
     function stop(){for(const lane of lanes){lane.stream.enabled=lane.splash.enabled=false;lane.owed=0;}}
     function reset(){
         if(prize)prize.enabled=false;
-        stop();elapsed=0;winner=-1;spraying=onTarget=false;
+        stop();elapsed=0;winner=-1;spraying=onTarget=false;sprayTime=hitTime=0;
         // Five rivals from steady to sharp, dealt to random lanes each race.
         const skills=[.2,.35,.5,.6,.72].sort(()=>Math.random()-.5);
         lanes.forEach((lane,i)=>{
@@ -104,6 +104,11 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
             "Lane 3 · Hold LMB to spray · RMB to zoom · "+Math.floor(lanes[playerLane].distance*100)+"%";},
         get result(){return winner===playerLane?"Lane 3 wins! · Lobster plush won · "+prizes+" won this visit":
             "Lane "+(winner+1)+" wins the lobster plush · Your lobster reached "+Math.floor(lanes[playerLane].distance*100)+"%";},
+        // Points: how far the player's lobster got (up to 1,000) plus 500 for winning. Accuracy is the share of spraying time the jet was on the bullseye.
+        get stats(){
+            const won=winner===playerLane,progress=Math.floor(lanes[playerLane].distance*100);
+            return {score:progress*10+(won?500:0),tickets:0,stats:{won:Number(won),winPct:won?100:0,progress,accuracy:sprayTime>0?Math.round(100*hitTime/sprayTime):0,winSeconds:won?Math.round((elapsed-3)*10)/10:null},extra:{wonText:won?"Yes":"No"}};
+        },
         start(){reset();state="playing";},leave(){reset();prizes=0;state="idle";},
         update(dt,eye,ray,held){
             spraying=onTarget=false;
@@ -148,7 +153,7 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
                     const size=.035+.017*Math.sin(elapsed*41+i);lane.splash.setLocalScale(size,size,.02);
                 }
                 lane.hit=hit;
-                if(i===playerLane){spraying=on;onTarget=hit;}
+                if(i===playerLane){spraying=on;onTarget=hit;if(on){sprayTime+=step;if(hit)hitTime+=step;}}
                 return hit ? raceSpeed : 0;
             });
             let duration=step;

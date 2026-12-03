@@ -14,6 +14,8 @@ export class GalleryRound {
         this.remaining = this.rules.duration;
         this.reloadLeft = 0;
         this.down = new Map();
+        this.tiers = [0, 0, 0, 0];
+        this.bestStreak = 0;
     }
 
     start() {
@@ -23,7 +25,8 @@ export class GalleryRound {
         this.loaded = Math.min(capacity, ammunition);
         this.reserve = ammunition - this.loaded;
         this.reloadLeft = 0;
-        this.score = this.hits = this.shots = this.streak = 0;
+        this.score = this.hits = this.shots = this.streak = this.bestStreak = 0;
+        this.tiers = [0, 0, 0, 0];
         this.reason = null;
         this.down = new Map();
     }
@@ -60,6 +63,8 @@ export class GalleryRound {
         if (Number.isInteger(target) && target >= 0 && target < 4 && !this.down.has(key)) {
             this.hits++;
             this.streak++;
+            this.bestStreak = Math.max(this.bestStreak, this.streak);
+            this.tiers[target]++;
             this.score += 10 * (target + 1) * Math.min(this.streak, 4);
             const row = layout.rows[target];
             const duration = row.recoveryMin + this.random() * (row.recoveryMax - row.recoveryMin);

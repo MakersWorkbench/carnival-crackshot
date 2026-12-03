@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openStore } from './leaderboard-store.mjs';
+import { createApi } from './leaderboard-api.mjs';
 
 const root = resolve(fileURLToPath(new URL('./dist', import.meta.url)));
 const port = Number(process.env.PORT) || 3000;
@@ -14,8 +16,21 @@ const types = {
   '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.wasm': 'application/wasm',
 };
 
-createServer((req, res) => {
+// Without DATABASE_URL the leaderboard lives in memory (or LEADERBOARD_FILE) so local runs work.
+let api;
+try {
+  const store = await openStore();
+  console.log(`Leaderboard store: ${store.kind}`);
+  api = createApi(store);
+} catch (error) {
+  // Never take the game down because the database is unreachable: the client falls back to local scores.
+  console.error('Leaderboard unavailable:', error.message);
+  api = async (req, res, path) => path.startsWith('/api/') && (res.writeHead(503, { 'Content-Type': 'application/json' }).end('{"error":"leaderboard offline"}'), true);
+}
+
+createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (await api(req, res, path)) return;
   if (path === '/health') { res.writeHead(200).end('ok'); return; }
   let file = join(root, normalize(path));
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }

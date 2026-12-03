@@ -113,12 +113,12 @@ export function mountDarts(app, world, group, solid, finish, audio) {
         }
     }
 
-    let state="idle",deadline,popped,score,streak,found,blackPops,dull,feedback,wall,confettiLeft,charging=false,power=0;
+    let state="idle",deadline,popped,score,streak,bestStreak=0,found,blackPops,dull,feedback,wall,confettiLeft,charging=false,power=0;
     redraw();
     function start(){
         state="playing";
         deadline=performance.now()+roundMilliseconds;
-        popped=score=streak=found=blackPops=dull=0;confettiLeft=confettiPerRound;
+        popped=score=streak=bestStreak=found=blackPops=dull=0;confettiLeft=confettiPerRound;
         feedback="Aim high · hold LMB for power, release to throw";grounded();charging=false;power=0;
         refillWall();
     }
@@ -202,7 +202,7 @@ export function mountDarts(app, world, group, solid, finish, audio) {
             feedback="Black balloon! −"+penalty;
         }else{
             const bonus=wall.bonus.has(index), count=wall.tickets.get(index)||0, s=scorePop(score,streak,b.size,{bonus});
-            ({score,streak}=s);popped++;found+=count;
+            ({score,streak}=s);popped++;found+=count;bestStreak=Math.max(bestStreak,streak);
             feedback=(flight.dull?"Dull dart, thrown hard enough! ":"")+"Pop! +"+(s.points-s.streakBonus)+(s.streakBonus?" · Streak +100":"")+(bonus?" · Confetti +"+confettiPoints+"!":"")+(count?" · "+count+(count>1?" tickets!":" ticket!"):"");
             if(bonus)burstConfetti(at);
             if(count)throwTickets(at,count);
@@ -254,7 +254,7 @@ export function mountDarts(app, world, group, solid, finish, audio) {
         wall=null;for(const t of targets)t.up=true;redraw();
     };
     const fmt=n=>n.toLocaleString("en-US");
-    return {start,tick,charge,release,cancelCharge,get charging(){return charging;},get power(){return power;},matchCounter:decor.matchCounter,restyle:decor.restyle,get state(){return state;},
+    return {start,tick,charge,get stats(){return {score,tickets:prizeTickets(score)+found,stats:{popped,streak:bestStreak,black:blackPops,found}};},release,cancelCharge,get charging(){return charging;},get power(){return power;},matchCounter:decor.matchCounter,restyle:decor.restyle,get state(){return state;},
         get hud(){return [Math.max(0,Math.ceil((deadline-performance.now())/1000))+"s",popped+" popped",fmt(score)+" pts",found+" tickets found",feedback].join("  ·  ");},
         get result(){
             const tier=prizeTickets(score);
