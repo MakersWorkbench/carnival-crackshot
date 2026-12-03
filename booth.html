@@ -14,10 +14,12 @@ button:focus-visible{outline:3px solid white}
 #ads-option{position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:7px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif;cursor:pointer}
 #ads-gun{accent-color:#ba563a}
 #reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 1.5px #2a1610,0 0 6px #ffcf82}
-/* Full-screen loading screen: a big-top tent wall with a lit marquee title. It stays
+/* Full-screen loading screen: a painted night midway (public/loader-bg.webp, with the
+   tent-stripe wall behind it until it arrives) and a lit marquee title. It stays
    up, fully opaque, until every booth is built, then fades into the midway. */
 #loader{position:absolute;inset:0;z-index:10;display:grid;place-items:center;pointer-events:auto;overflow:hidden;
-  background:radial-gradient(ellipse at 50% 45%,#0000 0,#0000 30%,#0b0504d9 100%),
+  background:radial-gradient(ellipse at 50% 45%,#0000 0,#0000 45%,#0b050499 100%),
+             url("loader-bg.webp") center/cover no-repeat,
              repeating-conic-gradient(from -3deg at 50% -40%,#8e231b 0 3deg,#f1e2c2 3deg 6deg),#5b1714;
   transition:opacity .6s ease-out}
 #loader.done{opacity:0;pointer-events:none}
