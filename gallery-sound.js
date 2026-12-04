@@ -1,15 +1,18 @@
 // Original synthesized effects and the midway music. A user gesture opens the browser audio device.
 //
 // The music is a set of original loops composed in LoopCraft (public/music, sources in Assets/Music):
-// all played from one pole speaker in random order. listen(x, z) sets the level from how far
-// the player stands from that speaker (see midway-music.mjs).
+// one feed in random order, heard from the pole speakers (centre and the Basket Case end).
+// listen(x, z) sets the level from how far the player stands from them (see midway-music.mjs).
 
 import { TRACK_IDS, speakerGain, shuffleBag } from "./midway-music.mjs";
 
 export function gallerySound() {
     let context, master, noise, musicLevel, speakerBus;
+    // The music always starts with the first click or key of a visit (browsers allow no sound
+    // before one). M mutes it for this visit only: a remembered "off" left players in silence
+    // on every later visit, with M seeming to turn the music on.
     let musicOn = true;
-    try { musicOn = localStorage.getItem("carnival-crackshot.music") !== "off"; } catch { /* storage may be blocked */ }
+    try { localStorage.removeItem("carnival-crackshot.music"); } catch { /* storage may be blocked */ }
     function unlock() {
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (!Audio) return;
@@ -243,7 +246,6 @@ export function gallerySound() {
         },
         toggleMusic() {
             musicOn = !musicOn;
-            try { localStorage.setItem("carnival-crackshot.music", musicOn ? "on" : "off"); } catch { /* ignore */ }
             if (musicOn) { unlock(); startMusic(); } else stopMusic();
             return musicOn;
         },
