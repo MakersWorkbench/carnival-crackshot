@@ -231,6 +231,10 @@ export function mountBooth(app,controller) {
     optics.ssao.power = 2;
     optics.ssao.samples = 8;
     optics.taa.enabled = true;
+    // When the frame pacer lowers renderTargetScale, TAA resolves straight to
+    // full resolution from the jittered history instead of the image being
+    // stretched afterwards, so a lowered scale stays sharp while walking.
+    optics.taa.upscale = true;
     optics.grading.enabled = true;
     optics.grading.contrast = 1;
     optics.grading.saturation = 1.06;

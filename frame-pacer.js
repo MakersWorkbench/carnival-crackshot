@@ -11,10 +11,19 @@
 // GPU time comes from the engine's GPU profiler (timer queries) when the
 // browser supports them; otherwise from the frame-to-frame time, which can
 // only show that frames are late, so it probes upward slowly.
+//
+// Every scale change rebuilds CameraFrame's targets and restarts the TAA history,
+// which shows as a hitch and a moment of softness. So the pacer settles rather
+// than hunts: it lowers only after two slow seconds in a row, raises only when
+// the next step up is predicted to stay well inside budget for three seconds,
+// and waits a couple of seconds after each change before judging again.
 const BUDGET_MS = 1000 / 60 * 0.88;  // leave headroom for spikes and the CPU
-const MIN_SCALE = 0.5;
+const MIN_SCALE = 0.67;              // below this TAA upscaling smears visibly while walking
 const STEP = 0.05;
 const INTERVAL_S = 1;
+const SETTLE_S = 2;                  // seconds to ignore after a change
+const SLOW_SECONDS = 2;              // consecutive slow seconds before lowering
+const FAST_SECONDS = 3;              // consecutive roomy seconds before raising
 
 export function paceFrames(app, optics) {
     const device = app.graphicsDevice;
@@ -22,7 +31,7 @@ export function paceFrames(app, optics) {
     try { device.gpuProfiler.enabled = true; timed = true; } catch { /* no timer queries */ }
     let scale = optics.rendering.renderTargetScale;
     let elapsed = 0, gpuSum = 0, gpuCount = 0, slowFrames = 0, frames = 0, quietSeconds = 0;
-    let paused = false;
+    let paused = false, settle = 0, slowRun = 0, fastRun = 0;
 
     const apply = next => {
         next = Math.min(1, Math.max(MIN_SCALE, Math.round(next / STEP) * STEP));
@@ -30,6 +39,7 @@ export function paceFrames(app, optics) {
         scale = next;
         optics.rendering.renderTargetScale = scale;
         optics.update();
+        settle = SETTLE_S; slowRun = fastRun = 0;
     };
 
     const onFrame = () => {
@@ -41,15 +51,20 @@ export function paceFrames(app, optics) {
         if (gpu > 0) { gpuSum += gpu; gpuCount++; }
         elapsed += dt / 1000;
         if (elapsed < INTERVAL_S) return;
-        if (gpuCount >= 10) {
+        if (settle > 0) {
+            settle -= elapsed;
+        } else if (gpuCount >= 10) {
             // GPU time is roughly proportional to pixels, i.e. scale squared.
             const gpuMs = gpuSum / gpuCount;
-            if (gpuMs > BUDGET_MS) apply(scale * Math.sqrt(BUDGET_MS / gpuMs) - STEP / 2);
-            else if (gpuMs < BUDGET_MS * 0.72) apply(scale + STEP);
+            const nextUp = gpuMs * ((scale + STEP) / scale) ** 2;
+            slowRun = gpuMs > BUDGET_MS ? slowRun + 1 : 0;
+            fastRun = scale < 1 && nextUp < BUDGET_MS * 0.85 ? fastRun + 1 : 0;
+            if (slowRun >= SLOW_SECONDS) apply(scale * Math.sqrt(BUDGET_MS / gpuMs) - STEP / 2);
+            else if (fastRun >= FAST_SECONDS) apply(scale + STEP);
         } else if (frames) {
-            // No GPU timer: lower while frames are late, probe up after 5 smooth seconds.
-            if (slowFrames / frames > 0.25) { apply(scale - STEP * 2); quietSeconds = 0; }
-            else if (++quietSeconds >= 5) { apply(scale + STEP); quietSeconds = 0; }
+            // No GPU timer: lower while frames are late, probe up after 8 smooth seconds.
+            if (slowFrames / frames > 0.25) { if (++slowRun >= SLOW_SECONDS) apply(scale - STEP * 2); quietSeconds = 0; }
+            else { slowRun = 0; if (++quietSeconds >= 8) { apply(scale + STEP); quietSeconds = 0; } }
         }
         elapsed = gpuSum = gpuCount = slowFrames = frames = 0;
     };
