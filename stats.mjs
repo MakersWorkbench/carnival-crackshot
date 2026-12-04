@@ -6,7 +6,7 @@
 //   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle"];
 export const TOP_SIZE = 10;
 
 const int = n => Math.round(n).toLocaleString("en-US");
@@ -23,6 +23,7 @@ export const formats = {
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
 export const GAMES = {
+    ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:3},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
         name: "Mallard Lake", scoreMax: 4000, ticketsMax: 10, minSeconds: 6,
         limits: { ducks: 24, large: 24, medium: 24, small: 24, tiny: 24, accuracy: 100, streak: 24 },
@@ -127,6 +128,19 @@ export const BASKET_PRIZES = [
     { kept: 6, tickets: 10, prize: "Woolly sheep plush" },
     { kept: 3, tickets: 4, prize: "Barnyard chick plush" }
 ];
+// Put A Ring On It pays by points (pegs are worth 1-50, the dense high-value clusters are the hard shots);
+// Bottle Wrangler pays by bottles ringed (100 points each). Best tier first.
+export const PEG_PRIZES = [
+    { score: 250, tickets: 15, prize: "Giant faceted diamond plush" },
+    { score: 150, tickets: 10, prize: "Diamond ring plush" },
+    { score: 75, tickets: 4, prize: "Alley token" }
+];
+export const BOTTLE_PRIZES = [
+    { hits: 8, tickets: 15, prize: "Jumbo soda bottle plush" },
+    { hits: 5, tickets: 10, prize: "Soda bottle plush" },
+    { hits: 3, tickets: 4, prize: "Fountain token" }
+];
+export const ringPrize = (game, score, hits) => game === "peg" ? PEG_PRIZES.find(p => score >= p.score) || null : BOTTLE_PRIZES.find(p => hits >= p.hits) || null;
 export const basketPrize = kept => BASKET_PRIZES.find(p => kept >= p.kept) || null;
 export function ticketsFor(game, score, stats = {}) {
     const { win, near } = TICKETS;
@@ -135,6 +149,7 @@ export function ticketsFor(game, score, stats = {}) {
         case "paper": return stats.percent >= PAPER_WIN ? win + (stats.bbsLeft >= TICKETS.paperBonusBbs ? TICKETS.paperBonus : 0) : stats.percent >= PAPER_NEAR ? near : 0;
         case "darts": return (score >= DARTS_WIN ? win : score >= DARTS_NEAR ? near : 0) + (stats.found || 0);
         case "derby": return stats.won ? win : stats.progress >= DERBY_NEAR ? near : 0;
+        case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
         case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
         default: return 0;
@@ -145,6 +160,8 @@ export function ticketsFor(game, score, stats = {}) {
 function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
+        case "peg": return has("hits","thrown") && st.hits<=st.thrown && score>=st.hits && score<=50*st.hits;
+        case "bottle": return has("hits","thrown") && st.hits<=81 && st.hits<=st.thrown && (st.gold||0)<=Math.min(3,st.hits) && score===100*st.hits+400*(st.gold||0);
         case "basket": return has("kept", "thrown") && st.kept <= st.thrown && score === 100 * st.kept
             && (!number(st.streak) || st.streak <= st.kept) && (!number(st.rimOuts) || st.rimOuts <= st.thrown - st.kept)
             && (!number(st.accuracy) || st.accuracy === (st.thrown ? Math.round(100 * st.kept / st.thrown) : 0));

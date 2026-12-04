@@ -43,7 +43,7 @@ function paint(ctx, board, status) {
         const rank = (r + 1) + "  ", room = w - ctx.measureText(text).width - ctx.measureText(rank).width - 24;
         ctx.textAlign = "left"; ctx.fillText(rank + fit(ctx, handle, room), x, by);
     };
-    const note = (x, by) => { ctx.textAlign = "left"; ctx.fillStyle = "#a98a63"; ctx.font = "italic 42px Georgia, serif"; ctx.fillText(empty, x, by); };
+    const note = (x, by) => { ctx.textAlign = "left"; ctx.fillStyle = "#a98a63"; ctx.font = "italic 31px Georgia, serif"; ctx.fillText(empty, x, by); };
     const left = 60, gap = 28;
     // Overall points: a full-width banner with the top three side by side.
     const overall = (board?.overall || []).slice(0, 3);
@@ -52,11 +52,11 @@ function paint(ctx, board, status) {
     if (!overall.length) note(left + 28, bannerY + 138);
     const third = (inner - 2 * 70) / 3;
     overall.forEach((p, r) => row(r, p.handle, p.points.toLocaleString("en-US"), left + 28 + r * (third + 70), third, bannerY + 140));
-    // Every game's top three, three across and two down.
+    // Every game's top three, four across and two down.
     const games = boardPanels(board), top = bannerY + bannerH + gap;
-    const cw = (W - left * 2 - gap * 2) / 3, ch = (H - top - 60 - gap) / 2;
+    const cw = (W - left * 2 - gap * 3) / 4, ch = (H - top - 60 - gap) / 2;
     games.forEach((game, i) => {
-        const x = left + (i % 3) * (cw + gap), y = top + Math.floor(i / 3) * (ch + gap);
+        const x = left + (i % 4) * (cw + gap), y = top + Math.floor(i / 4) * (ch + gap);
         panel(x, y, cw, ch, game.name);
         if (!game.top.length) { note(x + 28, y + 150); return; }
         game.top.forEach((p, r) => row(r, p.handle, p.text, x + 28, cw - 56, y + 146 + r * 76));
@@ -100,3 +100,4 @@ export function mountHallBoard(app, world, group, solid, finish) {
         destroy() { root.destroy(); material.destroy(); texture.destroy(); wood.destroy(); brass.destroy(); }
     };
 }
+
