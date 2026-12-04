@@ -4,9 +4,10 @@
 import { Color, Texture, StandardMaterial } from "playcanvas";
 import { boardPanels } from "./scorecard.js";
 
-export const hallX = 35.9, hallZ = 14.2;
-const hallY = 2.55, hallW = 4.6, hallH = 3.9;
-const W = 1536, H = Math.round(W * hallH / hallW);
+// Centred on the walkway (the avenue runs down z 10.75), just inside the east arch.
+export const hallX = 36.8, hallZ = 10.75, hallW = 6.4;
+const hallH = 4.4, hallY = 1.05 + hallH / 2;
+const W = 2048, H = Math.round(W * hallH / hallW);
 
 function fit(ctx, text, width) {
     if (ctx.measureText(text).width <= width) return text;
@@ -24,28 +25,41 @@ function paint(ctx, board, status) {
     for (let x = 18; x < W; x += 36) for (const y of [18, H - 18]) bulb(ctx, x, y);
     for (let y = 54; y < H - 30; y += 36) for (const x of [18, W - 18]) bulb(ctx, x, y);
     ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-    ctx.font = "900 112px Rockwell, 'Rockwell Extra Bold', Georgia, serif";
-    ctx.lineWidth = 12; ctx.strokeStyle = "#2a0b09"; ctx.strokeText("HALL OF FAME", W / 2, 146);
-    ctx.fillStyle = gold; ctx.fillText("HALL OF FAME", W / 2, 146);
-    ctx.font = "italic 34px Georgia, serif"; ctx.fillStyle = cream;
-    ctx.fillText(status, W / 2, 196);
-    const cells = [{ name: "Overall points", rows: (board?.overall || []).slice(0, 3).map(p => ({ handle: p.handle, text: p.points.toLocaleString("en-US") })) },
-        ...boardPanels(board).map(panel => ({ name: panel.name, rows: panel.top }))];
-    const left = 54, top = 224, gap = 24, cw = (W - left * 2 - gap) / 2, ch = (H - top - 58 - gap * 2) / 3;
-    cells.forEach((cell, i) => {
-        const x = left + (i % 2) * (cw + gap), y = top + Math.floor(i / 2) * (ch + gap);
+    ctx.font = "900 132px Rockwell, 'Rockwell Extra Bold', Georgia, serif";
+    ctx.lineWidth = 14; ctx.strokeStyle = "#2a0b09"; ctx.strokeText("HALL OF FAME", W / 2, 158);
+    ctx.fillStyle = gold; ctx.fillText("HALL OF FAME", W / 2, 158);
+    ctx.font = "italic 40px Georgia, serif"; ctx.fillStyle = cream;
+    ctx.fillText(status, W / 2, 214);
+    const empty = board ? "No scores yet. Be the first!" : "Waiting for scores…";
+    const panel = (x, y, w, h, name) => {
         ctx.fillStyle = "#1c0907"; ctx.strokeStyle = "#b8893e"; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 18); ctx.fill(); ctx.stroke();
-        ctx.textAlign = "left"; ctx.font = "900 40px Rockwell, Georgia, serif"; ctx.fillStyle = gold;
-        ctx.fillText(fit(ctx, cell.name.toUpperCase(), cw - 48), x + 26, y + 56);
-        ctx.font = "700 38px Georgia, serif";
-        if (!cell.rows.length) { ctx.fillStyle = "#a98a63"; ctx.font = "italic 34px Georgia, serif"; ctx.fillText(board ? "No scores yet. Be the first!" : "Waiting for scores…", x + 26, y + 120); return; }
-        cell.rows.forEach((row, r) => {
-            const by = y + 108 + r * 52;
-            ctx.fillStyle = r === 0 ? gold : cream;
-            ctx.textAlign = "left"; ctx.fillText((r + 1) + "  " + fit(ctx, row.handle, cw - 290), x + 26, by);
-            ctx.textAlign = "right"; ctx.fillText(row.text, x + cw - 26, by);
-        });
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, 18); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "left"; ctx.font = "900 50px Rockwell, Georgia, serif"; ctx.fillStyle = gold;
+        ctx.fillText(fit(ctx, name.toUpperCase(), w - 52), x + 28, y + 66);
+    };
+    const row = (r, handle, text, x, w, by) => {
+        ctx.font = "700 44px Georgia, serif"; ctx.fillStyle = r === 0 ? gold : cream;
+        ctx.textAlign = "right"; ctx.fillText(text, x + w, by);
+        const rank = (r + 1) + "  ", room = w - ctx.measureText(text).width - ctx.measureText(rank).width - 24;
+        ctx.textAlign = "left"; ctx.fillText(rank + fit(ctx, handle, room), x, by);
+    };
+    const note = (x, by) => { ctx.textAlign = "left"; ctx.fillStyle = "#a98a63"; ctx.font = "italic 42px Georgia, serif"; ctx.fillText(empty, x, by); };
+    const left = 60, gap = 28;
+    // Overall points: a full-width banner with the top three side by side.
+    const overall = (board?.overall || []).slice(0, 3);
+    const bannerY = 246, bannerH = 176, inner = W - left * 2 - 56;
+    panel(left, bannerY, W - left * 2, bannerH, "Overall points");
+    if (!overall.length) note(left + 28, bannerY + 138);
+    const third = (inner - 2 * 70) / 3;
+    overall.forEach((p, r) => row(r, p.handle, p.points.toLocaleString("en-US"), left + 28 + r * (third + 70), third, bannerY + 140));
+    // Every game's top three, three across and two down.
+    const games = boardPanels(board), top = bannerY + bannerH + gap;
+    const cw = (W - left * 2 - gap * 2) / 3, ch = (H - top - 60 - gap) / 2;
+    games.forEach((game, i) => {
+        const x = left + (i % 3) * (cw + gap), y = top + Math.floor(i / 3) * (ch + gap);
+        panel(x, y, cw, ch, game.name);
+        if (!game.top.length) { note(x + 28, y + 150); return; }
+        game.top.forEach((p, r) => row(r, p.handle, p.text, x + 28, cw - 56, y + 146 + r * 76));
     });
 }
 function bulb(ctx, x, y) {
@@ -57,7 +71,8 @@ export function mountHallBoard(app, world, group, solid, finish) {
     const root = group(world, "Hall of Fame board");
     root.setLocalPosition(hallX, 0, hallZ);
     const wood = finish("Hall board posts", "#4a2a1a"), brass = finish("Hall board frame", "#c9964a");
-    for (const z of [-1.9, 1.9]) solid(root, "Hall board post", "box", wood, [.3, 1.4, z], [.24, 2.8, .24]);
+    const postH = hallY + hallH / 2 - .3;
+    for (const z of [-1, 1]) solid(root, "Hall board post", "box", wood, [.3, postH / 2, z * (hallW / 2 - .6)], [.26, postH, .26]);
     solid(root, "Hall board frame", "box", brass, [.07, hallY, 0], [.14, hallH + .26, hallW + .26]);
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
@@ -74,8 +89,8 @@ export function mountHallBoard(app, world, group, solid, finish) {
     face.setLocalEulerAngles(90, -90, 0);
     face.render.castShadows = false;
     const light = group(root, "Hall of Fame footlight");
-    light.setLocalPosition(-1.6, 4.3, 0);
-    light.addComponent("light", { type: "omni", color: new Color(1, .85, .65), range: 7, intensity: 1.2 });
+    light.setLocalPosition(-2.2, 5.6, 0);
+    light.addComponent("light", { type: "omni", color: new Color(1, .85, .65), range: 9, intensity: 1.2 });
     return {
         /** board: server tables or null; online: false shows the offline note. */
         update(board, online) {

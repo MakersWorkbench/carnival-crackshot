@@ -10,7 +10,7 @@ import { gallerySound } from "./gallery-sound.js";
 import { shareTextures } from "./shared-textures.js";
 import { createScoreboard } from "./scoreboard.js";
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
-import { mountHallBoard, hallX, hallZ } from "./hall-board.js";
+import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
 import { paceFrames } from "./frame-pacer.js";
 import {
     Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
@@ -851,7 +851,7 @@ export function mountBooth(app,controller) {
         [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
         ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts,-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60],[hallX-.6,46,hallZ-2.5,hallZ+2.5]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));
         p.z=Math.max(-9,Math.min(21.5,p.z));
@@ -1012,7 +1012,7 @@ export function mountBooth(app,controller) {
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
-        player,derby,paper,firePaper,milk,basket,
+        player,derby,paper,firePaper,milk,basket,hall,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
         app,optics,sun,pacer
     };
