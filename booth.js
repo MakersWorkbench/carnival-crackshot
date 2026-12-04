@@ -78,7 +78,7 @@ async function fitLetterBulbs(svg) {
             layer=next;
         }
         const cells=[];
-        for(let k=0;k<depth.length;k++) if(depth[k]*step>=r*1.1) cells.push(k);
+        for(let k=0;k<depth.length;k++) if(depth[k]*step>=r*1.5) cells.push(k);
         cells.sort((a,b)=>depth[b]-depth[a]||a-b);
         const picked=[];
         for(const k of cells) {
@@ -275,8 +275,8 @@ export function mountBooth(app,controller) {
     }
     // The concealed footlights wash the painted panels and the lamp housings.
     for (const [name,x,y,z,range,intensity] of [
-        ["Dead Ringers lamps",-30.2,3.8,19,9,4],["Bottling Co. lamps",30.2,3.8,21,10,4],
-        ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,3.4],["Bottling Co. carousel wash",30.2,3.5,19.2,7,3.6],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,2.2],
+        ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.4],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.4],["Dead Ringers lamps",-30.2,3.8,19,9,2.5],["Bottling Co. lamps",30.2,3.8,21,10,4],
+        ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.3],["Bottling Co. carousel wash",30.2,3.5,19.2,7,3.6],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,2.2],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],

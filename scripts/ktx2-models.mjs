@@ -60,8 +60,8 @@ try {
     const png = join(work, 'in.glb'), out = join(work, 'out.glb');
     await io.write(png, document);
     // -tc: KTX2/ETC1S textures; -kn -km -ke: keep node, material and extras;
-    // -noq: no vertex quantization; -c: meshopt compression.
-    execFileSync(gltfpack, ['-i', png, '-o', out, '-tc', '-tj', '16', '-kn', '-km', '-ke', '-noq', '-c'],
+    // -noq: no vertex quantization (unless GLTFPACK_QUANT is set: 14-bit positions, float UVs, 10-bit normals and colours, used for the ring booths); -c: meshopt compression.
+    execFileSync(gltfpack, ['-i', png, '-o', out, '-tc', '-tj', '16', '-kn', '-km', '-ke', ...(process.env.GLTFPACK_QUANT ? ['-vp', '14', '-vtf', '-vn', '10', '-vc', '8'] : ['-noq']), '-c'],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const before = statSync(file).size;
     renameSync(out, file);

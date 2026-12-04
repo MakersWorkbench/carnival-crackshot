@@ -11,8 +11,8 @@ def ok(x, y, gap):
         dx, dy = x - q["x"], y - q["y"]
         if math.hypot(dx, dy) < gap: return False
         # a numeral hangs 0.28 m below each peg's base: keep other pegs off it
-        if abs(dx) < .15 and -.3 < dy < -.03: return False
-        if abs(dx) < .15 and .03 < dy < .3: return False
+        if abs(dx) < .17 and -.33 < dy < -.03: return False
+        if abs(dx) < .17 and .03 < dy < .33: return False
     return True
 # pass 1: widely spaced anchors, pass 2: decoys packed round the anchors, pass 3: fill
 anchors = []
