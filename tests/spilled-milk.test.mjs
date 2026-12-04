@@ -21,7 +21,7 @@ function rig(){
     }
     return {game,poses,off,toss};
 }
-const perfect=()=>new Vec3(24.1,2.25,-2.6);   // the known one-pitch sweep
+const perfect=()=>new Vec3(24,2.35,-2.6);   // the known one-pitch sweep (power .75, found by scanning aim x power)
 const wide=()=>new Vec3(28,2,-2.6);           // misses the stand
 
 test("Spilled Milk scoring: bottles, stacks and one-pitch sweeps",()=>{

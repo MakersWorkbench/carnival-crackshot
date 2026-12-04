@@ -6,7 +6,7 @@
 //   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket"];
 export const TOP_SIZE = 10;
 
 const int = n => Math.round(n).toLocaleString("en-US");
@@ -82,6 +82,21 @@ export const GAMES = {
         round: [["Lobster reached", "progress", "pct", "progress"], ["Accuracy", "accuracy", "pct", "accBest"],
             ["Race won", "wonText", "text"], ["Race time", "winSeconds", "sec", "fast"]]
     },
+    basket: {
+        name: "Basket Case", scoreMax: 60000, ticketsMax: 15, minSeconds: 55,
+        limits: { kept: 600, thrown: 1200, streak: 600, accuracy: 100, rimOuts: 1200 },
+        metrics: [
+            m("kept", "Most softballs kept in a round", "max", "kept"),
+            m("keptAvg", "Softballs kept per round", "avg", "kept", "dec"),
+            m("streak", "Longest run of keepers", "max", "streak"),
+            m("accBest", "Best accuracy", "max", "accuracy", "pct"),
+            m("keptAll", "Softballs kept, all time", "sum", "kept"),
+            m("rimOuts", "Rim-outs, all time", "sum", "rimOuts")
+        ],
+        round: [["Softballs kept", "kept", "int", "kept"], ["Softballs tossed", "thrown", "int"],
+            ["Accuracy", "accuracy", "pct", "accBest"], ["Longest run of keepers", "streak", "int", "streak"],
+            ["Rim-outs", "rimOuts", "int"], ["Prize", "prize", "text"]]
+    },
     milk: {
         name: "Spilled Milk", scoreMax: 20000, ticketsMax: 10, minSeconds: 55,
         limits: { cleared: 150, stacks: 50, perfect: 50, thrown: 80 },
@@ -106,6 +121,13 @@ export const DARTS_WIN = 3000, DARTS_NEAR = 2800;           // points
 export const PAPER_WIN = 99, PAPER_NEAR = 88;               // percent of the red punched
 export const MILK_WIN = 1500, MILK_NEAR = 800;               // points in the one-minute round: provisional, tune after playtests
 export const DERBY_NEAR = 90;                               // percent of the track reached
+// Basket Case pays by softballs kept in the minute: best tier first.
+export const BASKET_PRIZES = [
+    { kept: 10, tickets: 15, prize: "Grand prize corn cob" },
+    { kept: 6, tickets: 10, prize: "Woolly sheep plush" },
+    { kept: 3, tickets: 4, prize: "Barnyard chick plush" }
+];
+export const basketPrize = kept => BASKET_PRIZES.find(p => kept >= p.kept) || null;
 export function ticketsFor(game, score, stats = {}) {
     const { win, near } = TICKETS;
     switch (game) {
@@ -113,6 +135,7 @@ export function ticketsFor(game, score, stats = {}) {
         case "paper": return stats.percent >= PAPER_WIN ? win + (stats.bbsLeft >= TICKETS.paperBonusBbs ? TICKETS.paperBonus : 0) : stats.percent >= PAPER_NEAR ? near : 0;
         case "darts": return (score >= DARTS_WIN ? win : score >= DARTS_NEAR ? near : 0) + (stats.found || 0);
         case "derby": return stats.won ? win : stats.progress >= DERBY_NEAR ? near : 0;
+        case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
         case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
         default: return 0;
     }
@@ -122,6 +145,9 @@ export function ticketsFor(game, score, stats = {}) {
 function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
+        case "basket": return has("kept", "thrown") && st.kept <= st.thrown && score === 100 * st.kept
+            && (!number(st.streak) || st.streak <= st.kept) && (!number(st.rimOuts) || st.rimOuts <= st.thrown - st.kept)
+            && (!number(st.accuracy) || st.accuracy === (st.thrown ? Math.round(100 * st.kept / st.thrown) : 0));
         case "mallard":
             return has("ducks", "large", "medium", "small", "tiny", "accuracy") && st.large + st.medium + st.small + st.tiny === st.ducks
                 && score >= st.ducks * 10 && score <= st.ducks * 160 && (st.ducks === 0 ? score === 0 : st.accuracy > 0);

@@ -17,7 +17,7 @@ function saveBest(n){try{globalThis.localStorage?.setItem(bestKey,String(n));}ca
 export function milkScore({cleared=0, stacks=0, perfect=0}={}){
     return cleared*bottleScore + stacks*stackBonus + perfect*perfectBonus;
 }
-const bottleMass = 1.55;
+const bottleMass = 1.9;
 const shelfY = 1.72;
 const targetZ = -2.6;
 
@@ -137,7 +137,8 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
             if(noticeLeft>0)noticeLeft-=step;
             if(charging&&timeLeft>0)power=Math.min(1,power+step/chargeSeconds);
             else if(timeLeft<=0){charging=false;power=0;}
-            physics.step(1/120,step,12);
+            // 1/480 s steps: a 40 m/s baseball moves 8 cm per step, less than its radius, so it cannot tunnel through a bottle.
+            physics.step(1/480,step,60);
             for(const {entity,body} of bottles)sync(entity,body);
             if(resetIn>0){
                 resetIn-=step;

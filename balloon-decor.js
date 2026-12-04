@@ -181,15 +181,45 @@ export function dressBalloonStall(app, booth, group, solid, finish, brass) {
         f.setLocalEulerAngles(180,0,0);f.render.batchGroupId=batch.id;
     });
 
-    // The counter: a tin of darts, a roll of prize tickets and a tent card.
+    // Hot air balloon rug laid wall to wall over the booth floor (floor at y .17, counter front at z ~2.95).
+    const rug=painted("Hot air balloon rug",1536,1664,c=>drawBalloonRug(c,1536,1664,random,weather));
+    rug.diffuseMap.anisotropy=8;rug.gloss=.06;rug.update();
+    solid(booth,"Hot air balloon rug","box",rug,[0,.172,-2.165],[9.44,.006,10.23]);
+
+    // The counter: dart cups along both ends, loose darts, a roll of prize tickets and a tent card.
+    // Static, so the cups and darts batch into a few draw calls.
+    const counterBatch=app.batcher.addGroup("Pop It counter darts",false,40);
+    const onCounter=e=>{e.render.batchGroupId=counterBatch.id;return e;};
+    const counterTop=1.4285;
     const tin=finish("Galvanized dart tin","#a9b0b3",.62);tin.useMetalness=true;tin.metalness=.7;tin.update();materials.push(tin);
-    solid(booth,"Dart tin","cylinder",tin,[-2.05,1.53,3.25],[.17,.2,.17]);
+    const enamel=(hex)=>{const m=finish("Dart cup enamel "+hex,hex,.7);materials.push(m);return m;};
     const flights=["#ed4766","#ffb82c","#428de3","#69d8ac"].map(c=>{const m=finish("Spare flight "+c,c,.5);materials.push(m);return m;});
-    for(let i=0;i<7;i++){
-        const a=i*2.4, d=group(booth,"Spare dart");d.setLocalPosition(-2.05+Math.cos(a)*.04,1.72,3.25+Math.sin(a)*.04);
-        d.setLocalEulerAngles(Math.sin(a)*12,0,Math.cos(a)*12);
-        solid(d,"Shaft","cylinder",brass,[0,-.04,0],[.011,.2,.011]);
-        for(const r of [0,90])solid(d,"Flight","box",flights[i%4],[0,.07,0],[.05,.06,.005]).setLocalEulerAngles(0,r,0);
+    function dartModel(parent,name,k){
+        const d=group(parent,name);
+        onCounter(solid(d,"Shaft","cylinder",brass,[0,-.04,0],[.011,.2,.011]));
+        for(const r of [0,90])onCounter(solid(d,"Flight","box",flights[k%4],[0,.07,0],[.05,.06,.005])).setLocalEulerAngles(0,r,0);
+        return d;
+    }
+    // [x, z, radius, height, body, band]
+    const cups=[[-2.05,3.25,.17,.2,tin,null],[-3.55,3.3,.15,.22,enamel("#2d5fb4"),"#f6e6bf"],[-2.8,3.65,.13,.17,enamel("#d8423a"),"#f6e6bf"],
+        [2.95,3.3,.15,.2,enamel("#f2c94a"),"#2d5fb4"],[3.65,3.6,.17,.22,tin,null],[-1.0,3.6,.12,.16,enamel("#3a9c8e"),"#f6e6bf"],
+        [.75,3.5,.13,.18,enamel("#d8423a"),"#f2c94a"]];
+    cups.forEach(([x,z,r,h,body,band],c)=>{
+        onCounter(solid(booth,"Dart cup","cylinder",body,[x,counterTop+h/2,z],[r,h,r]));
+        onCounter(solid(booth,"Dart cup rim","cylinder",brass,[x,counterTop+h-.006,z],[r+.012,.014,r+.012]));
+        if(band){const m=enamel(band);onCounter(solid(booth,"Dart cup band","cylinder",m,[x,counterTop+h*.55,z],[r+.004,.03,r+.004]));}
+        const count=6+(c*3)%4;
+        for(let i=0;i<count;i++){
+            const a=i*2.4+c, lean=8+(i*7)%9;
+            const d=dartModel(booth,"Spare dart",i+c);
+            d.setLocalPosition(x+Math.cos(a)*r*.3,counterTop+h-.01+.1,z+Math.sin(a)*r*.3);
+            d.setLocalEulerAngles(Math.sin(a)*lean,0,Math.cos(a)*lean);
+        }
+    });
+    // Single darts left lying on the counter: resting on their flights with the tip touching the wood.
+    for(const [x,z,yaw,k] of [[-3.8,3.05,20,0],[-2.6,3.7,-35,1],[-.55,3.15,75,2],[.1,3.2,-12,3],[.95,3.0,140,1],[2.7,3.6,-60,2],[3.75,3.0,30,0],[-1.6,3.0,100,3]]){
+        const holder=group(booth,"Loose dart");holder.setLocalPosition(x,counterTop+.026,z);holder.setLocalEulerAngles(0,yaw,0);
+        dartModel(holder,"Loose dart",k).setLocalEulerAngles(0,0,77);
     }
     const roll=finish("Prize ticket roll","#c9302c",.4);materials.push(roll);
     const ticketRoll=solid(booth,"Ticket roll","cylinder",roll,[2.25,1.52,3.3],[.18,.11,.18]);ticketRoll.setLocalEulerAngles(90,0,0);
@@ -294,6 +324,9 @@ export function dressBalloonStall(app, booth, group, solid, finish, brass) {
         const s=shelf>3?.3:.34;
         plushBalloon("Plush hot air balloon prize",side*x,shelf+.05+s*1.1,-3.75,s,prize++,false);
     }
+    // The prize stands on the boardwalk either side of the booth (midway_avenue.py): stepped shelves at x ±6.
+    for(const side of [-1,1])for(const [shelf,z,n] of [[.62,1.96,3],[1.42,1.85,3],[2.22,1.74,2]])for(let j=0;j<n;j++)
+        plushBalloon("Plush hot air balloon prize",side*6+(j-(n-1)/2)*.56,shelf+.03+.24*1.1,z,.24,prize++,false);
 
     const clock=mountFlipClock(app,booth,group,solid,finish,brass);
     let chaseTime=0;
@@ -320,3 +353,118 @@ export function dressBalloonStall(app, booth, group, solid, finish, brass) {
         destroy(){clock.destroy();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
     };
 }
+
+// A woven midway rug: navy border with a gold rope and bunting, a sky field with clouds,
+// striped hot air balloons and little stars, then foot-worn wear.
+function drawBalloonRug(c,w,h,random,weather){
+    c.fillStyle="#7a1f22";c.fillRect(0,0,w,h);
+    // Fringe dashes on the short ends.
+    c.fillStyle="#ead9b0";
+    for(let x=6;x<w;x+=9){c.fillRect(x,0,4,26);c.fillRect(x,h-26,4,26);}
+    const b=54;
+    c.fillStyle="#1d2f5e";c.fillRect(b-30,b-30+20,w-2*(b-30),h-2*(b-30)-40);
+    // Bunting triangles in the border.
+    const pennant=["#e2483f","#f3c443","#3f8fd8","#f6ecd2"];
+    let k=0;
+    const flag=(x,y,rot)=>{c.save();c.translate(x,y);c.rotate(rot);c.fillStyle=pennant[k++%4];
+        c.beginPath();c.moveTo(-15,-12);c.lineTo(15,-12);c.lineTo(0,14);c.closePath();c.fill();c.restore();};
+    for(let x=b+20;x<w-b;x+=46){flag(x,b+12,0);flag(x,h-b-12,Math.PI);}
+    for(let y=b+60;y<h-b-40;y+=46){flag(b+12,y,-Math.PI/2);flag(w-b-12,y,Math.PI/2);}
+    // Gold rope frame.
+    const inset=b+44;
+    c.strokeStyle="#d9a93a";c.lineWidth=12;c.strokeRect(inset,inset,w-2*inset,h-2*inset);
+    c.strokeStyle="#8a5f1c";c.lineWidth=2;c.setLineDash([10,8]);c.strokeRect(inset,inset,w-2*inset,h-2*inset);c.setLineDash([]);
+    // Sky field.
+    const fx=inset+8,fy=inset+8,fw=w-2*fx,fh=h-2*fy;
+    const sky=c.createLinearGradient(0,fy,0,fy+fh);
+    sky.addColorStop(0,"#6fb6e6");sky.addColorStop(.6,"#a9d8ef");sky.addColorStop(1,"#f6d9a4");
+    c.fillStyle=sky;c.fillRect(fx,fy,fw,fh);
+    c.save();c.beginPath();c.rect(fx,fy,fw,fh);c.clip();
+    // Sunburst rays from the centre.
+    c.fillStyle="rgba(255,244,214,.18)";
+    for(let i=0;i<24;i+=2){const a=i/24*Math.PI*2,a2=(i+1)/24*Math.PI*2;
+        c.beginPath();c.moveTo(w/2,h/2);c.lineTo(w/2+Math.cos(a)*1400,h/2+Math.sin(a)*1400);c.lineTo(w/2+Math.cos(a2)*1400,h/2+Math.sin(a2)*1400);c.closePath();c.fill();}
+    // Clouds.
+    const cloud=(x,y,s)=>{c.fillStyle="rgba(255,255,255,.9)";
+        for(const [dx,dy,r] of [[0,0,1],[-.9,.25,.7],[.9,.25,.75],[-.45,-.35,.7],[.45,-.3,.65]]){c.beginPath();c.arc(x+dx*s,y+dy*s,r*s,0,Math.PI*2);c.fill();}
+        c.fillStyle="rgba(150,190,220,.35)";c.fillRect(x-1.5*s,y+.45*s,3*s,.3*s);};
+    for(let i=0;i<14;i++)cloud(fx+random()*fw,fy+random()*fh,26+random()*30);
+    // Stars.
+    const star=(x,y,r,col)=>{c.fillStyle=col;c.beginPath();
+        for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);}c.closePath();c.fill();};
+    for(let i=0;i<40;i++)star(fx+random()*fw,fy+random()*fh,7+random()*9,i%3?"#fff3c4":"#f3c443");
+    // Hot air balloons: striped envelope, rigging and a wicker basket.
+    const palettes=[["#e2483f","#f6ecd2"],["#f3c443","#e2483f"],["#3f8fd8","#f3c443"],["#5fb37a","#f6ecd2"],["#8f4fb8","#f3c443"],["#ef7d33","#1d2f5e"]];
+    const balloon=(x,y,s,p)=>{
+        const [a,bb]=palettes[p%palettes.length];
+        c.save();c.translate(x,y);
+        c.beginPath();c.moveTo(0,1.15*s);
+        c.bezierCurveTo(-.55*s,.75*s,-1.05*s,.2*s,-1.0*s,-.35*s);
+        c.bezierCurveTo(-.95*s,-1.05*s,.95*s,-1.05*s,1.0*s,-.35*s);
+        c.bezierCurveTo(1.05*s,.2*s,.55*s,.75*s,0,1.15*s);c.closePath();
+        c.fillStyle=a;c.fill();
+        c.save();c.clip();c.fillStyle=bb;
+        for(let i=-3;i<=3;i+=2){c.beginPath();c.ellipse(0,0,Math.abs(i)*.3*s+.12*s,1.3*s,0,0,Math.PI*2);c.ellipse(0,0,Math.max(0,(Math.abs(i)-1)*.3*s+.12*s),1.3*s,0,0,Math.PI*2,true);c.fill();}
+        c.fillStyle="rgba(255,255,255,.22)";c.beginPath();c.ellipse(-.4*s,-.4*s,.25*s,.45*s,-.3,0,Math.PI*2);c.fill();
+        c.fillStyle="rgba(0,0,0,.14)";c.fillRect(-1.2*s,.45*s,2.4*s,.8*s);
+        c.restore();
+        c.strokeStyle="#4a3420";c.lineWidth=Math.max(1.5,s*.04);c.lineCap="round";
+        c.beginPath();c.moveTo(-.38*s,1.0*s);c.lineTo(-.22*s,1.55*s);c.moveTo(.38*s,1.0*s);c.lineTo(.22*s,1.55*s);c.stroke();
+        c.fillStyle="#9b6a35";c.fillRect(-.26*s,1.55*s,.52*s,.34*s);
+        c.fillStyle="#6d4520";for(let i=0;i<3;i++)c.fillRect(-.26*s,1.6*s+i*.11*s,.52*s,.035*s);
+        c.fillStyle="#d9a93a";c.fillRect(-.3*s,1.52*s,.6*s,.06*s);
+        c.restore();
+    };
+    // A big centrepiece flanked by a scattered fleet.
+    balloon(w/2,h/2-90,210,0);
+    const fleet=[[.24,.2,95,1],[.76,.18,85,2],[.2,.55,80,3],[.8,.52,100,4],[.3,.84,90,5],[.72,.83,80,2],[.5,.12,60,3],[.5,.9,55,1],[.12,.36,48,4],[.88,.7,52,0]];
+    for(const [u,v,s,p] of fleet)balloon(fx+u*fw,fy+v*fh,s,p);
+    c.restore();
+    // Woven texture and foot wear.
+    c.fillStyle="rgba(0,0,0,.05)";for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1);
+    c.fillStyle="rgba(255,255,255,.035)";for(let x=0;x<w;x+=5)c.fillRect(x,0,1,h);
+    // Foot traffic: a faded lane down the middle (attendant fetching darts) and along both ends.
+    const blot=(x,y,r,col)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.replace(/[\d.]+\)$/,"0)"));c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);};
+    c.save();c.globalCompositeOperation="saturation";
+    for(let y=60;y<h;y+=70)blot(w/2+(random()-.5)*120,y,150+random()*80,"rgba(128,128,128,.32)");
+    for(let x=60;x<w;x+=80){blot(x,h*.9,170,"rgba(128,128,128,.28)");blot(x,h*.1,120,"rgba(128,128,128,.18)");}
+    c.restore();
+    for(let y=60;y<h;y+=55)blot(w/2+(random()-.5)*140,y,110+random()*70,"rgba(206,188,156,.16)");
+    for(let x=60;x<w;x+=70)blot(x,h*.9+(random()-.5)*60,130,"rgba(198,178,146,.18)");
+    // Grubby shoe scuffs scattered along the paths.
+    for(let i=0;i<260;i++){
+        const lane=random()<.55, x=lane?w/2+(random()-.5)*360:random()*w, y=lane?random()*h:h*.9+(random()-.5)*240;
+        c.save();c.translate(x,y);c.rotate((random()-.5)*.9+(lane?0:Math.PI/2));
+        c.fillStyle=`rgba(58,40,26,${.05+random()*.07})`;
+        c.beginPath();c.ellipse(0,0,11+random()*5,26+random()*8,0,0,Math.PI*2);c.fill();
+        c.beginPath();c.ellipse(0,40,10,13,0,0,Math.PI*2);c.fill();
+        c.restore();
+    }
+    // Crushed pile: short dull streaks where the nap has been flattened.
+    c.lineCap="round";
+    for(let i=0;i<1400;i++){
+        const x=random()*w,y=random()*h,a=(random()-.5)*.5+(random()<.5?0:Math.PI/2),l=8+random()*26;
+        c.strokeStyle=i%2?"rgba(255,246,226,.07)":"rgba(40,28,18,.07)";c.lineWidth=1+random()*2;
+        c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke();
+    }
+    // Stains: spilled soda, a coffee ring, ground-in gum and a few drips.
+    const stain=(x,y,r,col,edge)=>{
+        c.save();c.globalCompositeOperation="multiply";
+        for(let i=0;i<7;i++){const dx=(random()-.5)*r*.9,dy=(random()-.5)*r*.9,rr=r*(.45+random()*.5);
+            c.fillStyle=col;c.beginPath();c.ellipse(x+dx,y+dy,rr,rr*(.7+random()*.4),random()*3,0,Math.PI*2);c.fill();}
+        c.restore();
+        c.strokeStyle=edge;c.lineWidth=3;c.beginPath();c.ellipse(x,y,r*.95,r*.8,random()*3,0,Math.PI*2);c.stroke();
+    };
+    stain(w*.36,h*.68,70,"rgba(176,140,104,.22)","rgba(96,62,34,.16)");
+    stain(w*.7,h*.33,48,"rgba(170,128,90,.2)","rgba(90,56,30,.14)");
+    stain(w*.58,h*.88,90,"rgba(184,150,112,.2)","rgba(100,66,36,.14)");
+    stain(w*.15,h*.8,36,"rgba(160,120,86,.22)","rgba(86,52,28,.16)");
+    c.strokeStyle="rgba(92,58,30,.28)";c.lineWidth=6;c.beginPath();c.arc(w*.82,h*.86,28,0,Math.PI*1.7);c.stroke();
+    for(const [x,y] of [[.44,.47],[.62,.6],[.27,.3],[.53,.93]]){c.fillStyle="rgba(70,62,58,.45)";c.beginPath();c.ellipse(w*x,h*y,9,7,0,0,Math.PI*2);c.fill();}
+    for(let i=0;i<40;i++){c.fillStyle="rgba(110,70,40,.18)";c.beginPath();c.arc(w*.36+(random()-.5)*300,h*.68+(random()-.5)*200,2+random()*5,0,Math.PI*2);c.fill();}
+    // Faded, threadbare border corners and frayed fringe.
+    for(const [x,y] of [[0,0],[w,0],[0,h],[w,h]])blot(x,y,220,"rgba(214,196,164,.28)");
+    for(let x=6;x<w;x+=9)if(random()<.18){c.fillStyle="#7a1f22";c.fillRect(x,random()<.5?0:h-26,4,8+random()*18);}
+    weather(c,w,h,16000);
+}
+
