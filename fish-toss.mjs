@@ -105,10 +105,10 @@ export function createToss({rng=Math.random,onEvent=()=>{}}={}){
         const v=solveLaunch(s,{x:tx,y:target.y,z:tz},T);
         // Reach: the meter's sweet spot is the middle. The hand is never perfect: a little speed and line scatter every throw.
         const reach=.9+.2*power;
-        const speed=wobble?1+.012*gauss(rng):1, yaw=wobble?.005*gauss(rng):0;
+        const speed=wobble?1+.016*gauss(rng):1, yaw=wobble?.0065*gauss(rng):0;
         const c=Math.cos(yaw), sn=Math.sin(yaw);
         const hx=(v.vx*c-v.vz*sn)*reach*speed, hz=(v.vx*sn+v.vz*c)*reach*speed;
-        const b={x:s.x,y:s.y,z:s.z,vx:hx,vy:v.vy*(wobble?1+.008*gauss(rng):1),vz:hz,state:"flying",age:0,still:0,inBowl:-1,bowl:-1,scored:false,id:balls.length};
+        const b={x:s.x,y:s.y,z:s.z,vx:hx,vy:v.vy*(wobble?1+.010*gauss(rng):1),vz:hz,state:"flying",age:0,still:0,inBowl:-1,bowl:-1,scored:false,id:balls.length};
         balls.push(b);return b;
     }
     function bounce(b,nx,ny,nz,e,mu){
