@@ -13,9 +13,9 @@ import { createScoreboard } from "./scoreboard.js";
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
 import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
 import { paceFrames } from "./frame-pacer.js";
-import { mountTouchControls, touchText, touchRules, isIOS } from "./touch-controls.js";
+import { mountTouchControls, touchText, touchRules, isIOS, lowPower } from "./touch-controls.js";
 import {
-    Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
+    Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, SSAOTYPE_NONE,StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
     Texture, TONEMAP_ACES2, Vec3, basisInitialize, meshoptInitialize
 } from "playcanvas";
 
@@ -373,6 +373,9 @@ export function mountBooth(app,controller) {
     optics.colorEnhance.vibrance = .15;
     optics.vignette.intensity = .14;
     optics.vignette.inner = .64;
+    // Phone and tablet GPUs can't hold a steady frame with ambient occlusion over ~23 point
+    // lights, and a low frame rate makes aiming feel choppy: drop SSAO there.
+    if(lowPower) optics.ssao.type = SSAOTYPE_NONE;
     optics.update();
     // Point lights never cast shadows here, so the clustered shader needs no
     // shadow code (about 4 ms per frame on integrated GPUs), and a finer grid
@@ -381,7 +384,7 @@ export function mountBooth(app,controller) {
     const previousLighting = {shadows: lighting.shadowsEnabled, cells: lighting.cells.clone()};
     lighting.shadowsEnabled = false;
     lighting.cells = new Vec3(32, 4, 24);
-    const pacer = paceFrames(app, optics);
+    const pacer = paceFrames(app, optics, lowPower ? {minScale: .5} : undefined);
     const clearSky=twilight(app,world);
     const previousAmbient=app.scene.ambientLight.clone();
     app.scene.ambientLight.set(.48,.44,.52);
@@ -483,9 +486,9 @@ export function mountBooth(app,controller) {
     }));
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
-    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id));
+    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
     const nearRing=()=>player.z>14 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
-    const barn=mountBasket(app,world,group,solid,finish,fetchModel);
+    const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
     const derby=mountDerby(app,world,group,solid,fetchModel);
@@ -687,7 +690,7 @@ export function mountBooth(app,controller) {
             if(briefing!=="welcome") return;
             if(!signedIn.ok) {setNote(signedIn.error,true);cardOk.disabled=!allReady;handleInput.focus();return;}
         }
-        briefing=null;panel=null;card.hidden=true;audio.unlock();
+        briefing=null;panel=null;card.hidden=true;audio.unlock();audio.sfx("cardClick");
         if(kind==="welcome") refreshHall();
         if(kind==="welcome"||kind==="hall") lockLook();
         else if(atCounter) beginRound();
@@ -1127,10 +1130,20 @@ export function mountBooth(app,controller) {
         } else if(!playing && !atCounter && ready && !briefing) {
             // Walk where you look: W/S along the facing, A/D strafe, anywhere on the lot.
             // The touch move stick adds in: a part push walks slowly, pushed to the rim it hurries.
-            const stick=touch.move, push=Math.hypot(stick.x,stick.y);
-            const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+stick.x;
-            const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+stick.y;
-            const run=keys.has("ShiftLeft")||keys.has("ShiftRight")||push>.92 ? 6.5 : 4;
+            // On touch: a push within 15° of straight goes straight, half a push already walks at
+            // close to full pace, and walking forward at an angle turns the view to follow, so you
+            // steer like a car instead of crab-walking off line.
+            let {x:sx,y:sy}=touch.move;
+            const push=Math.hypot(sx,sy);
+            if(push) {
+                const snap=Math.PI/4, a=Math.atan2(sy,sx), near=Math.round(a/snap)*snap;
+                const ang=Math.abs(a-near)<Math.PI/12?near:a, pace=Math.min(1,push*1.6);
+                sx=Math.cos(ang)*pace;sy=Math.sin(ang)*pace;
+                if(sy<-.3) panYaw=(panYaw+sx*1.4*dt)%(2*Math.PI);
+            }
+            const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+sx;
+            const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+sy;
+            const run=keys.has("ShiftLeft")||keys.has("ShiftRight") ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
             const speed=dt*run/Math.max(1,Math.hypot(dx,dz));
             player.x+=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*speed;
             player.z+=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*speed;

@@ -23,6 +23,9 @@ html.touch-mode canvas{touch-action:none}
 #touch-root .knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;
   background:radial-gradient(circle at 40% 35%,#fff3d6,#d9a64e 55%,#8e5a24);box-shadow:0 3px 8px #000a,inset 0 0 0 2px #7a4a1a}
 #touch-root .base.idle{opacity:.55}
+#touch-root .arrows{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#touch-root .arrows path{fill:#f9ca85;opacity:.6;stroke:#21150a;stroke-width:1.5;stroke-linejoin:round;transition:opacity .12s,fill .12s}
+#touch-root .arrows path.lit{fill:#fff3d6;opacity:1}
 #touch-root .move{left:calc(var(--l) + 28px + var(--stick)/2);top:calc(100% - var(--b) - 22px - var(--stick)/2)}
 #touch-root .look{right:calc(var(--r) + 40px + var(--fire));bottom:calc(var(--b) + 22px);margin:0;pointer-events:auto}
 #touch-root button{position:absolute;display:grid;place-items:center;padding:0;border-radius:50%;border:2px solid #f9ca85;color:#fff0d0;
@@ -52,6 +55,10 @@ html.touch-mode canvas{touch-action:none}
 @media (prefers-reduced-motion:reduce){.rotate-hint .phone{animation:none;transform:rotate(-90deg)}}
 `;
 
+// Four arrows around the rim of each stick; the one being pushed toward lights up.
+const ARROWS = `<svg class="arrows" viewBox="0 0 100 100" aria-hidden="true">
+<path data-dir="up" d="M50 3 L60 15 L40 15 Z"/><path data-dir="down" d="M50 97 L60 85 L40 85 Z"/>
+<path data-dir="left" d="M3 50 L15 40 L15 60 Z"/><path data-dir="right" d="M97 50 L85 40 L85 60 Z"/></svg>`;
 const DEAD = .14;
 // Stick deflection with a small dead zone, rescaled so the edge of the dead zone reads as 0.
 function deflect(dx, dy, radius) {
@@ -65,7 +72,13 @@ function deflect(dx, dy, radius) {
 }
 
 export const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const isPhoneIOS = /iPhone|iPod/.test(navigator.userAgent);
+// Phones and tablets get lighter graphics (see booth.js). ?lite=1 or ?lite=0 overrides the guess.
+export const lowPower = (() => {
+    const lite = new URLSearchParams(location.search).get("lite");
+    if (lite === "1" || lite === "0") return lite === "1";
+    return matchMedia("(pointer:coarse)").matches && !matchMedia("(pointer:fine)").matches;
+})();
+const isPhoneIOS =/iPhone|iPod/.test(navigator.userAgent);
 const standalone = () => navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches;
 
 // Swap mouse and keyboard wording for the touch buttons. `verb` is what ACTION says right now.
@@ -89,7 +102,7 @@ const KEY_NAMES = { "Mouse": "Look", "W A S D": "Walk", "E": "PLAY", "M": "♪",
 // A how-to-play card's [key, text] rows, reworded for touch.
 export function touchRules(kind, rules, verb) {
     if (kind === "welcome") return [
-        ["Left stick", "Walk where you look. Push it all the way out to hurry"],
+        ["Left stick", "Push the way you want to go. Walking forward, the view turns to follow. Push to the rim to hurry"],
         ["Right stick", "Look around. You can also drag anywhere on the screen"],
         ["PLAY", "Appears when you reach a booth: tap it to step up"],
         ["♪", "Music on or off"]];
@@ -113,8 +126,8 @@ export function mountTouchControls(handlers) {
     root.hidden = true;
     root.innerHTML = `
 <div class="zone" data-role="move"></div>
-<div class="base move idle"><div class="knob"></div></div>
-<div class="base look idle" data-role="look"><div class="knob"></div></div>
+<div class="base move idle">${ARROWS}<div class="knob"></div></div>
+<div class="base look idle" data-role="look">${ARROWS}<div class="knob"></div></div>
 <button class="action" data-role="action" hidden>FIRE</button>
 <button class="zoom" data-role="zoom" hidden aria-pressed="false">ZOOM</button>
 <button class="reload" data-role="reload" hidden>RELOAD</button>
@@ -132,8 +145,8 @@ export function mountTouchControls(handlers) {
     if (active) document.documentElement.classList.add("touch-mode");
 
     const q = s => root.querySelector(s);
-    const moveBase = q(".base.move"), moveKnob = moveBase.firstElementChild;
-    const lookBase = q(".base.look"), lookKnob = lookBase.firstElementChild;
+    const moveBase = q(".base.move"), moveKnob = moveBase.querySelector(".knob");
+    const lookBase = q(".base.look"), lookKnob = lookBase.querySelector(".knob");
     const actionButton = q(".action"), zoomButton = q(".zoom"), reloadButton = q(".reload"), modes = q(".modes");
     const musicButton = q('[data-role="music"]'), fullButton = q('[data-role="fullscreen"]');
     const fullscreenOk = !isPhoneIOS && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
@@ -229,6 +242,14 @@ export function mountTouchControls(handlers) {
         const target = t.role === "move" ? api.move : api.look, knob = t.role === "move" ? moveKnob : lookKnob;
         target.x = d.x; target.y = d.y;
         knob.style.transform = `translate(${(d.knobX * 100 / .88).toFixed(1)}%,${(d.knobY * 100 / .88).toFixed(1)}%)`;
+        light(t.role === "move" ? moveBase : lookBase, d.x, d.y);
+    }
+    function light(base, x, y) {
+        for (const p of base.querySelectorAll(".arrows path")) {
+            const dir = p.dataset.dir;
+            const v = dir === "up" ? -y : dir === "down" ? y : dir === "left" ? -x : x;
+            p.classList.toggle("lit", v > .3);
+        }
     }
     function moved(e) {
         const t = touches.get(e.pointerId);
@@ -241,8 +262,8 @@ export function mountTouchControls(handlers) {
         else if (t.role === "drag" || t.role === "action") { drag.x += dx; drag.y += dy; }
     }
     function end(id, t) {
-        if (t.role === "move") { api.move.x = api.move.y = 0; homeMove(); }
-        else if (t.role === "look") { api.look.x = api.look.y = 0; lookKnob.style.transform = ""; lookBase.classList.add("idle"); }
+        if (t.role === "move") { api.move.x = api.move.y = 0; homeMove(); light(moveBase, 0, 0); }
+        else if (t.role === "look") { api.look.x = api.look.y = 0; lookKnob.style.transform = ""; lookBase.classList.add("idle"); light(lookBase, 0, 0); }
         else if (t.role === "action") { actionButton.classList.remove("down"); handlers.action?.(false); }
     }
     function finish(e) {

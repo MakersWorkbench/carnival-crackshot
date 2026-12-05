@@ -25,7 +25,7 @@ const SETTLE_S = 2;                  // seconds to ignore after a change
 const SLOW_SECONDS = 2;              // consecutive slow seconds before lowering
 const FAST_SECONDS = 3;              // consecutive roomy seconds before raising
 
-export function paceFrames(app, optics) {
+export function paceFrames(app, optics, { minScale = MIN_SCALE } = {}) {
     const device = app.graphicsDevice;
     let timed = false;
     try { device.gpuProfiler.enabled = true; timed = true; } catch { /* no timer queries */ }
@@ -34,7 +34,7 @@ export function paceFrames(app, optics) {
     let paused = false, settle = 0, slowRun = 0, fastRun = 0;
 
     const apply = next => {
-        next = Math.min(1, Math.max(MIN_SCALE, Math.round(next / STEP) * STEP));
+        next = Math.min(1, Math.max(minScale,Math.round(next / STEP) * STEP));
         if (Math.abs(next - scale) < STEP / 2) return;
         scale = next;
         optics.rendering.renderTargetScale = scale;
