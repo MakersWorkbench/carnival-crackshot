@@ -74,7 +74,7 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         const stitch=solid(baseball,"Red stitching","box",cherry,[side*.053,.089*Math.sin(a),.089*Math.cos(a)],[.021,.009,.009]);
         stitch.setLocalEulerAngles(-a*180/Math.PI,0,25*side);
     }
-    let power=0,charging=false,feedback="";
+    let power=0,charging=false,manual=false,feedback="";
     let state, elapsed, inFlight, result, summary=null, best=loadBest();
     let timeLeft=roundSeconds, cleared=0, stacks=0, perfect=0, thrown=0, stackThrows=0, onStand=3, resetIn=0, notice="", noticeLeft=0, rackedUp=false;
     function sync(entity,body) {
@@ -102,13 +102,15 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
     reset("idle");
     return {
         get power(){return power;},get charging(){return charging;},
-        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){charging=true;power=0;}},
+        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){charging=true;manual=false;power=0;}},
+        // Drag-to-throw: the pull-back distance (0..1) sets the power directly instead of the timed fill.
+        setPull(p){if(charging){manual=true;power=Math.max(0,Math.min(1,p));}},
         cancelCharge(){charging=false;power=0;},
         get state(){return state;},get result(){return result;},get summary(){return summary;},get best(){return best;},
         get seconds(){return timeLeft;},get cleared(){return cleared;},get stacks(){return stacks;},get score(){return milkScore({cleared,stacks,perfect});},
         get hud(){
             const t=Math.ceil(timeLeft),clockText=Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
-            return clockText+"   |   "+milkScore({cleared,stacks,perfect})+" pts   |   "+cleared+(cleared===1?" bottle":" bottles")+"   |   "+(noticeLeft>0?notice:inFlight?feedback:"Hold LMB · release to pitch");
+            return clockText+"   |   "+milkScore({cleared,stacks,perfect})+" pts   |   "+cleared+(cleared===1?" bottle":" bottles")+"   |   "+(noticeLeft>0?notice:inFlight?feedback:"Hold LMB · drag back · release to pitch");
         },
         start(){reset("playing");},leave(){reset("idle");},
         release(origin,point,zoom=0){
@@ -135,7 +137,7 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
             const step=Math.min(dt,.1);
             if(timeLeft>0){timeLeft=Math.max(0,timeLeft-step);clock?.show(timeLeft);}
             if(noticeLeft>0)noticeLeft-=step;
-            if(charging&&timeLeft>0)power=Math.min(1,power+step/chargeSeconds);
+            if(charging&&timeLeft>0){if(!manual)power=Math.min(1,power+step/chargeSeconds);}
             else if(timeLeft<=0){charging=false;power=0;}
             // 1/480 s steps: a 40 m/s baseball moves 8 cm per step, less than its radius, so it cannot tunnel through a bottle.
             physics.step(1/480,step,60);

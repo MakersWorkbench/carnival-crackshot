@@ -544,7 +544,6 @@ export function mountBooth(app,controller) {
     const ui=host.attachShadow({mode:"open"});
     ui.innerHTML=controls;
     const power=ui.getElementById("power"), powerRest=power.querySelector(".rest"), powerLabel=ui.getElementById("power-label");
-    const spinBar=ui.getElementById("spin"), spinFill=spinBar.querySelector(".fill"), spinLabel=spinBar.querySelector(".spin-label");
     const action=ui.getElementById("action"), hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
     const walkup=ui.getElementById("walkup"), walkupBooth=ui.getElementById("walkup-booth"), walkupVerb=ui.getElementById("walkup-verb");
     const leave=ui.getElementById("leave"), scope=ui.getElementById("scope"), reticle=ui.getElementById("reticle");
@@ -571,7 +570,7 @@ export function mountBooth(app,controller) {
                    ["Prizes","Punch 99% of the red to win the most tickets; 88% still pays. Hit 99% with 10 BBs left for 5 bonus tickets"]],
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
-        ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, then hold the left mouse button and drag back to set power. Move the mouse left or right while pulling to spin the ring and steady it. Too much power or spin throws it wide. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the three gilded bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, then hold the left mouse button and drag back to set power. Move the mouse left or right while pulling to spin the ring and steady it. Too much power or spin throws it wide. Release to throw."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
+        ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the three gilded bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
             rules:[["60 seconds","Unlimited darts. Pop every coloured balloon for a fresh wall"],["LMB","Aim high, hold to build power, release to throw. Top of the green flies truest. Hold RMB to zoom"],["Pops","Large 100 · Medium 150 · Small 250 · Three in a row +100"],["Black","Black balloons cost 200 points and break your streak"],["Surprises","Three balloons burst with confetti for 500 extra. Some hide tickets"],["Tickets","2,800–2,999 pts win 4 tickets · 3,000+ wins 10"]],
@@ -853,16 +852,15 @@ export function mountBooth(app,controller) {
         cursor.x=(e.clientX-b.left)/b.width;cursor.y=(e.clientY-b.top)/b.height;
     }
     let held=0;
-    // Drag-to-throw (Spilled Milk, the ring games): LMB down starts the pull, dragging back (down the screen) sets power,
-    // sideways travel puts spin on a ring, release throws. The aim stays where the press landed.
+    // Drag-to-throw (Spilled Milk): LMB down starts the pull, dragging back (down the screen) sets power, release throws. The aim stays where the press landed.
     const pull={active:false,x:0,y:0,dx:0,dy:0,game:null};
-    const pullGame=()=>milkSelected?milk:(basketSelected&&basket!==barn?basket:null);
+    const pullGame=()=>milkSelected?milk:null;
     function pullMove(e) {
         if(!pull.active) return;
         if(document.pointerLockElement){pull.dx+=e.movementX||0;pull.dy+=e.movementY||0;}
         else{pull.dx=e.clientX-pull.x;pull.dy=e.clientY-pull.y;}
         const b=canvas.getBoundingClientRect();
-        pull.game.setPull(Math.max(0,pull.dy)/(b.height*.3),pull.dx/(b.width*.16));
+        pull.game.setPull(Math.max(0,pull.dy)/(b.height*.3));
     }
     function buttons(e) {
         const now=e.buttons??0, pressed=now&~held;
@@ -1134,19 +1132,11 @@ export function mountBooth(app,controller) {
         canvas.style.cursor=playing?(derbySelected?waterCursor:"none"):dragging?"grabbing":"grab";
         sight.hidden=!playing||derbySelected;scope.hidden=!playing||basketSelected||milkSelected||derbySelected||dartsSelected;hud.hidden=!playing;
         power.hidden=!(playing && (basketSelected||dartsSelected||milkSelected));
-        const spinShown=!power.hidden && basketSelected && basket!==barn && basket.id==="bottle";
-        spinBar.hidden=!spinShown;
-        if(spinShown){
-            const sp=basket.spin, w=Math.abs(sp)*50;
-            spinFill.style.left=(sp<0?50-w:50)+"%";spinFill.style.width=w+"%";
-            spinFill.style.background=Math.abs(sp)>.65?"#d8312a":Math.abs(sp)>.5?"#f08a24":"#57c443";
-            set(spinLabel,Math.abs(sp)<.05?"Spin · move mouse left / right":Math.abs(sp)>.65?"Too much spin!":(sp<0?"◀ Left spin":"Right spin ▶"));
-        }
         if(!power.hidden) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";
             const p=pitcher.power;
-            set(powerLabel,basketSelected&&basket===barn?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!");
+            set(powerLabel,basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!");
         }
         message.hidden=playing||!!briefing;
         reticle.hidden=!looking||atCounter||approaching||!!briefing;

@@ -112,3 +112,16 @@ test("Spilled Milk: an untouched stack stays perfectly still",()=>{
     for(let i=0;i<60*20;i++) game.tick(1/60);
     poses.forEach((p,i)=>assert.ok(p.distance(before[i])<.005,"bottle "+i+" drifted "+p.distance(before[i])));
 });
+
+test("Spilled Milk drag-to-throw: pull distance sets power directly and the timed fill stops",()=>{
+    const {game}=rig();
+    game.start();
+    game.charge();
+    game.setPull(.4);
+    for(let i=0;i<120;i++) game.tick(1/60);
+    assert.equal(game.power,.4);
+    game.setPull(3);
+    assert.equal(game.power,1);
+    game.release(new Vec3(24,1.92,4.6),perfect());
+    assert.equal(game.charging,false);
+});
