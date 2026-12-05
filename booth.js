@@ -401,8 +401,8 @@ export function mountBooth(app,controller) {
     }
     // The concealed footlights wash the painted panels and the lamp housings.
     for (const [name,x,y,z,range,intensity] of [
-        ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.4],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.4],["Dead Ringers lamps",-30.2,3.8,19,9,2.5],["Bottling Co. lamps",30.2,3.8,21,10,4],
-        ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.3],["Bottling Co. carousel wash",30.2,3.5,19.2,7,3.6],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,2.2],
+        ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
+        ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
@@ -544,6 +544,7 @@ export function mountBooth(app,controller) {
     const ui=host.attachShadow({mode:"open"});
     ui.innerHTML=controls;
     const power=ui.getElementById("power"), powerRest=power.querySelector(".rest"), powerLabel=ui.getElementById("power-label");
+    const spinBar=ui.getElementById("spin"), spinFill=spinBar.querySelector(".fill"), spinLabel=spinBar.querySelector(".spin-label");
     const action=ui.getElementById("action"), hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
     const walkup=ui.getElementById("walkup"), walkupBooth=ui.getElementById("walkup-booth"), walkupVerb=ui.getElementById("walkup-verb");
     const leave=ui.getElementById("leave"), scope=ui.getElementById("scope"), reticle=ui.getElementById("reticle");
@@ -569,8 +570,8 @@ export function mountBooth(app,controller) {
                    ["No cheating","Shooting just the outline so the middle drops out does not pay: red that falls away scores nothing"],
                    ["Prizes","Punch 99% of the red to win the most tickets; 88% still pays. Hit 99% with 10 BBs left for 5 bonus tickets"]],
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
-        milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB to build power, then release near the top of green. Red throws harder and can veer wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
-        ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the three gilded bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
+        milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
+        ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, then hold the left mouse button and drag back to set power. Move the mouse left or right while pulling to spin the ring and steady it. Too much power or spin throws it wide. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the three gilded bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, then hold the left mouse button and drag back to set power. Move the mouse left or right while pulling to spin the ring and steady it. Too much power or spin throws it wide. Release to throw."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
             rules:[["60 seconds","Unlimited darts. Pop every coloured balloon for a fresh wall"],["LMB","Aim high, hold to build power, release to throw. Top of the green flies truest. Hold RMB to zoom"],["Pops","Large 100 · Medium 150 · Small 250 · Three in a row +100"],["Black","Black balloons cost 200 points and break your streak"],["Surprises","Three balloons burst with confetti for 500 extra. Some hide tickets"],["Tickets","2,800–2,999 pts win 4 tickets · 3,000+ wins 10"]],
@@ -821,7 +822,7 @@ export function mountBooth(app,controller) {
         if(milkSelected)milk.leave();milkSelected=false;
         if(dartsSelected)darts.leave();dartsSelected=false;
         if(derbySelected) derby.leave();derbySelected=false;
-        paperSelected=false;paper.setActive(false);trigger.cancel();held=0;aiming=false;
+        paperSelected=false;paper.setActive(false);trigger.cancel();held=0;aiming=false;pull.active=false;
         approaching=false;
         atCounter=false;
         keys.clear();
@@ -852,9 +853,20 @@ export function mountBooth(app,controller) {
         cursor.x=(e.clientX-b.left)/b.width;cursor.y=(e.clientY-b.top)/b.height;
     }
     let held=0;
+    // Drag-to-throw (Spilled Milk, the ring games): LMB down starts the pull, dragging back (down the screen) sets power,
+    // sideways travel puts spin on a ring, release throws. The aim stays where the press landed.
+    const pull={active:false,x:0,y:0,dx:0,dy:0,game:null};
+    const pullGame=()=>milkSelected?milk:(basketSelected&&basket!==barn?basket:null);
+    function pullMove(e) {
+        if(!pull.active) return;
+        if(document.pointerLockElement){pull.dx+=e.movementX||0;pull.dy+=e.movementY||0;}
+        else{pull.dx=e.clientX-pull.x;pull.dy=e.clientY-pull.y;}
+        const b=canvas.getBoundingClientRect();
+        pull.game.setPull(Math.max(0,pull.dy)/(b.height*.3),pull.dx/(b.width*.16));
+    }
     function buttons(e) {
         const now=e.buttons??0, pressed=now&~held;
-        if((held&1) && !(now&1) && (milkSelected||basketSelected)){aim(e);(basketSelected?basket:milk).release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);}
+        if((held&1) && !(now&1) && (milkSelected||basketSelected)){if(!pull.active)aim(e);pull.active=false;(basketSelected?basket:milk).release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);}
         if((held&1) && !(now&1) && dartsSelected) {
             aim(e);darts.release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);
         }
@@ -862,7 +874,7 @@ export function mountBooth(app,controller) {
             aim(e);trigger.move(e.timeStamp,cursor.x,cursor.y);trigger.release();
         }
         held=now;
-        if(pressed&2){aiming=isPlaying();aim(e);}
+        if(pressed&2){aiming=isPlaying();if(!pull.active)aim(e);}
         if(!(now&2)) aiming=false;
         if(pressed&1) primary(e);
     }
@@ -874,7 +886,7 @@ export function mountBooth(app,controller) {
             trigger.move(e.timeStamp,(e.clientX-bounds.left)/bounds.width,(e.clientY-bounds.top)/bounds.height);
         }
         if((e.buttons??0)!==held) buttons(e);
-        aim(e);
+        if(pull.active) pullMove(e); else aim(e);
         if((looking||dragging) && !approaching && !atCounter && !briefing) {
             const k=looking?.0022:.003, d=lookDelta(e.movementX||0,e.movementY||0);
             if(d){
@@ -883,13 +895,14 @@ export function mountBooth(app,controller) {
             }
         }
     });
+    on(window,"pointermove",e=>{if(pull.active&&e.target!==canvas)pullMove(e);});
     on(canvas,"contextmenu",e=>e.preventDefault());
     on(window,"pointerup",buttons);
-    on(window,"blur",()=>{aiming=false;held=0;trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();});
+    on(window,"blur",()=>{aiming=false;held=0;pull.active=false;trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();});
     on(canvas,"pointerup",()=>dragging=false);
     on(canvas,"lostpointercapture",()=>dragging=false);
     on(canvas,"pointerdown",buttons);
-    on(canvas,"pointercancel",()=>{trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();held=0;aiming=false;dragging=false;});
+    on(canvas,"pointercancel",()=>{pull.active=false;trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();held=0;aiming=false;dragging=false;});
     function primary(e) {
         if(!atCounter && !approaching && ready) {
             if(briefing || looking) return;
@@ -903,7 +916,9 @@ export function mountBooth(app,controller) {
         audio.unlock();
         aim(e);
         if(milkSelected||basketSelected){
-            (basketSelected?basket:milk).charge();
+            const g=pullGame(), a=basketSelected?basket:milk;
+            a.charge();
+            if(g&&a.charging){pull.active=true;pull.game=g;pull.x=e.clientX;pull.y=e.clientY;pull.dx=pull.dy=0;}
             return;
         }
         if(dartsSelected){
@@ -1119,11 +1134,19 @@ export function mountBooth(app,controller) {
         canvas.style.cursor=playing?(derbySelected?waterCursor:"none"):dragging?"grabbing":"grab";
         sight.hidden=!playing||derbySelected;scope.hidden=!playing||basketSelected||milkSelected||derbySelected||dartsSelected;hud.hidden=!playing;
         power.hidden=!(playing && (basketSelected||dartsSelected||milkSelected));
+        const spinShown=!power.hidden && basketSelected && basket!==barn && basket.id==="bottle";
+        spinBar.hidden=!spinShown;
+        if(spinShown){
+            const sp=basket.spin, w=Math.abs(sp)*50;
+            spinFill.style.left=(sp<0?50-w:50)+"%";spinFill.style.width=w+"%";
+            spinFill.style.background=Math.abs(sp)>.65?"#d8312a":Math.abs(sp)>.5?"#f08a24":"#57c443";
+            set(spinLabel,Math.abs(sp)<.05?"Spin · move mouse left / right":Math.abs(sp)>.65?"Too much spin!":(sp<0?"◀ Left spin":"Right spin ▶"));
+        }
         if(!power.hidden) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";
             const p=pitcher.power;
-            set(powerLabel,basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB for power · release to throw":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!");
+            set(powerLabel,basketSelected&&basket===barn?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!");
         }
         message.hidden=playing||!!briefing;
         reticle.hidden=!looking||atCounter||approaching||!!briefing;
