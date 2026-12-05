@@ -18,7 +18,8 @@ export function platformHeight(x,z){
 const UP=new Vec3(0,1,0);
 const tmp=new Vec3(), tmp2=new Vec3(), tmpQ=new Quat();
 function normalOf(ex,ez,out){tmpQ.setFromEulerAngles(ex,0,ez);tmpQ.transformVector(UP,out);return out;}
-export function mountRings(app,world,group,finish,fetchModel,id){
+export function mountRings(app,world,group,finish,fetchModel,id,audio){
+    const sfx=(name,o)=>audio?.sfx?.(name,o);
     const soda=id==="bottle", x=soda?30.2:-30.2, z=21.5;
     const title=soda?"Bottle Wrangler":"Put A Ring On It";
     const root=group(world,title);
@@ -92,11 +93,13 @@ export function mountRings(app,world,group,finish,fetchModel,id){
                 rest:down.mulScalar(innerR-pg.pegRadius*.82-.004)});
         }
     }
+    let lastSecond=-1,buzzed=false,lastRattle=0;
     let angle=0,state="idle",remaining=60,score=0,hits=0,thrown=0,golds=0,charge=false,power=0,cooldown=0;
     function leave(){
         for(const s of shots)s.entity.destroy();shots.length=0;
         for(const t of targets)t.used=false;
         state="idle";remaining=60;score=hits=thrown=golds=0;charge=false;power=cooldown=0;
+        lastSecond=-1;buzzed=false;
     }
     function release(origin,aim){
         if(!charge||!template)return;charge=false;
@@ -109,7 +112,7 @@ export function mountRings(app,world,group,finish,fetchModel,id){
         const time=.76, reach=.92+power*.16;
         const entity=template.clone();entity.name="Thrown rope ring";entity.enabled=true;root.addChild(entity);
         shots.push({entity,x:startX,y:startY,z:4.05,vx:(ax-startX)/time,vy:(ay-startY)/time+4.905*time,vz:(az-4.05)*reach/time,age:0,ex:0,ey:0,ez:0,tw:0,wex:0,wez:0,wey:0});
-        thrown++;cooldown=.42;power=0;
+        sfx("ringWhirr",{vel:.3+power*.7});thrown++;cooldown=.42;power=0;
     }
     // World (root) position of a target now; bottles ride the turntable.
     function targetNow(t,out){
@@ -118,6 +121,7 @@ export function mountRings(app,world,group,finish,fetchModel,id){
         return out.set(t.x*c+t.z*d,t.y,.3+t.z*c-t.x*d);
     }
     const onTurntable=(px,pz)=>soda&&Math.hypot(px,pz-.3)<1.6;
+    const surfaceAt=(px,pz)=>onTurntable(px,pz)?"deck":(pz>2.94&&pz<3.96)?(soda?"marble":"wood"):(soda?"tile":"wood");
     function groundAt(px,pz){
         if(onTurntable(px,pz))return layout.deckHeight;
         if(pz>2.94&&pz<3.96)return soda?.88:1.385;
@@ -137,6 +141,8 @@ export function mountRings(app,world,group,finish,fetchModel,id){
     }
     function tumble(s,k){
         s.tw=1.2+Math.random();
+        const now=performance.now();
+        if(now-lastRattle>250){lastRattle=now;sfx("ringRattle",{dur:Math.min(.9,s.tw*.6),vel:.4*k,glass:true});}
         const r=()=>(Math.random()<.5?-1:1)*(240+Math.random()*420)*k;
         s.wex=r();s.wez=r();s.wey=r()*.8;
     }
@@ -154,13 +160,15 @@ export function mountRings(app,world,group,finish,fetchModel,id){
             const k=Math.min(1,dt*(soda?5:30));s.ex+=(wx-s.ex)*k;s.ez+=(wz-s.ez)*k;
         }
         // The wall behind the pegs is solid: a ring that reaches it drops.
-        if(!soda&&s.z<layout.peg.baseZ+.07&&s.vz<0){s.z=layout.peg.baseZ+.07;s.vz=Math.abs(s.vz)*.2;s.vx*=.5;}
+        if(!soda&&s.z<layout.peg.baseZ+.07&&s.vz<0){sfx("boardSlap",{vel:Math.min(1,Math.abs(s.vz)/4)});s.z=layout.peg.baseZ+.07;s.vz=Math.abs(s.vz)*.2;s.vx*=.5;}
         // Floors the ring can land on: the turntable top, the counter, the booth floor. Misses stay put until the round ends.
         const floorY=groundAt(s.x,s.z);
         const lift=tubeR+(soda?ringR*Math.max(Math.abs(Math.sin(s.ex*Math.PI/180)),Math.abs(Math.sin(s.ez*Math.PI/180))):0);
         if(s.y-lift<=floorY&&s.vy<0){
             s.y=floorY+lift;
-            if(Math.abs(s.vy)<1){settle(s);return;}
+            const hitSpeed=Math.abs(s.vy),surface=surfaceAt(s.x,s.z);
+            sfx("ringFloor",{vel:Math.min(1.2,hitSpeed/5),surface});
+            if(hitSpeed<1){if(hitSpeed>.3)sfx("coinSpin",{vel:Math.min(1,hitSpeed),surface,delay:.08});settle(s);return;}
             s.vy=-s.vy*.3;s.vx*=.6;s.vz*=.6;
             if(soda)tumble(s,.6);else{s.ex*=.4;s.ez*=.4;}
         }
@@ -177,6 +185,8 @@ export function mountRings(app,world,group,finish,fetchModel,id){
             const cosPhi=Math.max(.35,n.dot(t.d)), reach=t.rod/cosPhi, miss=off.length();
             if(miss+reach*(soda?.5:1)<innerR){
                 t.used=true;
+                sfx("ringCatch",{soda,points:t.points});
+                if(soda&&t.points>100)sfx("goldBell",{delay:.1});
                 const q0=new Quat().setFromEulerAngles(s.ex,0,s.ez);
                 const q1=new Quat();
                 const axis=new Vec3().cross(UP,t.d);
@@ -195,6 +205,9 @@ export function mountRings(app,world,group,finish,fetchModel,id){
                 return;
             }
             if(miss<outerR+reach){
+                const rimVel=Math.min(1.2,Math.hypot(s.vx,s.vy,s.vz)/6);
+                if(soda){sfx(Math.random()<.5?"glassTink":"glassTonk",{vel:rimVel});}
+                else{sfx("ringPeg",{vel:rimVel});sfx("ringBrass",{vel:rimVel,delay:.012});}
                 if(soda){
                     // Rim strike: the ring hops off toward a neighbouring bottle (and about one time in ten clears the turntable).
                     let hx=s.x-T.x,hz=s.z-T.z;const hl=Math.hypot(hx,hz);
@@ -222,24 +235,37 @@ export function mountRings(app,world,group,finish,fetchModel,id){
         s.entity.setLocalRotation(new Quat().slerp(c.q0,c.q1,Math.min(1,c.u*1.4)));
         if(c.u===1)s.kept=true;
     }
-    return {id,x,title,loaded,start(){leave();state="playing";},leave,release,
-        charge(){if(state==="playing"&&remaining>0&&cooldown<=0){charge=true;power=0;}},
+    return {id,x,title,loaded,start(){leave();state="playing";sfx("roundStart");},leave,release,
+        charge(){if(state==="playing"&&remaining>0&&cooldown<=0){charge=true;power=0;sfx("windup");}},
         cancelCharge(){charge=false;power=0;},
         tick(dt){
             if(!soda)drawTimer(state==="playing"?Math.ceil(remaining):state==="results"?0:60);
             angle=(angle+dt*.38)%(2*Math.PI);spinner.setLocalEulerAngles(0,angle*180/Math.PI,0);
             if(state!=="playing")return;
             remaining=Math.max(0,remaining-dt);cooldown=Math.max(0,cooldown-dt);
+            const second=Math.ceil(remaining);
+            if(second!==lastSecond){
+                if(lastSecond>=0){if(!soda)sfx("flip",{big:second%10===0||second===0});else if(second<=10&&second>0)sfx("tick");}
+                lastSecond=second;
+            }
+            if(soda&&Math.random()<dt*1.4)sfx("glassClink",{vel:.15+Math.random()*.25});
+            if(remaining<=0&&!buzzed){buzzed=true;sfx("buzzer");}
             if(charge)power=Math.min(1,power+dt);if(!remaining)charge=false;
             for(const s of [...shots]){
                 for(let left=dt;left>0&&!s.kept&&!s.caught&&!s.rested;left-=1/180)step(s,Math.min(left,1/180));
                 if(s.caught&&!s.kept){
                     slideRing(s,dt);
-                    if(s.kept){hits++;score+=s.caught.target.points;if(soda&&s.caught.target.points>100)golds++;}
+                    if(s.kept){sfx("scorePop",{vel:.6});hits++;score+=s.caught.target.points;if(soda&&s.caught.target.points>100)golds++;}
                 }
                 if(!s.caught&&!s.rested&&(s.y<-2||s.age>12||Math.abs(s.x)>8)){s.entity.destroy();shots.splice(shots.indexOf(s),1);}
             }
-            if(!remaining&&shots.every(s=>s.kept||s.rested))state="results";
+            if(!remaining&&shots.every(s=>s.kept||s.rested)){
+                state="results";
+                const prize=ringPrize(id,score,hits);
+                if(prize&&prize.tickets>=15){sfx("winBig",{delay:.5});sfx("ticketPrint",{delay:1.3});sfx("plush",{delay:2});}
+                else if(prize){sfx("winSmall",{delay:.5});sfx("ticketPrint",{delay:1.2});if(prize.tickets>=10)sfx("plush",{delay:1.9});}
+                else sfx("lose",{delay:.5});
+            }
         },
         get state(){return state;},get charging(){return charge;},get power(){return power;},
         get hud(){return score+" points   |   "+hits+" ringed   |   "+Math.ceil(remaining)+"s";},

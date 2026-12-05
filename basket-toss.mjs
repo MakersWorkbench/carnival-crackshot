@@ -4,7 +4,7 @@ export const tilt = 55 * Math.PI / 180;
 export const base = new Vec3(0, 1.19, -1.85);
 const radius = .0485;
 const height = .32;
-export function basketPhysics() {
+export function basketPhysics(onHit) {
     const world = new World({gravity:new Vec3(0,-9.81,0),allowSleep:true});
     const wood=new Material(), leather=new Material(), veneer=new Material();
     world.addContactMaterial(new ContactMaterial(wood,leather,{friction:.41,restitution:.31}));
@@ -24,7 +24,9 @@ export function basketPhysics() {
     const balls=[];
     function launch(vx,vy,vz){
         const body=new Body({mass:.19,shape:new Sphere(radius),material:leather,position:new Vec3(.095,.99,4.02),velocity:new Vec3(vx,vy,vz),sleepSpeedLimit:.12,sleepTimeLimit:.22});
-        world.addBody(body);const ball={body,age:0,still:0,outcome:null};balls.push(ball);return ball;
+        world.addBody(body);const ball={body,age:0,still:0,outcome:null};balls.push(ball);
+        if(onHit)body.addEventListener("collide",e=>onHit(ball,e));
+        return ball;
     }
     function lob(aimX,aimY,power){
         const flight=1.04;
@@ -46,7 +48,7 @@ export function basketPhysics() {
         }
     }
     function remove(b){world.removeBody(b.body);balls.splice(balls.indexOf(b),1);}
-    return {launch,lob,step,remove,balls};
+    return {launch,lob,step,remove,balls,target,height};
 }
 
 

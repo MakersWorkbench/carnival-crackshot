@@ -145,6 +145,7 @@ export function mountDarts(app, world, group, solid, finish, audio) {
         end.y+=Math.sin(angle)*error-throwing.drop;
         // Too weak: it nose-dives onto the booth floor short of the board.
         if(throwing.short)end.set(end.x,floorY,boardZ+2.2+Math.random()*2.5);
+        audio.sfx?.("dartFlutter",{vel:Math.min(1,power+.2)});
         const from=eye.clone().add(new Vec3(.18,-.22,-.45));
         const d=freeFlyers.pop()||flyer();d.enabled=true;d.setPosition(from);d.lookAt(end);
         let pick=Math.floor(Math.random()*(paints.length-1));if(pick>=lastFins)pick++;lastFins=pick;
@@ -169,10 +170,10 @@ export function mountDarts(app, world, group, solid, finish, audio) {
         }
         const wild=flight.zone==="red"?" (too hard)":"";
         const index=targets.findIndex(b=>b.up && Math.hypot((p.x-dartX-b.x)/(b.width*.5),(p.y-b.y)/(b.width*.58))<=1);
-        if(index<0){feedback="Miss"+wild;streak=0;audio.dartImpact(false);stick(p,direction);return;}
+        if(index<0){feedback="Miss"+wild;streak=0;audio.dartImpact(false);audio.sfx?.("dartThunk",{delay:.03});stick(p,direction);return;}
         const b=targets[index];
         if(flight.dull && Math.random()>=flight.dullPops){
-            dull++;audio.bounce();
+            dull++;audio.bounce();audio.sfx?.("rubberStretch");
             if(Math.random()<.5){
                 // Bounces off the latex and drops to the booth floor.
                 feedback="Dull dart! It bounced off";
@@ -191,7 +192,7 @@ export function mountDarts(app, world, group, solid, finish, audio) {
         // Small balloons blown tight shrug off a dart that is not near the middle.
         const offset=Math.hypot((p.x-dartX-b.x)/(b.width*.5),(p.y-b.y)/(b.width*.58));
         if(wall.tough.has(index) && glancesOff(offset,Math.random())){
-            audio.bounce();feedback="Tough little one! It glanced off";
+            audio.bounce();audio.sfx?.("rubberStretch");feedback="Tough little one! It glanced off";
             const side=Math.sign(p.x-dartX-b.x)||1, tilted=direction.clone();tilted.x+=side*.45;tilted.normalize();
             stick(new Vec3(dartX+b.x+side*(b.width*.5+.03),p.y-.04,p.z),tilted);return;
         }
@@ -206,9 +207,11 @@ export function mountDarts(app, world, group, solid, finish, audio) {
             feedback=(flight.dull?"Dull dart, thrown hard enough! ":"")+"Pop! +"+(s.points-s.streakBonus)+(s.streakBonus?" · Streak +100":"")+(bonus?" · Confetti +"+confettiPoints+"!":"")+(count?" · "+count+(count>1?" tickets!":" ticket!"):"");
             if(bonus)burstConfetti(at);
             if(count)throwTickets(at,count);
-            if(bonus||count)audio.celebrate();
+            if(bonus||count){audio.celebrate();audio.sfx?.("bonusPing",{delay:.25});}
         }
         audio.dartImpact(true,b.size);
+        if(b.size===2)audio.sfx?.("squeakPop",{delay:.01});
+        audio.sfx?.("dartThunk",{delay:.05,vel:.5});
         stick(p,direction);
         if(!targets.some((t,i)=>t.up && !wall.black.has(i)))refillWall();
     }

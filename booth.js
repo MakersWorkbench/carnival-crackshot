@@ -486,13 +486,13 @@ export function mountBooth(app,controller) {
     }));
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
-    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id));
+    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
     const nearRing=()=>player.z>14 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
-    const barn=mountBasket(app,world,group,solid,finish,fetchModel);
+    const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
-    const derby=mountDerby(app,world,group,solid,fetchModel);
-    const paper=mountPaperStall(app,world,gun,group,solid,fetchModel);
+    const derby=mountDerby(app,world,group,solid,fetchModel,audio);
+    const paper=mountPaperStall(app,world,gun,group,solid,fetchModel,audio);
     const hall=mountHallBoard(app,world,group,solid,finish);
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
@@ -690,7 +690,7 @@ export function mountBooth(app,controller) {
             if(briefing!=="welcome") return;
             if(!signedIn.ok) {setNote(signedIn.error,true);cardOk.disabled=!allReady;handleInput.focus();return;}
         }
-        briefing=null;panel=null;card.hidden=true;audio.unlock();
+        briefing=null;panel=null;card.hidden=true;audio.unlock();audio.sfx("cardClick");
         if(kind==="welcome") refreshHall();
         if(kind==="welcome"||kind==="hall") lockLook();
         else if(atCounter) beginRound();
@@ -785,6 +785,7 @@ export function mountBooth(app,controller) {
             panPitch=Math.max(-1.2,Math.min(1.2,panPitch-curve(s.y)*1.5*dt-dy*.006));
         }
     }
+    const stepPos={x:0,z:0};let stepDist=0,stepLeft=false,prevDown=new Set(),prevReload=false;
     let ready=false, approaching=false, atCounter=false, recoil=0, flash=0, targetHit=false, walkingTime=0;
     const player=new Vec3(3.1,1.92,14.1);
     const model=new Asset("Blender-built carnival midway","container",{url:midwayUrl,filename:"midway.glb"});
@@ -1006,6 +1007,7 @@ export function mountBooth(app,controller) {
             return;
         }
         const r=controller.round;
+        if(!r.loaded && !r.reloadLeft) {audio.sfx("emptyClick");return;}
         if(!r.loaded || r.reloadLeft) return;
         const end=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,12);
         const shotDir=end.clone().sub(camera.getPosition()).normalize();
@@ -1017,6 +1019,8 @@ export function mountBooth(app,controller) {
         targetHit=r.hits>hits; recoil=1;flash=.18;
         if(targetHit && impact) sparkBurst(impact,shotDir);
         audio.fire(targetHit);
+        if(targetHit){audio.sfx("tinDuck",{row:duck.row,vel:.8,delay:.05});if(r.streak>1)audio.sfx("comboPing",{streak:r.streak,delay:.18});}
+        else audio.sfx("bbMiss",{delay:.04});
         const origin=camera.getPosition();
         const railZ=duck ? duck.pivot.getPosition().z : -4.44;
         shotTo.copy(origin).add(end.mulScalar((railZ-origin.z)/end.z));
@@ -1118,6 +1122,26 @@ export function mountBooth(app,controller) {
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
+        // Footsteps: one step per stride walked, on the surface underfoot.
+        if(!briefing){
+            const moved=Math.hypot(player.x-stepPos.x,player.z-stepPos.z);
+            stepPos.x=player.x;stepPos.z=player.z;
+            if(moved<1.2&&(!playing)){
+                stepDist+=moved;
+                if(stepDist>(moved/Math.max(dt,1e-3)>4.5?.95:.72)){
+                    stepDist=0;stepLeft=!stepLeft;
+                    const h=platformHeight(player.x,player.z),surface=h>.02&&h<.68?"stairs":approaching||atCounter?"wood":"dirt";
+                    audio.sfx("footstep",{surface,vel:moved/Math.max(dt,1e-3)>4.5?1:.7,pitch:stepLeft?.95:1.06,force:true});
+                }
+            }
+        }
+        // Mallard Lake: rail chain clinks, ducks springing back up, the reload.
+        if(playing&&!(basketSelected||milkSelected||dartsSelected||derbySelected||paperSelected)){
+            if(Math.random()<dt*2)audio.sfx("railClink",{vel:.5});
+            for(const key of prevDown)if(!r.down.has(key))audio.sfx("duckPop",{vel:.6});
+            if(r.reloadLeft>0&&!prevReload)audio.sfx("reloadClicks");
+        }
+        prevDown=new Set(r.down.keys());prevReload=r.reloadLeft>0;
         audio.listen(player.x,player.z);
         ads+=((aiming&&!r.reloadLeft?1:0)-ads)*Math.min(1,dt*11);
         if(ads<.001) ads=0;else if(ads>.999) ads=1;

@@ -23,7 +23,9 @@ function printedSheet(id) {
     return ctx;
 }
 // fetchModel(url) resolves to the URL to load the model from (see mountDerby).
-export function mountPaperStall(app, world, gun, group, solid, fetchModel = url => Promise.resolve(url)) {
+export function mountPaperStall(app, world, gun, group, solid, fetchModel = url => Promise.resolve(url), audio) {
+    const sfx = (name, o) => audio?.sfx?.(name, o);
+    let dinged = 0;
     const stall = group(world, "Paper Punch");
     stall.setLocalPosition(stallX, 0, 0);
     const carrier = group(stall, "Moving paper sheet");
@@ -190,7 +192,7 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
         trolley?.setLocalPosition(0,0,offset);
     }
     function reset() {
-        phase = "ready";
+        phase = "ready";dinged = 0;
         flakes.forEach(f=>f.entity.enabled=false);
         [...chunks].forEach(retireChunk);
         progress=0;
@@ -210,7 +212,7 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
         loaded, get ready(){return !!trolley;},
         setActive(value){active=value;if(dial) dial.enabled=value;if(!value) reset();},
         setMode(value){mode=value;if(dial) dial.setLocalEulerAngles(0,(value-1)*55,0);},
-        start(){reset();loadPrint();this.setMode(0);phase="playing";},
+        start(){reset();loadPrint();this.setMode(0);phase="playing";sfx("carrier");},
         tick(dt){
             drift(dt);fall(dt);
             if(phase==="playing") elapsed=(performance.now()-startedAt)/1000;
@@ -249,10 +251,12 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
                 }
                 points+=punchPoints(redCut,whiteCut,total);
                 redShot+=redCut;redLeft-=redCut;
-                if((redCut || whiteCut) && looseCells(sheet,maskWidth,maskWidth,loose,floodStack)) dropLoose();
+                if(redCut+whiteCut>0) sfx("paperPunch",{vel:Math.min(1,(redCut+whiteCut)/60)});
+                if((redCut || whiteCut) && looseCells(sheet,maskWidth,maskWidth,loose,floodStack)) {dropLoose();sfx("paperTear",{delay:.04});}
+                while(dinged<3 && total && redShot/total>=[.25,.5,.75][dinged]) sfx("paperDing",{step:dinged++,delay:.06});
                 paper.upload();
             }
-            if(redShot>=WIN_FRACTION*total || !redLeft || !ammo) phase="returning";
+            if(redShot>=WIN_FRACTION*total || !redLeft || !ammo) {phase="returning";if(redShot>=WIN_FRACTION*total)sfx("starFlourish",{delay:.15});sfx("carrier",{delay:.5});}
             return redCut>0;
         },
         destroy(){destroyed = true;[...chunks].forEach(retireChunk);model.off();app.assets.remove(model);model.unload();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}

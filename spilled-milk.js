@@ -31,13 +31,16 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
     const physics = new World({gravity:new Vec3(0,-9.81,0), allowSleep:true});
     physics.solver.iterations = 20;
     physics.defaultContactMaterial.friction = .3;
+    const boards=[];
     function platform(name, material, center, size) {
         solid(root,name,"box",material,center,size);
-        physics.addBody(new Body({shape:new Box(new Vec3(...size.map(n=>n/2))),position:new Vec3(...center)}));
+        const body=new Body({shape:new Box(new Vec3(...size.map(n=>n/2))),position:new Vec3(...center)});
+        physics.addBody(body);boards.push(body);
     }
     platform("Brass-edged knockdown board",brass,[0,shelfY-.06,0],[1.42,.12,.68]);
     platform("Oak pedestal",wood,[0,.8,0],[.57,1.6,.43]);
-    physics.addBody(new Body({shape:new Box(new Vec3(12,.1,18)),position:new Vec3(0,.06,0)}));
+    const floorBody=new Body({shape:new Box(new Vec3(12,.1,18)),position:new Vec3(0,.06,0)});
+    physics.addBody(floorBody);
     const bottles = [-.2,.2,0].map((x,i)=>{
         const entity = group(root,"Milk churn "+(i+1));
         const centerHeight=.20;
@@ -56,7 +59,35 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         return {entity,body,x,y:shelfY+centerHeight+(i===2?.625:0)};
     });
     const ball = new Body({mass:.22,shape:new Sphere(.105)});
-    ball.addEventListener("collide",({body})=>{ if(bottles.some(b=>b.body===body)) audio?.bounce(); });
+    // Sounds: the physics reports each contact with its impact speed; short per-kind gaps keep a pile-up from turning to noise.
+    const sfx=(name,o)=>audio?.sfx?.(name,o);
+    const gaps={};
+    const gap=(kind,ms)=>{const n=performance.now();if(n-(gaps[kind]||0)<ms)return false;gaps[kind]=n;return true;};
+    const impact=e=>Math.abs(e.contact.getImpactVelocityAlongNormal());
+    ball.addEventListener("collide",e=>{
+        const v=impact(e);if(v<.4)return;
+        const other=e.body;
+        if(bottles.some(b=>b.body===other)){if(gap("ballBottle",50))sfx("ballBottle",{vel:v/9});}
+        else if(other===floorBody){if(gap("ballFloor",70))sfx("ballBounce",{vel:v/9});}
+        else if(boards.includes(other)){if(gap("ballWood",70))sfx("ballWood",{vel:v/9});}
+    });
+    for(const {body} of bottles)body.addEventListener("collide",e=>{
+        const other=e.body;if(other===ball)return;
+        const v=impact(e);if(v<.3)return;
+        if(other===floorBody){if(gap("bottleFloor",60))sfx("bottleFloor",{vel:v/5});}
+        else if(boards.includes(other)){if(gap("bottleBoard",60))sfx("bottleBoard",{vel:v/5});}
+        else if(gap("bottleBottle",45))sfx("bottleBottle",{vel:v/5});
+    });
+    // Rolling and rocking are heard while something is turning along a surface, a short rumble at a time.
+    function rollSounds(){
+        const n=performance.now();
+        if(inFlight&&ball.position.y<.26&&ball.velocity.length()>.5&&n-(gaps.ballRoll||0)>300){gaps.ballRoll=n;sfx("roll",{dur:.32,vel:Math.min(1,ball.velocity.length()/4)});}
+        for(const {body} of bottles){
+            const w=body.angularVelocity.length(),low=body.position.y<shelfY+.14;
+            if(w>1.4&&low&&n-(gaps.bottleRoll||0)>260){gaps.bottleRoll=n;sfx("bottleRoll",{dur:.3,vel:Math.min(1,w/6)});}
+        }
+    }
+    let lastSecond=-1,buzzed=false;
     // Split-flap round clock on the back wall, the same one Sky Pop uses. Skipped without an engine app.
     const clockMount = group(root,"Round clock mount");
     // Hung from the canopy above the counter so the stack never hides it: centre x 24, 3.5 m up, 0.5 m behind the bar line.
@@ -91,6 +122,7 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         stackThrows=0;onStand=bottles.length;resetIn=0;
     }
     function reset(next) {
+        lastSecond=-1;buzzed=false;
         if(ball.world) physics.removeBody(ball);
         baseball.enabled=false;
         rack();
@@ -102,7 +134,7 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
     reset("idle");
     return {
         get power(){return power;},get charging(){return charging;},
-        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){charging=true;manual=false;power=0;}},
+        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){charging=true;manual=false;power=0;sfx("windup");}},
         // Drag-to-throw: the pull-back distance (0..1) sets the power directly instead of the timed fill.
         setPull(p){if(charging){manual=true;power=Math.max(0,Math.min(1,p));}},
         cancelCharge(){charging=false;power=0;},
@@ -112,10 +144,10 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
             const t=Math.ceil(timeLeft),clockText=Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
             return clockText+"   |   "+milkScore({cleared,stacks,perfect})+" pts   |   "+cleared+(cleared===1?" bottle":" bottles")+"   |   "+(noticeLeft>0?notice:inFlight?feedback:"Hold LMB · drag back · release to pitch");
         },
-        start(){reset("playing");},leave(){reset("idle");},
+        start(){reset("playing");sfx("roundStart");sfx("bottleRack",{delay:.15});},leave(){reset("idle");},
         release(origin,point,zoom=0){
             if(!charging||state!=="playing"||inFlight)return;
-            const strength=power; charging=false;power=0;
+            const strength=power; charging=false;power=0;sfx("throw",{vel:strength});
             const direction=point.clone().sub(origin).normalize();
             const speed=5+strength*35;
             const over=strength>redFrom;
@@ -139,12 +171,16 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
             if(noticeLeft>0)noticeLeft-=step;
             if(charging&&timeLeft>0){if(!manual)power=Math.min(1,power+step/chargeSeconds);}
             else if(timeLeft<=0){charging=false;power=0;}
+            const second=Math.ceil(timeLeft);
+            if(second!==lastSecond){lastSecond=second;if(second<=10&&second>0)sfx("tick");}
+            if(timeLeft<=0&&!buzzed){buzzed=true;sfx("buzzer");}
             // 1/480 s steps: a 40 m/s baseball moves 8 cm per step, less than its radius, so it cannot tunnel through a bottle.
             physics.step(1/480,step,60);
             for(const {entity,body} of bottles)sync(entity,body);
+            rollSounds();
             if(resetIn>0){
                 resetIn-=step;
-                if(resetIn<=0){rack();if(timeLeft>0){notice=rackedUp?"Fresh rack!":"New stack!";noticeLeft=1.6;}}
+                if(resetIn<=0){rack();sfx("bottleRack");if(timeLeft>0){notice=rackedUp?"Fresh rack!":"New stack!";noticeLeft=1.6;}}
             }
             if(inFlight){
                 sync(baseball,ball);elapsed+=step;
@@ -153,12 +189,12 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
                     inFlight=false;baseball.enabled=false;physics.removeBody(ball);
                     const left=remaining(),knocked=onStand-left;
                     onStand=left;
-                    if(knocked>0)cleared+=knocked;
+                    if(knocked>0){cleared+=knocked;sfx("scorePop",{vel:Math.min(1,.4+.2*knocked)});}
                     if(!left){
                         stacks++;
                         const single=stackThrows===1;
                         if(single)perfect++;
-                        audio?.celebrate();
+                        audio?.celebrate();sfx("moo",{delay:.5});
                         notice=single?"One-pitch sweep! +"+(bottleScore*3+stackBonus+perfectBonus):"Stack cleared! +"+(bottleScore*3+stackBonus);
                         noticeLeft=2;rackedUp=false;resetIn=rerackDelay;
                     } else if(stackThrows>=rerackAfter){rackedUp=true;resetIn=rerackDelay;notice="Racking fresh bottles…";noticeLeft=1.2;}
@@ -170,6 +206,9 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
                 const newBest=score>best;if(newBest){best=score;saveBest(best);}
                 summary={cleared,stacks,perfect,thrown,score,best,newBest,left:onStand,total:bottles.length,seconds:roundSeconds};
                 state="results";
+                if(perfect>0||stacks>=2){sfx("winBig",{delay:.9});sfx("ticketPrint",{delay:1.6});}
+                else if(cleared>=3){sfx("winSmall",{delay:.9});sfx("ticketPrint",{delay:1.5});}
+                else sfx("lose",{delay:.9});
                 result=cleared+(cleared===1?" bottle":" bottles")+" and "+stacks+(stacks===1?" stack":" stacks")+" in a minute";
             }
         }

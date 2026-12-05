@@ -15,7 +15,9 @@ function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.m
 
 // fetchModel(url) resolves to the URL to load the model from (booth.js downloads it
 // behind the loading screen and hands back a blob URL).
-export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve(url)) {
+export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve(url),audio) {
+    const sfx=(name,o)=>audio?.sfx?.(name,o);
+    const stepAt=[0,0,0,0,0,0],wet=[false];let finished=false;
     const booth=group(world,"Lobster Derby");booth.setPosition(derbyX,0,0);
     const asset=new Asset("Lobster Derby","container",{url:modelUrl,filename:"lobster-derby.glb"});
     function waterMaterial(){const m=new StandardMaterial();m.diffuse.fromString("#8bdaec");m.emissive.set(.09,.27,.32);m.gloss=.93;m.specular.set(.95,.98,1);m.cull=0;m.update();return m;}
@@ -84,7 +86,7 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
     function stop(){for(const lane of lanes){lane.stream.enabled=lane.splash.enabled=false;lane.owed=0;}}
     function reset(){
         if(prize)prize.enabled=false;
-        stop();elapsed=0;winner=-1;spraying=onTarget=false;sprayTime=hitTime=0;
+        stop();stepAt.fill(0);finished=false;elapsed=0;winner=-1;spraying=onTarget=false;sprayTime=hitTime=0;
         // Five rivals from steady to sharp, dealt to random lanes each race.
         const skills=[.2,.35,.5,.6,.72].sort(()=>Math.random()-.5);
         lanes.forEach((lane,i)=>{
@@ -116,6 +118,8 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
             if(state!=="playing")return;
             tint(elapsed);
             const prior=elapsed;elapsed+=dt;
+            for(const k of [0,1,2])if(prior<k&&elapsed>=k)sfx("raceBell",{});
+            if(prior<3&&elapsed>=3)sfx("raceBell",{go:true});
             const step=Math.max(0,elapsed-Math.max(3,prior));
             if(!step)return;
             const time=elapsed-3;
@@ -153,15 +157,16 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
                     const size=.035+.017*Math.sin(elapsed*41+i);lane.splash.setLocalScale(size,size,.02);
                 }
                 lane.hit=hit;
-                if(i===playerLane){spraying=on;onTarget=hit;if(on){sprayTime+=step;if(hit)hitTime+=step;}}
+                if(i===playerLane){if(on&&!hit&&!wet[0])sfx("splashHit",{vel:.7});wet[0]=on&&!hit;spraying=on;onTarget=hit;if(on){sprayTime+=step;if(hit)hitTime+=step;}}
                 return hit ? raceSpeed : 0;
             });
             let duration=step;
             speeds.forEach((speed,i)=>{if(speed>0){const crossing=(1-lanes[i].distance)/speed;
                 if(crossing<=duration){winner=i;duration=crossing;}}});
             lanes.forEach((lane,i)=>{lane.distance=Math.min(1,lane.distance+speeds[i]*duration);
-                lane.racer.setLocalPosition(-3.9+7.4*lane.distance,4.05-i*.42,-4.11);});
-            if(winner>=0){state="results";if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
+                lane.racer.setLocalPosition(-3.9+7.4*lane.distance,4.05-i*.42,-4.11);
+                if(lane.distance-stepAt[i]>=.03){stepAt[i]=lane.distance;sfx("lobsterClatter",{vel:i===playerLane?.9:.4,pitch:1+i*.04,force:true});}});
+            if(winner>=0){state="results";if(!finished){finished=true;sfx("finishBell");sfx(winner===playerLane?"winSmall":"lose",{delay:.7});}if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
         },
         destroy(){destroyed=true;stop();asset.off();app.assets.remove(asset);asset.unload();lanes.forEach(lane=>lane.water.destroy());}
     };

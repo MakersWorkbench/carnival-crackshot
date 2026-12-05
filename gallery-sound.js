@@ -5,9 +5,12 @@
 // listen(x, z) sets the level from how far the player stands from them (see midway-music.mjs).
 
 import { TRACK_IDS, speakerGain, shuffleBag } from "./midway-music.mjs";
+import { boothSfx } from "./booth-sfx.js";
 
 export function gallerySound() {
     let context, master, noise, musicLevel, speakerBus;
+    // Booth game effects (milk bottles, basket, rings). They only play once the first click has run the audio device.
+    const booth = boothSfx(() => context && context.state === "running" ? {context, master} : null);
     // The music always starts with the first click or key of a visit (browsers allow no sound
     // before one). M mutes it for this visit only: a remembered "off" left players in silence
     // on every later visit, with M seeming to turn the music on.
@@ -239,6 +242,7 @@ export function gallerySound() {
     }
     return {
         unlock, fire, water, dartImpact, bounce, celebrate,
+        sfx: booth.play,
         // Lower the music while a round is in play so shots and pings stay clear.
         musicDuck(playing) {
             const next = playing ? .55 : 1;
