@@ -1,0 +1,83 @@
+{
+  "note": "Something's Fishy bowl field, in booth-local metres (x across, y up, z toward the aisle). Read by fish-toss.mjs and Assets/Booth/Fishbowl/build.py so the physics and the model always match.",
+  "pitch": 0.16,
+  "half": 6,
+  "centerZ": 1.52,
+  "deckY": 0.37,
+  "rise": 0.02,
+  "islandHalf": 1.07,
+  "profile": [
+    [
+      0,
+      0.035
+    ],
+    [
+      0.012,
+      0.049
+    ],
+    [
+      0.045,
+      0.065
+    ],
+    [
+      0.075,
+      0.063
+    ],
+    [
+      0.099,
+      0.045
+    ],
+    [
+      0.112,
+      0.042
+    ],
+    [
+      0.118,
+      0.046
+    ],
+    [
+      0.12,
+      0.042
+    ]
+  ],
+  "glass": 0.004,
+  "rimHeight": 0.116,
+  "rimRadius": 0.043,
+  "rimTube": 0.005,
+  "waterHeight": 0.07,
+  "ballRadius": 0.02,
+  "floorY": 0.04,
+  "counter": {
+    "z0": 3.21,
+    "z1": 3.89,
+    "top": 0.85
+  },
+  "walls": {
+    "x": 4.6,
+    "back": -3.3
+  },
+  "clock": [
+    0,
+    1.84,
+    -3.27,
+    1.42,
+    0.44
+  ],
+  "waterTints": [
+    "2f8fd8",
+    "2f8fd8",
+    "2f8fd8",
+    "39a7e0",
+    "d8413b",
+    "3fb36b",
+    "e8c23a"
+  ],
+  "platform": {
+    "front": 3.98,
+    "steps": 4,
+    "rise": 0.18,
+    "tread": 0.38,
+    "landingDepth": 0.95,
+    "width": 9.6
+  }
+}

@@ -327,6 +327,35 @@ const SOUNDS = {
     bonusPing(v, t) { v.bell(t, 1568, .15, .7); v.bell(t + .09, 2093, .13, .8); for (let i = 0; i < 5; i++) v.osc(t + .15 + i * .05, "sine", rnd(3200, 5200), rnd(3400, 5400), .03, .13); },
 
     // ---- Footsteps: one step; the surface sets the sound -----------------------------------
+    // Something's Fishy: a hollow celluloid ping-pong ball on glass, wood and floor, and the plop into a bowl.
+    // The "pock" is a short hollow body tone (the shell) over a dry click; the surface changes the body.
+    lobToss(v, t, o) { v.hiss(t, {f: 900 * o.p, f1: 1500 + 1200 * o.vel, q: .9, peak: .12 + .14 * o.vel, decay: .16, attack: .04}); },
+    pingRim(v, t, o) {
+        v.glass(t, rnd(2300, 2900) * o.p, .06 + .14 * o.vel, .16 + .12 * o.vel);
+        v.osc(t, "sine", 3300 * o.p, 2900 * o.p, .05 + .08 * o.vel, .02);
+    },
+    pingGlass(v, t, o) {
+        v.glass(t, rnd(1500, 2000) * o.p * (o.inside ? .85 : 1), .04 + .1 * o.vel, .12 + .08 * o.vel);
+        v.osc(t, "sine", 2700 * o.p, 2300 * o.p, .04 + .06 * o.vel, .018);
+    },
+    pingWood(v, t, o) {
+        v.osc(t, "sine", 1850 * o.p, 1500 * o.p, .1 + .18 * o.vel, .03);
+        v.wood(t, 420 * o.p, .05 + .1 * o.vel, .035);
+        v.hiss(t, {type: "highpass", f: 3800, peak: .05 + .07 * o.vel, decay: .01});
+    },
+    pingFloor(v, t, o) {
+        v.osc(t, "sine", 1550 * o.p, 1250 * o.p, .08 + .16 * o.vel, .035);
+        v.thud(t, 180 * o.p, .04 + .08 * o.vel, .05);
+        v.hiss(t, {type: "highpass", f: 3200, peak: .04 + .06 * o.vel, decay: .012});
+    },
+    pingClick(v, t, o) { v.osc(t, "sine", 3600 * o.p, 3100 * o.p, .05 + .08 * o.vel, .015); v.hiss(t, {type: "highpass", f: 5000, peak: .04 + .05 * o.vel, decay: .008}); },
+    bowlPlop(v, t, o) {
+        // A small closed splash: the drop's bubble rings upward, then a few drips back into the bowl.
+        v.osc(t, "sine", 380 * o.p, 1100 * o.p, .16, .06, .004);
+        v.hiss(t, {f: 2400 * o.p, f1: 1200, q: .8, peak: .09, decay: .09, attack: .006});
+        for (let i = 0; i < 3; i++) v.osc(t + .07 + i * rnd(.04, .07), "sine", rnd(900, 1400) * o.p, rnd(1600, 2200) * o.p, .03, .03);
+        if (o.scored) v.bell(t + .06, 1568 * o.p, .07, .45);
+    },
     footstep(v, t, o) {
         const s = o.surface || "dirt", L = .5 + .5 * o.vel;
         if (s === "wood" || s === "stairs") { v.wood(t, (s === "stairs" ? 150 : 200) * o.p, .11 * L, .09); v.hiss(t, {f: 1100, q: 1, peak: .04 * L, decay: .06}); if (s === "stairs") v.thud(t, 85, .07 * L, .12); }

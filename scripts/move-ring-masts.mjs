@@ -15,8 +15,10 @@ await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder,'meshopt.encoder':MeshoptEncoder});
 const path='models/midway.glb', doc=await io.read(path), dry=process.argv.includes('--dry');
 const root=doc.getRoot();
-if(root.getExtras().ringMastsMoved&&!dry){console.log('Masts already moved.');process.exit(0);}
-const Z=17.35, MOVES=[{x:30.2,to:35.6},{x:-30.2,to:-24.6}], RADIUS=.34, TOP=8.6;
+const fishSite=process.argv.includes("--fish");
+const marker=fishSite?"fishMastMoved":"ringMastsMoved";
+if(root.getExtras()[marker]&&!dry){console.log('Masts already moved.');process.exit(0);}
+const Z=17.35, MOVES=fishSite?[{x:-17.5,to:-23.1}]:[{x:30.2,to:35.6},{x:-30.2,to:-24.6}], RADIUS=.34, TOP=8.6;
 const stats=[];
 for(const node of root.listNodes()){
  const mesh=node.getMesh(); if(!mesh)continue;
@@ -80,6 +82,6 @@ for(const mv of MOVES){
  scene.addChild(boxMesh('Mast outrigger arm',wood,mid,6.95,Z,len,.16,.16));
  scene.addChild(boxMesh('Mast outrigger hanger',iron,mv.x,6.3,Z,.05,1.3,.05));
 }
-root.setExtras({...root.getExtras(),ringMastsMoved:true});
+root.setExtras({...root.getExtras(),[marker]:true});
 await io.write(path,doc);
 console.log('written');

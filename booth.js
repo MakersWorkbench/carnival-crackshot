@@ -1,4 +1,6 @@
-import {mountRings,platformHeight} from "./ring-games.js";
+import {mountFishbowl} from './fishbowl.js';
+import {mountRings,platformHeight as ringPlatformHeight} from "./ring-games.js";
+import {fishPlatformHeight} from "./fish-toss.mjs";
 import {mountBasket,basketX} from "./basket-case.js";
 import dairyPrizesUrl from "./models/udder-field.glb?url";
 import {dressMilkField} from "./milk-field.js";
@@ -32,6 +34,8 @@ import midwayUrl from "./models/midway.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
 import layout from "./rail-layout.json" with { type: "json" };
 import controls from "./booth.html?raw";
+// Raised landings in front of Bottle Wrangler and Something's Fishy: the eye climbs the stairs.
+const platformHeight=(x,z)=>Math.max(ringPlatformHeight(x,z),fishPlatformHeight(x,z));
 
 // Loading-sign channel letters: rasterize each title's letter face, find the cells deepest
 // inside the strokes (erosion depth, as marquee.py does for the booth signs) and set a
@@ -407,6 +411,7 @@ export function mountBooth(app,controller) {
     for (const [name,x,y,z,range,intensity] of [
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
+        ["Fishbowl deck lights",-17.65,3.4,20.1,9,4],["Shipwreck lantern",-16.25,2.0,23.32,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
@@ -487,7 +492,8 @@ export function mountBooth(app,controller) {
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
     const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
-    const nearRing=()=>player.z>14 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
+    rings.push(mountFishbowl(app,world,group,fetchModel,audio));
+    const nearRing=()=>player.z>11 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
@@ -576,6 +582,7 @@ export function mountBooth(app,controller) {
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
         ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the seven brown bonus bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
+        fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
             rules:[["60 seconds","Unlimited darts. Pop every coloured balloon for a fresh wall"],["LMB","Aim high, hold to build power, release to throw. Top of the green flies truest. Hold RMB to zoom"],["Pops","Large 100 · Medium 150 · Small 250 · Three in a row +100"],["Black","Black balloons cost 200 points and break your streak"],["Surprises","Three balloons burst with confetti for 500 extra. Some hide tickets"],["Tickets","2,800–2,999 pts win 4 tickets · 3,000+ wins 10"]],
@@ -1078,7 +1085,7 @@ export function mountBooth(app,controller) {
     const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
     const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,22.2,3.7],[-26.5,12.5,1.9],
         [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
-        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts,-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
+        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===-17.5?-23.1:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
@@ -1176,7 +1183,7 @@ export function mountBooth(app,controller) {
         }
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
         camera.setPosition(player.x,player.y+eyeLift,player.z);
-        if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="peg"?2.35:.71,basket.id==="peg"?22.2:21.2);
+        if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="fish"?.75:basket.id==="peg"?2.35:.71,basket.id==="fish"?20.3:basket.id==="peg"?22.2:21.2);
         else if(basketSelected && atCounter) camera.lookAt(basketX,1.46,-1.63);
         else if(milkSelected && atCounter) camera.lookAt(milkX,2.08,-2.6);
         else if(dartsSelected && atCounter) camera.lookAt(dartX,2.65,-6.75);
@@ -1250,7 +1257,7 @@ export function mountBooth(app,controller) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";
             const p=pitcher.power;
-            set(powerLabel,basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!");
+            set(powerLabel,pitcher.powerLabel??(basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!"));
         }
         message.hidden=playing||!!briefing;
         reticle.hidden=!looking||atCounter||approaching||!!briefing;
