@@ -74,30 +74,42 @@ async function fitLetterBulbs(svg) {
             }
             layer=next;
         }
-        // Bulbs run down the middle of each stroke: first cells on (or within one cell of) the centerline ridge, deepest first,
-        // a bulb-gap apart; then a fill pass puts a bulb anywhere inside a stroke that is still more than 1.3 gaps from every
-        // bulb (curves, bowls and crossbars where the ridge breaks up), so no part of a letter is left dark.
-        const ridge=[], inside=[];
-        for(let k=0;k<depth.length;k++) {
-            const d=depth[k], i=k%cols, j=(k-i)/cols;
-            if(d*step<r*1.5||i<1||j<1||i>=cols-1||j>=rows-1) continue;
-            inside.push(k);
-            const top=Math.max(depth[k-1],depth[k+1],depth[k-cols],depth[k+cols],depth[k-cols-1],depth[k-cols+1],depth[k+cols-1],depth[k+cols+1]);
-            if(d>=top-1) ridge.push(k);
+        // Bulbs trace each letter: thin the face to its one-cell centerline (Zhang-Suen), then walk that line from its
+        // free ends, setting a bulb every bulb-gap, so the lamps spell the letter rather than sprinkling over it.
+        const sk=new Uint8Array(cols*rows);
+        for(let k=0;k<sk.length;k++) sk[k]=depth[k]?1:0;
+        const nb=k=>[sk[k-cols],sk[k-cols+1],sk[k+1],sk[k+cols+1],sk[k+cols],sk[k+cols-1],sk[k-1],sk[k-cols-1]];
+        for(let changed=true;changed;) {
+            changed=false;
+            for(let pass=0;pass<2;pass++) {
+                const del=[];
+                for(let j=1;j<rows-1;j++) for(let i=1;i<cols-1;i++) {
+                    const k=j*cols+i;if(!sk[k]) continue;
+                    const p=nb(k), B=p.reduce((a,v)=>a+v,0);if(B<2||B>6) continue;
+                    let A=0;for(let q=0;q<8;q++) if(!p[q]&&p[(q+1)%8]) A++;if(A!==1) continue;
+                    if(pass===0?(p[0]&&p[2]&&p[4])||(p[2]&&p[4]&&p[6]):(p[0]&&p[2]&&p[6])||(p[0]&&p[4]&&p[6])) continue;
+                    del.push(k);
+                }
+                if(del.length){changed=true;for(const k of del) sk[k]=0;}
+            }
         }
-        const byDepth=(a,b)=>depth[b]-depth[a]||a-b;
-        ridge.sort(byDepth);inside.sort(byDepth);
-        const picked=[];
-        const pos=k=>[vx+(k%cols+.5)*step, vy+(Math.floor(k/cols)+.5)*step];
-        for(const k of ridge) {
+        const nbrs=k=>{const o=[];for(const d of [-1,1,-cols,cols,-cols-1,-cols+1,cols-1,cols+1]) if(sk[k+d]) o.push(k+d);return o;};
+        const starts=[], all=[];
+        for(let j=1;j<rows-1;j++) for(let i=1;i<cols-1;i++) {const k=j*cols+i;if(!sk[k]) continue;all.push(k);if(nbrs(k).length===1) starts.push(k);}
+        const seen=new Uint8Array(cols*rows), picked=[], pos=k=>[vx+(k%cols+.5)*step, vy+(Math.floor(k/cols)+.5)*step];
+        const place=k=>{
+            if(depth[k]*step<r*1.1) return;
             const [x,y]=pos(k);
-            if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<gap*gap)) continue;
+            if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<(gap*.92)**2)) return;
             picked.push([x,y]);
-        }
-        for(const k of inside) {
-            const [x,y]=pos(k);
-            if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<(gap*1.3)**2)) continue;
-            picked.push([x,y]);
+        };
+        for(const s0 of [...starts,...all]) {
+            if(seen[s0]) continue;
+            const stack=[s0];seen[s0]=1;
+            while(stack.length) {
+                const k=stack.pop();place(k);
+                for(const n of nbrs(k)) if(!seen[n]){seen[n]=1;stack.push(n);}
+            }
         }
         // Same recipe as the border: dark socket, unlit amber glass, then two lit sets that alternate,
         // so half the bulbs are visibly dark at any moment and the letters read as a live marquee.
