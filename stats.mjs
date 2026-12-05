@@ -161,7 +161,7 @@ function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
         case "peg": return has("hits","thrown") && st.hits<=st.thrown && score>=st.hits && score<=50*st.hits;
-        case "bottle": return has("hits","thrown") && st.hits<=97 && st.hits<=st.thrown && (st.gold||0)<=Math.min(3,st.hits) && score===100*st.hits+400*(st.gold||0);
+        case "bottle": return has("hits","thrown") && st.hits<=121 && st.hits<=st.thrown && (st.gold||0)<=Math.min(3,st.hits) && score===100*st.hits+400*(st.gold||0);
         case "basket": return has("kept", "thrown") && st.kept <= st.thrown && score === 100 * st.kept
             && (!number(st.streak) || st.streak <= st.kept) && (!number(st.rimOuts) || st.rimOuts <= st.thrown - st.kept)
             && (!number(st.accuracy) || st.accuracy === (st.thrown ? Math.round(100 * st.kept / st.thrown) : 0));
