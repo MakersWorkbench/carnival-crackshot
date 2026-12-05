@@ -486,9 +486,9 @@ export function mountBooth(app,controller) {
     }));
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
-    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
+    const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id));
     const nearRing=()=>player.z>14 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
-    const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
+    const barn=mountBasket(app,world,group,solid,finish,fetchModel);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
     const derby=mountDerby(app,world,group,solid,fetchModel);
@@ -690,7 +690,7 @@ export function mountBooth(app,controller) {
             if(briefing!=="welcome") return;
             if(!signedIn.ok) {setNote(signedIn.error,true);cardOk.disabled=!allReady;handleInput.focus();return;}
         }
-        briefing=null;panel=null;card.hidden=true;audio.unlock();audio.sfx("cardClick");
+        briefing=null;panel=null;card.hidden=true;audio.unlock();
         if(kind==="welcome") refreshHall();
         if(kind==="welcome"||kind==="hall") lockLook();
         else if(atCounter) beginRound();
