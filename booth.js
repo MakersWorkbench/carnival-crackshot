@@ -44,24 +44,21 @@ async function fitLetterBulbs(svg) {
     const scale=3, step=1.25, NS="http://www.w3.org/2000/svg";
     for(const src of svg.querySelectorAll(".bulb-src")) {
         const r=+src.dataset.r, gap=+src.dataset.gap, style=getComputedStyle(src);
-        const mask=document.createElementNS(NS,"svg");
-        mask.setAttribute("xmlns",NS);mask.setAttribute("viewBox",`${vx} ${vy} ${vw} ${vh}`);
-        mask.setAttribute("width",vw*scale);mask.setAttribute("height",vh*scale);
-        mask.appendChild(svg.querySelector("defs").cloneNode(true));
-        const text=src.cloneNode(true);
-        for(const a of ["stroke","stroke-width","paint-order","class"]) text.removeAttribute(a);
-        text.setAttribute("fill","#000");
-        text.setAttribute("font-family",style.fontFamily);text.setAttribute("font-size",style.fontSize);
-        text.setAttribute("font-weight",style.fontWeight);text.setAttribute("letter-spacing",style.letterSpacing==="normal"?"0":style.letterSpacing);
-        text.setAttribute("text-anchor",style.textAnchor);text.setAttribute("text-transform","uppercase");
-        text.querySelectorAll("textPath").forEach(t=>{t.textContent=t.textContent.toUpperCase();});
-        if(!text.querySelector("textPath")) text.textContent=text.textContent.toUpperCase();
-        mask.appendChild(text);
-        const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(mask)],{type:"image/svg+xml"}));
-        const img=new Image();
-        try {img.src=url;await img.decode();} finally {URL.revokeObjectURL(url);}
+        // Rasterize the letter faces from the visible <text> itself: each glyph's position, rotation and
+        // width come from the live SVG layout and it is drawn with the page's own resolved font, so the
+        // bulbs follow whatever font this browser actually shows (no second, possibly different, render).
         const canvas=document.createElement("canvas");canvas.width=vw*scale;canvas.height=vh*scale;
-        const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(img,0,0);
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});
+        ctx.scale(scale,scale);ctx.translate(-vx,-vy);ctx.fillStyle="#000";
+        ctx.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const raw=src.textContent;
+        for(let c=0;c<src.getNumberOfChars()&&c<raw.length;c++) {
+            const ch=raw[c].toUpperCase();if(!ch.trim()) continue;
+            const p=src.getStartPositionOfChar(c), rot=src.getRotationOfChar(c), ext=src.getExtentOfChar(c), adv=ctx.measureText(ch).width;
+            ctx.save();ctx.translate(p.x,p.y);ctx.rotate(rot*Math.PI/180);
+            if(src.hasAttribute("textLength")&&adv>0) ctx.scale(ext.width/adv,1);
+            ctx.fillText(ch,0,0);ctx.restore();
+        }
         const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;
         const cols=Math.floor(vw/step), rows=Math.floor(vh/step);
         let layer=new Uint8Array(cols*rows);
