@@ -86,18 +86,18 @@ async function fitLetterBulbs(svg) {
             if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<gap*gap)) continue;
             picked.push([x,y]);
         }
-        const sockets=document.createElementNS(NS,"g"), halo=document.createElementNS(NS,"g");
-        // Two alternating lamp sets (like the border) so the letters chase and visibly read as lit.
+        // Same recipe as the border: dark socket, unlit amber glass, then two lit sets that alternate,
+        // so half the bulbs are visibly dark at any moment and the letters read as a live marquee.
+        const sockets=document.createElementNS(NS,"g"), glass=document.createElementNS(NS,"g");
         const lampsA=document.createElementNS(NS,"g"), lampsB=document.createElementNS(NS,"g");
-        sockets.setAttribute("fill","#3b1310");
-        halo.setAttribute("fill","#ff9a1f");halo.setAttribute("filter","url(#ls-glow-halo)");halo.setAttribute("opacity",".85");
+        sockets.setAttribute("fill","#3b1310");glass.setAttribute("fill","#a5561f");
         for(const l of [lampsA,lampsB]) {l.setAttribute("fill","url(#ls-bulb)");l.setAttribute("filter","url(#ls-glow-sm)");}
         lampsA.setAttribute("class","lamps-a");lampsB.setAttribute("class","lamps-b");
         picked.forEach(([x,y],n)=>{
             const mk=(parent,rad)=>{const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x.toFixed(1));c.setAttribute("cy",y.toFixed(1));c.setAttribute("r",rad.toFixed(1));parent.appendChild(c);};
-            mk(sockets,r+1.3);mk(halo,r+2.2);mk(n%2?lampsB:lampsA,r);
+            mk(sockets,r+1.3);mk(glass,r);mk(n%2?lampsB:lampsA,r);
         });
-        holder.append(sockets,halo,lampsA,lampsB);
+        holder.append(sockets,glass,lampsA,lampsB);
     }
 }
 
