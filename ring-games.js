@@ -37,8 +37,9 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
             template=model.findByName("Toss ring");
             if(template)template.enabled=false;
             for(const node of model.find(e=>e.name.startsWith("Spinner")))node.reparent(offset);
-            // Translucent glass must not write depth: a green bottle drawn first would hide the brown bonus bottles behind it.
-            if(soda)for(const r of model.findComponents("render"))for(const mi of r.meshInstances){const m=mi.material;
+            // The brown bonus bottles are one merged mesh; left blended, their sort order against the green glass flips as you move and they pop in and out.
+            // Search root, not model: the Spinner bottles were just reparented under the turntable.
+            if(soda)for(const r of root.findComponents("render"))for(const mi of r.meshInstances){const m=mi.material;
                 if(/Brown bonus/i.test(m.name)){m.blendType=BLEND_NONE;m.opacity=1;m.depthWrite=true;m.update();}   // dark amber glass drawn opaque, so the clear bottles always blend over it
                 else if(/glass/i.test(m.name)){m.depthWrite=false;m.update();}}
             if(!soda)makeTimer();
