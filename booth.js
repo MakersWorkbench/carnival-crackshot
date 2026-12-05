@@ -426,7 +426,7 @@ export function mountBooth(app,controller) {
         ["Spilled Milk prize case right", milkX+5.92, 3.5, 3.7, 3.3, 1.4],
         // Under-hood washes for the awninged prize stands: Basket Case's hutch (x -6.85 in booth space)
         // and the Sky Pop stands either side of that booth (midway_avenue.py, x +-6).
-        ["Basket Case prize hutch wash", basketX-6.9, 2.95, 2.8, 3.0, 1.9],
+        ["Basket Case prize hutch wash", basketX-6.9, 3.35, 2.8, 3.4, 1.9],
         ["Sky Pop prize stand wash left", dartX-6, 2.85, 2.8, 2.6, 1.7],
         ["Sky Pop prize stand wash right", dartX+6, 2.85, 2.8, 2.6, 1.7]
     ]) {
