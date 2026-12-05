@@ -23,7 +23,7 @@ export const formats = {
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
 export const GAMES = {
-    ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:3},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
+    ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
         name: "Mallard Lake", scoreMax: 4000, ticketsMax: 10, minSeconds: 6,
         limits: { ducks: 24, large: 24, medium: 24, small: 24, tiny: 24, accuracy: 100, streak: 24 },
@@ -161,7 +161,7 @@ function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
         case "peg": return has("hits","thrown") && st.hits<=st.thrown && score>=st.hits && score<=50*st.hits;
-        case "bottle": return has("hits","thrown") && st.hits<=176 && st.hits<=st.thrown && (st.gold||0)<=Math.min(3,st.hits) && score===100*st.hits+400*(st.gold||0);
+        case "bottle": return has("hits","thrown") && st.hits<=176 && st.hits<=st.thrown && (st.gold||0)<=Math.min(7,st.hits) && score===100*st.hits+400*(st.gold||0);
         case "basket": return has("kept", "thrown") && st.kept <= st.thrown && score === 100 * st.kept
             && (!number(st.streak) || st.streak <= st.kept) && (!number(st.rimOuts) || st.rimOuts <= st.thrown - st.kept)
             && (!number(st.accuracy) || st.accuracy === (st.thrown ? Math.round(100 * st.kept / st.thrown) : 0));

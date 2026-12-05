@@ -22,7 +22,7 @@ test("Bottle Wrangler pays by bottles ringed", () => {
 test("bottle rounds must agree with the gilded 500-point rule", () => {
     assert.ok(validateRound("bottle", { score: 800, stats: { hits: 4, thrown: 9, gold: 1 } }), "3 plain + 1 gilded = 800");
     assert.equal(validateRound("bottle", { score: 700, stats: { hits: 4, thrown: 9, gold: 1 } }), null, "a gilded bottle is worth 500");
-    assert.equal(validateRound("bottle", { score: 1000, stats: { hits: 2, thrown: 9, gold: 4 } }), null, "only three gilded bottles exist");
+    assert.equal(validateRound("bottle", { score: 1000, stats: { hits: 2, thrown: 9, gold: 8 } }), null, "only seven bonus bottles exist");
     assert.equal(validateRound("bottle", { score: 300, stats: { hits: 3, thrown: 2 } }), null, "cannot ring more bottles than rings thrown");
     assert.ok(validateRound("peg", { score: 120, stats: { hits: 8, thrown: 20 } }));
     assert.equal(validateRound("peg", { score: 500, stats: { hits: 8, thrown: 20 } }), null, "a peg is worth at most 50");
