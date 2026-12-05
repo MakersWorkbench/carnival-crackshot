@@ -36,13 +36,14 @@ import controls from "./booth.html?raw";
 // inside the strokes (erosion depth, as marquee.py does for the booth signs) and set a
 // socketed bulb on each, deepest first, kept a bulb-gap apart. Fitted at run time so the
 // bulbs follow whichever fallback font the player's machine renders.
+const TITLE_FONT='"Sancreek"';
 async function fitLetterBulbs(svg) {
     const holder=svg?.querySelector("#ls-letter-bulbs");
     if(!holder) return;
-    // The title face is the Alfa Slab One web font (Google Fonts), so every browser shows the same heavy
+    // The title face is a web font (Google Fonts, TITLE_FONT), so every browser shows the same circus
     // letters. Ask for it explicitly and wait for it, but give up after a few seconds if it is blocked,
     // in which case the bulbs are fitted to whichever fallback font is showing.
-    await Promise.race([document.fonts?.load('94px "Alfa Slab One"',"CARNIVALCRACKSHOT"),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
+    await Promise.race([document.fonts?.load('94px '+TITLE_FONT,"CARNIVALCRACKSHOT"),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
     await document.fonts?.ready;
     const [vx,vy,vw,vh]=svg.viewBox.baseVal?[svg.viewBox.baseVal.x,svg.viewBox.baseVal.y,svg.viewBox.baseVal.width,svg.viewBox.baseVal.height]:[0,0,1000,510];
     const scale=3, step=1.25, NS="http://www.w3.org/2000/svg";
@@ -172,10 +173,14 @@ async function fitLetterBulbs(svg) {
         // Smooth the pixel staircase, then lay bulbs out evenly along each stroke: one on every joint and stroke
         // end, and the rest spaced as close to bulb-gap as divides the stroke exactly. The bulbs spell the letter.
         const picked=[];
-        // A bulb only goes where it sits wholly inside the letter face, like a real channel letter: never over
-        // the outline, a serif tip or the gap between letters.
-        const add=p=>{if(halfAt(p)<r*1.25||picked.some(([x,y])=>(x-p[0])**2+(y-p[1])**2<(gap*.6)**2)) return;
-            picked.push([p[0],p[1],r]);};
+        // Size the lamps to this font's strokes: thin-stroked circus faces get smaller bulbs, packed closer,
+        // so every stroke still carries a full row. A bulb sits wholly inside the letter face, never over the
+        // outline or the gap between letters; where a stroke narrows it takes a slightly smaller lamp rather
+        // than leaving a hole in the letter.
+        const hs=[];for(const s of strokes) for(const p of s.pts) hs.push(halfAt(p));hs.sort((a,b)=>a-b);
+        const R=Math.min(r,(hs[Math.floor(hs.length*.25)]||r*1.25)/1.25), G=gap*R/r, rMin=R*.7;
+        const add=p=>{const h=halfAt(p);if(h<rMin*1.2||picked.some(([x,y])=>(x-p[0])**2+(y-p[1])**2<(G*.6)**2)) return;
+            picked.push([p[0],p[1],Math.min(R,h/1.2)]);};
         const ends=nodes.map(()=>0);
         for(const s of strokes){if(s.a>=0) ends[s.a]++;if(s.b>=0) ends[s.b]++;}
         nodes.forEach((n,i)=>{if(ends[i]&&ends[i]!==2) add(n.p);});
@@ -188,12 +193,12 @@ async function fitLetterBulbs(svg) {
             if(s.closed) pts.push(pts[0]);
             // Pull each open end back to where a whole bulb fits, so a stroke that runs out into a thin serif
             // still gets its end lamp just inside the face instead of losing it.
-            if(!s.closed){const fits=p=>halfAt(p)>=r*1.25;
+            if(!s.closed){const fits=p=>halfAt(p)>=rMin*1.2;
                 while(pts.length>1&&!fits(pts[0])) pts.shift();
                 while(pts.length>1&&!fits(pts[pts.length-1])) pts.pop();
                 if(!fits(pts[0])) continue;}
             const L=len(pts);if(L<1){if(!s.closed) add(pts[0]);continue;}
-            const n=s.closed?Math.max(3,Math.round(L/gap)):Math.max(1,Math.round(L/gap));
+            const n=s.closed?Math.max(3,Math.round(L/G)):Math.max(1,Math.round(L/G));
             const at=t=>{let acc=0;for(let q=1;q<pts.length;q++){const sl=Math.hypot(pts[q][0]-pts[q-1][0],pts[q][1]-pts[q-1][1]);
                 if(acc+sl>=t){const f=sl?(t-acc)/sl:0;return [pts[q-1][0]+(pts[q][0]-pts[q-1][0])*f,pts[q-1][1]+(pts[q][1]-pts[q-1][1])*f];}acc+=sl;}return pts[pts.length-1];};
             if(!s.closed){add(pts[0]);add(pts[pts.length-1]);}
@@ -213,8 +218,8 @@ async function fitLetterBulbs(svg) {
         holder.append(sockets,glass,lampsA,lampsB);
     }
     // A slow web font that arrives after the fallback fit: lay the bulbs out again for it.
-    if(document.fonts&&!document.fonts.check('94px "Alfa Slab One"',"C"))
-        document.fonts.load('94px "Alfa Slab One"',"C").then(f=>{if(f.length){holder.replaceChildren();fitLetterBulbs(svg);}}).catch(()=>{});
+    if(document.fonts&&!document.fonts.check('94px '+TITLE_FONT,"C"))
+        document.fonts.load('94px '+TITLE_FONT,"C").then(f=>{if(f.length){holder.replaceChildren();fitLetterBulbs(svg);}}).catch(()=>{});
 }
 
 function group(parent, name) {
