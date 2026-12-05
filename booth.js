@@ -74,19 +74,29 @@ async function fitLetterBulbs(svg) {
             }
             layer=next;
         }
-        const cells=[];
-        // Only the centerline ridge of each stroke (no neighbour is deeper), so bulbs run down the middle of the letters.
+        // Bulbs run down the middle of each stroke: first cells on (or within one cell of) the centerline ridge, deepest first,
+        // a bulb-gap apart; then a fill pass puts a bulb anywhere inside a stroke that is still more than 1.3 gaps from every
+        // bulb (curves, bowls and crossbars where the ridge breaks up), so no part of a letter is left dark.
+        const ridge=[], inside=[];
         for(let k=0;k<depth.length;k++) {
             const d=depth[k], i=k%cols, j=(k-i)/cols;
             if(d*step<r*1.5||i<1||j<1||i>=cols-1||j>=rows-1) continue;
-            if(d<depth[k-1]||d<depth[k+1]||d<depth[k-cols]||d<depth[k+cols]||d<depth[k-cols-1]||d<depth[k-cols+1]||d<depth[k+cols-1]||d<depth[k+cols+1]) continue;
-            cells.push(k);
+            inside.push(k);
+            const top=Math.max(depth[k-1],depth[k+1],depth[k-cols],depth[k+cols],depth[k-cols-1],depth[k-cols+1],depth[k+cols-1],depth[k+cols+1]);
+            if(d>=top-1) ridge.push(k);
         }
-        cells.sort((a,b)=>depth[b]-depth[a]||a-b);
+        const byDepth=(a,b)=>depth[b]-depth[a]||a-b;
+        ridge.sort(byDepth);inside.sort(byDepth);
         const picked=[];
-        for(const k of cells) {
-            const x=vx+(k%cols+.5)*step, y=vy+(Math.floor(k/cols)+.5)*step;
+        const pos=k=>[vx+(k%cols+.5)*step, vy+(Math.floor(k/cols)+.5)*step];
+        for(const k of ridge) {
+            const [x,y]=pos(k);
             if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<gap*gap)) continue;
+            picked.push([x,y]);
+        }
+        for(const k of inside) {
+            const [x,y]=pos(k);
+            if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<(gap*1.3)**2)) continue;
             picked.push([x,y]);
         }
         // Same recipe as the border: dark socket, unlit amber glass, then two lit sets that alternate,
