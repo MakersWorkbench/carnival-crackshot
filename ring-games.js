@@ -1,6 +1,6 @@
 import layout from "./bottle-layout.json";
 import {ringPrize} from "./stats.mjs";
-import {Asset, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3} from "playcanvas";
+import {Asset, BLEND_NONE, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3} from "playcanvas";
 import pegUrl from "./models/peg-rings.glb?url";
 import bottleUrl from "./models/bottle-rings.glb?url";
 
@@ -37,6 +37,10 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
             template=model.findByName("Toss ring");
             if(template)template.enabled=false;
             for(const node of model.find(e=>e.name.startsWith("Spinner")))node.reparent(offset);
+            // Translucent glass must not write depth: a green bottle drawn first would hide the brown bonus bottles behind it.
+            if(soda)for(const r of model.findComponents("render"))for(const mi of r.meshInstances){const m=mi.material;
+                if(/Brown bonus/i.test(m.name)){m.blendType=BLEND_NONE;m.opacity=1;m.depthWrite=true;m.update();}   // dark amber glass drawn opaque, so the clear bottles always blend over it
+                else if(/glass/i.test(m.name)){m.depthWrite=false;m.update();}}
             if(!soda)makeTimer();
             resolve();
         });app.assets.add(asset);app.assets.load(asset);
