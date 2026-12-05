@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Booth sound audition</title>
+<style>
+body{font:15px system-ui,sans-serif;background:#1b1410;color:#f3e6c8;margin:24px;max-width:980px}
+h1{font-size:20px}h2{font-size:15px;margin:22px 0 8px;color:#e8b95a}
+button{margin:3px;padding:7px 11px;border:1px solid #6b4a2a;border-radius:6px;background:#3a2a1c;color:#f3e6c8;cursor:pointer}
+button:hover{background:#5a3f26}label{margin-right:18px}
+</style></head><body>
+<h1>Booth sound audition</h1>
+<p>Nothing plays until you press a button. Volume is the game's own master level (0.34) times the slider.</p>
+<label>Strength <input id="vel" type="range" min="0.1" max="1.3" step="0.05" value="0.8"></label>
+<label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="1"></label>
+<div id="out"></div>
+<script type="module">
+import {boothSfx} from "./booth-sfx.js";
+let context, master;
+const sfx = boothSfx(() => context && context.state === "running" ? {context, master} : null);
+const groups = {
+  "Every booth": ["stepUp","cardClick","roundStart","windup","throw","tick","buzzer","scorePop","ticketPrint","winSmall","winBig","lose","plush"],
+  "Spilled Milk": ["ballBottle","bottleBottle","bottleBoard","bottleFloor","ballWood","ballBounce","ballFloor","roll","bottleRoll","bottleRack","moo","creak"],
+  "Basket Case": ["rimTock","wickerThud","basketLand","plunk","basketEmpty","ballFloor","ballWood"],
+  "Rings (both booths)": ["ringWhirr","ringPeg","ringBrass","boardSlap","ringRattle","ringCatch","goldBell","ringFloor","coinSpin","flip"],
+  "Mallard Lake": ["tinDuck","duckPop","railClink","bbMiss","emptyClick","reloadClicks","comboPing"],
+  "Paper Punch": ["paperPunch","paperTear","paperDing","starFlourish","carrier"],
+  "Splash & Dash": ["lobsterClatter","splashHit","raceBell","finishBell"],
+  "Sky Pop": ["dartFlutter","dartThunk","rubberStretch","squeakPop","bonusPing"],
+  "Footsteps": ["footstep"],
+    "Bottle Wrangler glass": ["glassTink","glassTonk","glassClink","glassScrape"]
+};
+const extras = {footstep:[["dirt",{surface:"dirt"}],["wood",{surface:"wood"}],["stairs",{surface:"stairs"}]],tinDuck:[0,1,2,3].map(r=>["tinDuck row "+(r+1),{row:r}]),raceBell:[["countdown",{}],["go",{go:true}]],ringCatch:[["ringCatch (peg)",{}],["ringCatch (bottle)",{soda:true}]],ringFloor:[["ringFloor (wood)",{surface:"wood"}],["ringFloor (tile)",{surface:"tile"}],["ringFloor (marble)",{surface:"marble"}]],coinSpin:[["coinSpin (wood)",{surface:"wood"}],["coinSpin (tile)",{surface:"tile"}]],ringRattle:[["ringRattle (glass)",{glass:true,dur:.9}],["ringRattle (peg)",{dur:.9}]],flip:[["flip",{}],["flip (big)",{big:true}]]};
+function run(name, extra = {}) {
+  if (!context) { context = new AudioContext(); master = context.createGain(); master.connect(context.destination); }
+  context.resume();
+  master.gain.value = .34 * Number(vol.value);
+  sfx.play(name, {vel: Number(vel.value), force: true, ...extra});
+}
+const out = document.getElementById("out"), vel = document.getElementById("vel"), vol = document.getElementById("vol");
+for (const [title, names] of Object.entries(groups)) {
+  const h = document.createElement("h2"); h.textContent = title; out.append(h);
+  for (const n of names) for (const [label, extra] of extras[n] || [[n, {}]]) {
+    const b = document.createElement("button"); b.textContent = label; b.onclick = () => run(n, extra); out.append(b);
+  }
+}
+</script></body></html>
