@@ -78,7 +78,13 @@ async function fitLetterBulbs(svg) {
             layer=next;
         }
         const cells=[];
-        for(let k=0;k<depth.length;k++) if(depth[k]*step>=r*1.5) cells.push(k);
+        // Only the centerline ridge of each stroke (no neighbour is deeper), so bulbs run down the middle of the letters.
+        for(let k=0;k<depth.length;k++) {
+            const d=depth[k], i=k%cols, j=(k-i)/cols;
+            if(d*step<r*1.5||i<1||j<1||i>=cols-1||j>=rows-1) continue;
+            if(d<depth[k-1]||d<depth[k+1]||d<depth[k-cols]||d<depth[k+cols]||d<depth[k-cols-1]||d<depth[k-cols+1]||d<depth[k+cols-1]||d<depth[k+cols+1]) continue;
+            cells.push(k);
+        }
         cells.sort((a,b)=>depth[b]-depth[a]||a-b);
         const picked=[];
         for(const k of cells) {
