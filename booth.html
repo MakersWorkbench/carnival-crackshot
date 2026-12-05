@@ -138,11 +138,21 @@ button:focus-visible{outline:3px solid white}
 @keyframes popup{from{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
 @keyframes fade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.marquee::after,.marquee i.b,#card,#walkup{animation:none}}
+/* Touch screens (touch-controls.js): the sticks and buttons own the bottom corners, so the
+   prompt and HUD move to the top, and the bars clear the notch and home indicator. */
+:host(.touch) #message,:host(.touch) #hud{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:min(62vw,640px);width:auto}
+:host(.touch) #hud{font-size:12px;line-height:1.45;padding:5px 10px}
+:host(.touch) #prompt{font-size:13px;padding:5px 10px}
+:host(.touch) #power{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(300px,34vw)}
+:host(.touch) #leave{z-index:5;pointer-events:auto;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);padding:10px 16px;font-size:15px}
+:host(.touch) #ads-option{left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px)}
+:host(.touch) #walkup{top:44%}
+:host(.touch) #walkup-verb{display:none}
 </style>
 <div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Play again</button></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
-<div id="walkup" hidden aria-live="polite"><div class="press">Press <kbd>E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
+<div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="sweet"></div></div></div>
 <div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div><div id="reticle" hidden></div>
 <div id="card" hidden role="dialog" aria-modal="true" aria-labelledby="card-title">

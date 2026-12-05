@@ -1,0 +1,11 @@
+{
+  "name": "Carnival Crackshot",
+  "short_name": "Crackshot",
+  "description": "A carnival midway of shooting and throwing games that runs in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#11272a",
+  "theme_color": "#11272a"
+}
