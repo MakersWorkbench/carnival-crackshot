@@ -39,6 +39,10 @@ import controls from "./booth.html?raw";
 async function fitLetterBulbs(svg) {
     const holder=svg?.querySelector("#ls-letter-bulbs");
     if(!holder) return;
+    // The title face is the Alfa Slab One web font (Google Fonts), so every browser shows the same heavy
+    // letters. Ask for it explicitly and wait for it, but give up after a few seconds if it is blocked,
+    // in which case the bulbs are fitted to whichever fallback font is showing.
+    await Promise.race([document.fonts?.load('94px "Alfa Slab One"',"CARNIVALCRACKSHOT"),new Promise(r=>setTimeout(r,4000))]).catch(()=>{});
     await document.fonts?.ready;
     const [vx,vy,vw,vh]=svg.viewBox.baseVal?[svg.viewBox.baseVal.x,svg.viewBox.baseVal.y,svg.viewBox.baseVal.width,svg.viewBox.baseVal.height]:[0,0,1000,510];
     const scale=3, step=1.25, NS="http://www.w3.org/2000/svg";
@@ -93,37 +97,124 @@ async function fitLetterBulbs(svg) {
                 if(del.length){changed=true;for(const k of del) sk[k]=0;}
             }
         }
-        const nbrs=k=>{const o=[];for(const d of [-1,1,-cols,cols,-cols-1,-cols+1,cols-1,cols+1]) if(sk[k+d]) o.push(k+d);return o;};
-        const starts=[], all=[];
-        for(let j=1;j<rows-1;j++) for(let i=1;i<cols-1;i++) {const k=j*cols+i;if(!sk[k]) continue;all.push(k);if(nbrs(k).length===1) starts.push(k);}
-        const seen=new Uint8Array(cols*rows), picked=[], pos=k=>[vx+(k%cols+.5)*step, vy+(Math.floor(k/cols)+.5)*step];
-        const place=k=>{
-            if(depth[k]*step<r*1.1) return;
-            const [x,y]=pos(k);
-            if(picked.some(([a,b])=>(x-a)**2+(y-b)**2<(gap*.92)**2)) return;
-            picked.push([x,y]);
-        };
-        for(const s0 of [...starts,...all]) {
-            if(seen[s0]) continue;
-            const stack=[s0];seen[s0]=1;
-            while(stack.length) {
-                const k=stack.pop();place(k);
-                for(const n of nbrs(k)) if(!seen[n]){seen[n]=1;stack.push(n);}
+        // Turn the centerline into strokes. Cells where 3+ branches meet are joints; the rest split into runs
+        // between joints and free ends. Short runs that end in nothing are serif and corner spurs, not strokes:
+        // drop them, then join runs through any joint left with just two, so each stroke is one smooth line.
+        const N8=[-cols-1,-cols,-cols+1,1,cols+1,cols,cols-1,-1];
+        const trans=k=>{let t=0;for(let q=0;q<8;q++) if(!sk[k+N8[q]]&&sk[k+N8[(q+1)%8]]) t++;return t;};
+        const pos=k=>[vx+(k%cols+.5)*step, vy+(Math.floor(k/cols)+.5)*step];
+        const cells=[], J=new Uint8Array(cols*rows);
+        for(let j=1;j<rows-1;j++) for(let i=1;i<cols-1;i++) {const k=j*cols+i;if(!sk[k]) continue;cells.push(k);
+            // A joint is where 3+ branches meet. On a staircase centerline that can hide from the crossing count,
+            // so a cell with 3+ neighbours counts too; extra joints this makes are merged away below.
+            let nb=0;for(const d of N8) if(sk[k+d]) nb++;
+            if(trans(k)>=3||nb>=3) J[k]=1;}
+        const node=new Int32Array(cols*rows).fill(-1), nodes=[];
+        for(const k0 of cells) {
+            if(!J[k0]||node[k0]>=0) continue;
+            const id=nodes.length, members=[k0];node[k0]=id;
+            for(let m=0;m<members.length;m++) for(let dj=-2;dj<=2;dj++) for(let di=-2;di<=2;di++) {
+                const n=members[m]+dj*cols+di;if(J[n]&&node[n]<0){node[n]=id;members.push(n);}
+            }
+            let sx=0,sy=0;for(const m of members){const [x,y]=pos(m);sx+=x;sy+=y;}
+            nodes.push({p:[sx/members.length,sy/members.length],cells:members});
+        }
+        const touching=k=>{for(const d of N8) if(node[k+d]>=0) return node[k+d];return -1;};
+        const run=new Uint8Array(cols*rows);
+        let strokes=[];
+        for(const k0 of cells) {
+            if(J[k0]||run[k0]) continue;
+            const comp=[k0];run[k0]=1;
+            for(let m=0;m<comp.length;m++) for(const d of N8) {const n=comp[m]+d;if(sk[n]&&!J[n]&&!run[n]){run[n]=1;comp.push(n);}}
+            // Order the run: start at the cell farthest from an arbitrary one (an end), then always step to the
+            // nearest unvisited neighbour, which follows staircase pixels in order.
+            const inComp=new Set(comp), d2=(a,b)=>{const [x1,y1]=pos(a),[x2,y2]=pos(b);return (x1-x2)**2+(y1-y2)**2;};
+            let start=comp[0];for(const c of comp) if(d2(c,comp[0])>d2(start,comp[0])) start=c;
+            const order=[start], used=new Set([start]);
+            for(let cur=start;;) {
+                let best=-1,bd=1e9;for(const d of N8){const n=cur+d;if(inComp.has(n)&&!used.has(n)){const dd=d2(n,cur);if(dd<bd){bd=dd;best=n;}}}
+                if(best<0) break;used.add(best);order.push(best);cur=best;
+            }
+            if(order.length<2) continue;
+            const a=touching(order[0]), b=touching(order[order.length-1]);
+            const closed=a<0&&b<0&&order.length>8&&d2(order[0],order[order.length-1])<=2.1*step*step;
+            const pts=order.map(pos);
+            if(a>=0) pts.unshift(nodes[a].p);if(b>=0) pts.push(nodes[b].p);
+            strokes.push({pts,a,b,closed});
+        }
+        const len=pts=>{let L=0;for(let q=1;q<pts.length;q++) L+=Math.hypot(pts[q][0]-pts[q-1][0],pts[q][1]-pts[q-1][1]);return L;};
+        const halfAt=([x,y])=>(depth[Math.floor((y-vy)/step)*cols+Math.floor((x-vx)/step)]||0)*step;
+        // Prune once, against the raw centerline only: pruning again after runs merge would eat real strokes.
+        {
+            const keep=[];
+            for(const s of strokes) {
+                const free=(s.a<0)+(s.b<0), L=len(s.pts), joint=s.a>=0?s.a:s.b;
+                if(!s.closed&&free===1&&L<Math.max(gap*1.15,halfAt(nodes[joint].p)*1.5)) continue;
+                if(!s.closed&&free===2&&L<gap*.5) continue;
+                keep.push(s);
+            }
+            strokes=keep;
+            // Join pairs of runs through joints that are left with exactly two.
+            for(let merged=true;merged;) {
+                merged=false;
+                const ends=nodes.map(()=>[]);
+                strokes.forEach((s,i)=>{if(s.a>=0) ends[s.a].push([i,"a"]);if(s.b>=0) ends[s.b].push([i,"b"]);});
+                for(let n=0;n<nodes.length&&!merged;n++) {
+                    if(ends[n].length!==2) continue;
+                    const [[i,ei],[j2,ej]]=ends[n], s=strokes[i], t=strokes[j2];
+                    if(i===j2) {s.closed=true;s.a=s.b=-1;merged=true;break;}
+                    const sp=ei==="b"?s.pts:[...s.pts].reverse(), tp=ej==="a"?t.pts:[...t.pts].reverse();
+                    const joined={pts:[...sp,...tp.slice(1)],a:ei==="b"?s.a:s.b,b:ej==="a"?t.b:t.a,closed:false};
+                    strokes=strokes.filter((_,q)=>q!==i&&q!==j2);strokes.push(joined);merged=true;
+                }
             }
         }
-        // Same recipe as the border: dark socket, unlit amber glass, then two lit sets that alternate,
-        // so half the bulbs are visibly dark at any moment and the letters read as a live marquee.
+        // Smooth the pixel staircase, then lay bulbs out evenly along each stroke: one on every joint and stroke
+        // end, and the rest spaced as close to bulb-gap as divides the stroke exactly. The bulbs spell the letter.
+        const picked=[];
+        // A bulb only goes where it sits wholly inside the letter face, like a real channel letter: never over
+        // the outline, a serif tip or the gap between letters.
+        const add=p=>{if(halfAt(p)<r*1.25||picked.some(([x,y])=>(x-p[0])**2+(y-p[1])**2<(gap*.6)**2)) return;
+            picked.push([p[0],p[1],r]);};
+        const ends=nodes.map(()=>0);
+        for(const s of strokes){if(s.a>=0) ends[s.a]++;if(s.b>=0) ends[s.b]++;}
+        nodes.forEach((n,i)=>{if(ends[i]&&ends[i]!==2) add(n.p);});
+        for(const s of strokes) {
+            const src=s.pts, pts=src.map((p,q)=>{
+                if(!s.closed&&(q<1||q>src.length-2)) return p;
+                let x=0,y=0,c=0;for(let o=-3;o<=3;o++){const w=src[s.closed?(q+o+src.length)%src.length:Math.min(src.length-1,Math.max(0,q+o))];x+=w[0];y+=w[1];c++;}
+                return [x/c,y/c];
+            });
+            if(s.closed) pts.push(pts[0]);
+            // Pull each open end back to where a whole bulb fits, so a stroke that runs out into a thin serif
+            // still gets its end lamp just inside the face instead of losing it.
+            if(!s.closed){const fits=p=>halfAt(p)>=r*1.25;
+                while(pts.length>1&&!fits(pts[0])) pts.shift();
+                while(pts.length>1&&!fits(pts[pts.length-1])) pts.pop();
+                if(!fits(pts[0])) continue;}
+            const L=len(pts);if(L<1){if(!s.closed) add(pts[0]);continue;}
+            const n=s.closed?Math.max(3,Math.round(L/gap)):Math.max(1,Math.round(L/gap));
+            const at=t=>{let acc=0;for(let q=1;q<pts.length;q++){const sl=Math.hypot(pts[q][0]-pts[q-1][0],pts[q][1]-pts[q-1][1]);
+                if(acc+sl>=t){const f=sl?(t-acc)/sl:0;return [pts[q-1][0]+(pts[q][0]-pts[q-1][0])*f,pts[q-1][1]+(pts[q][1]-pts[q-1][1])*f];}acc+=sl;}return pts[pts.length-1];};
+            if(!s.closed){add(pts[0]);add(pts[pts.length-1]);}
+            for(let q=s.closed?0:1;q<n;q++) add(at(q*L/n));
+        }
+        // Dark socket, warm glass, then two lit sets that alternate between full and slightly dimmed,
+        // so the letters shimmer like a live marquee but never look like they have bulbs missing.
         const sockets=document.createElementNS(NS,"g"), glass=document.createElementNS(NS,"g");
         const lampsA=document.createElementNS(NS,"g"), lampsB=document.createElementNS(NS,"g");
-        sockets.setAttribute("fill","#3b1310");glass.setAttribute("fill","#a5561f");
+        sockets.setAttribute("fill","#3b1310");glass.setAttribute("fill","#e0a050");
         for(const l of [lampsA,lampsB]) {l.setAttribute("fill","url(#ls-bulb)");l.setAttribute("filter","url(#ls-glow-sm)");}
         lampsA.setAttribute("class","lamps-a");lampsB.setAttribute("class","lamps-b");
-        picked.forEach(([x,y],n)=>{
+        picked.forEach(([x,y,rb],n)=>{
             const mk=(parent,rad)=>{const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x.toFixed(1));c.setAttribute("cy",y.toFixed(1));c.setAttribute("r",rad.toFixed(1));parent.appendChild(c);};
-            mk(sockets,r+1.3);mk(glass,r);mk(n%2?lampsB:lampsA,r);
+            mk(sockets,rb+1.3);mk(glass,rb);mk(n%2?lampsB:lampsA,rb);
         });
         holder.append(sockets,glass,lampsA,lampsB);
     }
+    // A slow web font that arrives after the fallback fit: lay the bulbs out again for it.
+    if(document.fonts&&!document.fonts.check('94px "Alfa Slab One"',"C"))
+        document.fonts.load('94px "Alfa Slab One"',"C").then(f=>{if(f.length){holder.replaceChildren();fitLetterBulbs(svg);}}).catch(()=>{});
 }
 
 function group(parent, name) {
