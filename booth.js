@@ -411,7 +411,7 @@ export function mountBooth(app,controller) {
     for (const [name,x,y,z,range,intensity] of [
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
-        ["Fishbowl deck lights",-17.65,3.4,20.1,9,4],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
+        ["Fishbowl deck lights",-17.65,3.4,21.2,9,2.6],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],

@@ -11,7 +11,7 @@ const PROFILE=L.profile, TOP=PROFILE[PROFILE.length-1][0];
 const BELLY=Math.max(...PROFILE.map(p=>p[1]));
 const SUB=1/240;
 
-/** Height of the bowl bottoms on row j (j=-N is the back row, j=N the front). Rows step up toward the back. */
+/** Height of the bowl bottoms on row j (j=-N is the back row, j=N the front). With rise 0 the platform is level. */
 export const baseY=j=>L.deckY+(N-j)*L.rise;
 export const bowlKey=(i,j)=>(i+N)*(2*N+1)+(j+N);
 export const bowlAt=key=>{const i=Math.floor(key/(2*N+1))-N, j=key%(2*N+1)-N;return {i,j,x:i*P,z:CZ+j*P,y:baseY(j)};};
@@ -29,7 +29,7 @@ export function outerRadius(h){
 /** Inner radius: the glass wall is L.glass thick, closing to the rim's inner edge at the lip. */
 export const innerRadius=h=>h>=RIM_H-TUBE?RIM_R-TUBE:Math.max(RIM_R-TUBE,outerRadius(h)-L.glass);
 
-/** What a ball lands on at (x,z) when nothing else is in the way: the stepped island, the counter, or the deck. */
+/** What a ball lands on at (x,z) when nothing else is in the way: the bowl island, the counter, or the deck. */
 export function groundAt(x,z){
     if(Math.abs(x)<=L.islandHalf&&Math.abs(z-CZ)<=L.islandHalf){
         const j=Math.max(-N,Math.min(N,Math.round((z-CZ)/P)));
@@ -105,10 +105,10 @@ export function createToss({rng=Math.random,onEvent=()=>{}}={}){
         const v=solveLaunch(s,{x:tx,y:target.y,z:tz},T);
         // Reach: the meter's sweet spot is the middle. The hand is never perfect: a little speed and line scatter every throw.
         const reach=.9+.2*power;
-        const speed=wobble?1+.016*gauss(rng):1, yaw=wobble?.0065*gauss(rng):0;
+        const speed=wobble?1+.012*gauss(rng):1, yaw=wobble?.005*gauss(rng):0;
         const c=Math.cos(yaw), sn=Math.sin(yaw);
         const hx=(v.vx*c-v.vz*sn)*reach*speed, hz=(v.vx*sn+v.vz*c)*reach*speed;
-        const b={x:s.x,y:s.y,z:s.z,vx:hx,vy:v.vy*(wobble?1+.010*gauss(rng):1),vz:hz,state:"flying",age:0,still:0,inBowl:-1,bowl:-1,scored:false,id:balls.length};
+        const b={x:s.x,y:s.y,z:s.z,vx:hx,vy:v.vy*(wobble?1+.008*gauss(rng):1),vz:hz,state:"flying",age:0,still:0,inBowl:-1,bowl:-1,scored:false,id:balls.length};
         balls.push(b);return b;
     }
     function bounce(b,nx,ny,nz,e,mu){
@@ -126,7 +126,7 @@ export function createToss({rng=Math.random,onEvent=()=>{}}={}){
         b.y=bowl.y+WATER+R*.55;
         b.scored=!occupied.has(key);
         if(b.scored)occupied.add(key);
-        onEvent("plop",{scored:b.scored,key,i,j,x:b.x,y:bowl.y+WATER,z:b.z});
+        onEvent("plop",{scored:b.scored,key,i,j,x:b.x,y:bowl.y+WATER,z:b.z,ball:b});
     }
     function bowls(b,oldY){
         const ci=Math.round(b.x/P), cj=Math.round((b.z-CZ)/P);

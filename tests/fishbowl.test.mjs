@@ -9,9 +9,9 @@ const HAND = { x: .1, y: 2.25, z: 4.48 };       // standing on the landing, ball
 const run = (toss, seconds = 6) => { for (let k = 0; k < seconds * 120 && toss.flying(); k++) toss.step(1 / 120); };
 const rimOf = (i, j) => { const b = bowlAt(bowlKey(i, j)); return { x: b.x, y: b.y + L.rimHeight, z: b.z }; };
 
-test("the field is 13 by 13 bowls with rows stepping up toward the back", () => {
+test("the field is 13 by 13 bowls on one level platform", () => {
     assert.equal(BOWLS, 169);
-    assert.ok(baseY(-6) > baseY(6), "back row sits higher");
+    assert.equal(baseY(-6), baseY(6), "every row sits at the same height");
     assert.deepEqual([bowlAt(bowlKey(-6, -6)).i, bowlAt(bowlKey(-6, -6)).j], [-6, -6]);
     assert.ok(innerRadius(L.rimHeight) < outerRadius(L.rimHeight), "the glass has thickness");
     assert.ok(L.rimRadius - L.rimTube > L.ballRadius, "a ball fits through the mouth");
