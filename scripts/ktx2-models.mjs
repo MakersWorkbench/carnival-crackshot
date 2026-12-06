@@ -23,7 +23,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -64,7 +64,8 @@ try {
     execFileSync(gltfpack, ['-i', png, '-o', out, '-tc', '-tj', '16', '-kn', '-km', '-ke', ...(process.env.GLTFPACK_QUANT ? ['-vp', '14', '-vtf', '-vn', '10', '-vc', '8'] : ['-noq']), '-c'],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const before = statSync(file).size;
-    renameSync(out, file);
+    // A served model can be held open (Windows refuses to replace it by rename); writing into it still works.
+    try { renameSync(out, file); } catch (err) { if (err.code !== 'EPERM') throw err; copyFileSync(out, file); }
     console.log(`${basename(file)}: ${webp.length} textures to KTX2, ${mb(before)} -> ${mb(statSync(file).size)}`);
   }
 } finally {

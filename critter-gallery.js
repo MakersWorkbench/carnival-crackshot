@@ -1,0 +1,145 @@
+import { Asset, Mat4, Ray, Tri, Vec3 } from "playcanvas";
+import modelUrl from "./models/critter.glb?url";
+import layout from "./critter-layout.json" with { type: "json" };
+import { ticketsFor } from "./stats.mjs";
+
+export const critterX = 17.65;
+const modes = ["Semi", "Burst", "Automatic"];
+const duration = 60;
+const clamp = n => Math.max(0, Math.min(1, n));
+// gltfpack's vertex quantization moves each mesh onto an unnamed child ("node_NN") carrying the dequantize transform,
+// so a part's name is that of its nearest named ancestor.
+const partName = e => { while (e && /^node_\d+$/.test(e.name) && e.parent) e = e.parent; return e ? e.name : ""; };
+
+// Cache the enamel and scenery triangles. Each shot uses the live mesh transforms,
+// including the tilt of a falling target and the opaque rock in front of it.
+// Scoring faces are the bullseye rings ("Bullseye ring NN") and the red centre ("Bullseye NN").
+function surface(mi, target, scores=false, centre=false) {
+    const positions = [], indices = [];
+    mi.mesh.getPositions(positions);
+    mi.mesh.getIndices(indices);
+    const vertices = [];
+    for (let i=0; i<positions.length; i+=3) vertices.push(new Vec3(...positions.slice(i,i+3)));
+    const triangles = [];
+    for (let i=0; i<indices.length; i+=3) triangles.push(new Tri(vertices[indices[i]], vertices[indices[i+1]], vertices[indices[i+2]]));
+    return {mi, target, scores, centre, triangles};
+}
+
+export function mountCritters(app, world, group, fetchModel, audio) {
+    const root = group(world, "Critter Crack Shot");
+    root.setLocalPosition(critterX,0,21.5);
+    root.setLocalEulerAngles(0,180,0);
+    const asset = new Asset("Woodland Hideaway", "container");
+    let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0], lastHit = "", feedbackUntil = 0;
+    const targets = [], surfaces = [], award = [];
+    const loaded = fetchModel(modelUrl).then(url => new Promise((resolve,reject) => {
+        asset.file = {url,filename:"critter.glb"};
+        asset.once("error",reject);
+        asset.once("load",() => {
+            try {
+                const model = asset.resource.instantiateRenderEntity();
+                root.addChild(model);
+                layout.forEach(([species,x,y,z,kind,value],i) => {
+                    const node = model.findByName("Lift "+String(i).padStart(2,"0"));
+                    const target = {species,kind,value,node,rest:node.getLocalPosition().clone(),up:false,hit:false,last:-100};
+                    targets.push(target);
+                    for (const r of node.findComponents("render")) {
+                        const name = partName(r.entity), scores = name.startsWith("Bullseye "), centre = /^Bullseye \d/.test(name);
+                        for (const mi of r.meshInstances) surfaces.push(surface(mi,target,scores,centre));
+                    }
+                });
+                for (const r of model.findComponents("render")) {
+                    const name = partName(r.entity);
+                    if (name.startsWith("Winner plush")) award.push(r.entity);
+                    if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Walnut counter|Trail footbridge|Bridge railing|Bridge uprights)/.test(name))
+                        for (const mi of r.meshInstances) surfaces.push(surface(mi,null));
+                }
+                attract();
+                resolve();
+            } catch (err) { reject(err); }
+        });
+        app.assets.add(asset);
+        app.assets.load(asset);
+    }));
+    function attract() {
+        for (const part of award) part.enabled=state==="results" && ticketsFor("critter",score())===10;
+        targets.forEach((t,i) => {
+            t.up=false; t.hit=false; t.last=-100;
+            t.node.setLocalPosition(t.rest); t.node.setLocalEulerAngles(0,0,0);
+            t.node.enabled=[0,4,7,11].includes(i);
+        });
+    }
+    function pose(t, amount) {
+        const p=t.rest, side=t.kind==="rock" || t.kind==="stump";
+        t.node.setLocalPosition(p.x-(side ? .44 : 0)*(1-amount),p.y+(t.kind==="bird"?2:-1.48)*(1-amount),p.z);
+    }
+    function spawn(time) {
+        if (targets.filter(t=>t.up).length>=3) return;
+        const candidates=targets.filter(t=>!t.up && time-t.last>3.4);
+        if (!candidates.length) return;
+        const t=candidates[Math.floor(Math.random()*candidates.length)];
+        t.up=true; t.hit=false; t.amount=0; t.born=time; t.last=time;
+        t.until=time+(.27+[2.9,2.0,1.35][t.value/50-1])+.35*Math.random();
+        t.node.setLocalEulerAngles(0,0,0); pose(t,0); t.node.enabled=true;
+    }
+    function start() {
+        state="playing"; attract(); targets.forEach(t=>t.node.enabled=false);
+        shots=0; tally=[0,0,0]; mode=0; lastHit=""; state="playing";
+        const time=performance.now()/1000;
+        deadline=time+duration; next=time+.85; spawn(time);
+    }
+    function tick() {
+        if (state!=="playing") return;
+        const now=performance.now()/1000;
+        if (now>=deadline) {state="results"; attract(); return;}
+        if (now>=next) { spawn(now); next=now+.85+Math.random()*.37; }
+        for (const t of targets) {
+            if (!t.up) continue;
+            const retract=clamp((now-t.until)/.28);
+            if (retract>=1) {t.up=false; t.node.enabled=false;continue;}
+            t.amount=clamp((now-t.born)/.27)*(1-retract);
+            pose(t,t.amount);
+            if (t.hit) t.node.setLocalEulerAngles(-78*retract,0,0);
+        }
+    }
+    const inverse=new Mat4(), local=new Ray(), point=new Vec3(), worldPoint=new Vec3();
+    function fire(origin, direction) {
+        const now=performance.now()/1000;
+        if (state!=="playing" || now>=deadline) return null;
+        shots++;
+        const ray=new Ray(origin,direction);
+        let nearest=Infinity, winner=null, bull=false;
+        const impact=new Vec3();
+        for (const {mi,target,scores,centre,triangles} of surfaces) {
+            if (target && (!target.up || !target.node.enabled)) continue;
+            if (!mi.aabb.intersectsRay(ray)) continue;
+            const matrix=mi.node.getWorldTransform();
+            inverse.invert(matrix);
+            inverse.transformPoint(origin,local.origin);
+            inverse.transformVector(direction,local.direction).normalize();
+            for (const tri of triangles) {
+                if (!tri.intersectsRay(local,point)) continue;
+                matrix.transformPoint(point,worldPoint);
+                const distance=worldPoint.distance(origin);
+                if (distance<nearest) {nearest=distance; winner=scores ? target : null; bull=centre; impact.copy(worldPoint);}
+            }
+        }
+        if (!winner || winner.hit || winner.amount<.2) return null;
+        winner.hit=true; winner.until=now;
+        tally[winner.value/50-1]++;
+        lastHit=(bull?"Bullseye! ":"")+winner.species+" +"+winner.value; feedbackUntil=now+.9;
+        // An outer ring rings the tin plate; the true centre adds a sharp, bright ding.
+        if (bull) audio.sfx("critterBull",{vel:.9});
+        else audio.sfx("tinDuck",{row:winner.value/50-1,vel:.85});
+        return impact;
+    }
+    const score=()=>50*tally[0]+100*tally[1]+150*tally[2];
+    const hits=()=>tally.reduce((a,b)=>a+b,0);
+    return {loaded, start, tick, fire, targets, setMode(i){mode=i;}, get mode(){return mode;},
+        get state(){return state;}, leave(){state="idle"; attract();},
+        get hud(){const now=performance.now()/1000;return [Math.max(0,Math.ceil(deadline-now))+"s",score()+" pts",modes[mode],now<feedbackUntil?lastHit:"Woodland Hideaway"].join("   |   ");},
+        get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],accuracy:shots?Math.round(100*hits()/shots):0}};},
+        destroy(){root.destroy();app.assets.remove(asset);asset.unload();}
+    };
+}
+

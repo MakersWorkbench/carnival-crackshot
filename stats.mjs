@@ -6,7 +6,7 @@
 //   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter"];
 export const TOP_SIZE = 10;
 
 const int = n => Math.round(n).toLocaleString("en-US");
@@ -23,6 +23,10 @@ export const formats = {
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
 export const GAMES = {
+    critter:{name:"Critter Crack Shot",scoreMax:11000,ticketsMax:10,minSeconds:55,
+        limits:{hits:75,shots:10000,easy:75,standard:75,quick:75,accuracy:100},
+        metrics:[m("hits","Most critters","max","hits"),m("accuracy","Best accuracy","max","accuracy","pct")],
+        round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Quick targets · 150","quick","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
     fish:{name:"Something's Fishy", scoreMax:10000,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most bowls","max","hits")],round:[["Bowls","hits","int"],["Throws","thrown","int"],["Prize","prize","text"]]},
     ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
@@ -151,6 +155,7 @@ export function ticketsFor(game, score, stats = {}) {
         case "darts": return (score >= DARTS_WIN ? win : score >= DARTS_NEAR ? near : 0) + (stats.found || 0);
         case "derby": return stats.won ? win : stats.progress >= DERBY_NEAR ? near : 0;
         case "fish": return score>=1000?10:score>=800?4:0;
+        case "critter": return score>=1500?10:score>=800?4:0;
         case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
         case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
@@ -163,6 +168,10 @@ function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;
+        case "critter": return has("hits","shots","easy","standard","quick","accuracy")
+            && st.hits===st.easy+st.standard+st.quick && st.hits<=st.shots
+            && score===50*st.easy+100*st.standard+150*st.quick
+            && st.accuracy===(st.shots?Math.round(100*st.hits/st.shots):0);
         case "peg": return has("hits","thrown") && st.hits<=st.thrown && score>=st.hits && score<=50*st.hits;
         case "bottle": return has("hits","thrown") && st.hits<=176 && st.hits<=st.thrown && (st.gold||0)<=Math.min(7,st.hits) && score===100*st.hits+400*(st.gold||0);
         case "basket": return has("kept", "thrown") && st.kept <= st.thrown && score === 100 * st.kept

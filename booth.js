@@ -1,3 +1,4 @@
+import {mountCritters,critterX} from "./critter-gallery.js";
 import {mountFishbowl} from './fishbowl.js';
 import {mountRings,platformHeight as ringPlatformHeight} from "./ring-games.js";
 import {fishPlatformHeight} from "./fish-toss.mjs";
@@ -412,6 +413,7 @@ export function mountBooth(app,controller) {
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
         ["Fishbowl deck lights",-17.65,3.4,21.2,9,2.6],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
+        ["Woodland marquee",critterX,5.6,16.1,8,3],["Woodland footlights",critterX,3,20.5,10,3.7],["Woodland clearing",critterX,3.7,30.5,12,4],["Woodland backdrop",critterX,4,36.5,7,3],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
@@ -494,6 +496,7 @@ export function mountBooth(app,controller) {
     const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     const nearRing=()=>player.z>11 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
+    const critters=mountCritters(app,world,group,fetchModel,audio);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
@@ -565,7 +568,7 @@ export function mountBooth(app,controller) {
     const scores=createScoreboard();
     // How-to-play cards. The welcome card opens the midway; each booth's card starts its round on OK.
     const briefings={
-        welcome:{title:"Carnival Crackshot",tagline:"Four games of skill on the midway. Win yourself a prize!",ok:"OK · Open the midway",
+        welcome:{title:"Carnival Crackshot",tagline:"Games of skill on the midway. Win yourself a prize!",ok:"OK · Open the midway",
             rules:[["Mouse","Look around. Click the midway to grab the mouse, Esc to let go"],["W A S D","Walk where you look. Hold Shift to hurry"],
                    ["E","Play the booth you are nearest"],["M","Music on or off"]],
             fine:"Your handle goes on the leaderboards. Each booth explains its own game when you step up."},
@@ -582,6 +585,11 @@ export function mountBooth(app,controller) {
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
         ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the seven brown bonus bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
+        critter:{title:"Critter Crack Shot",tagline:"Woodland Hideaway",ok:"Step up",rules:[
+            ["60 seconds","Hit the chest bullseye before the critter ducks away. Any ring scores; the red center rings the bell. Body hits leave it standing."],
+            ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks and the bluebird pay 150."],
+            ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
+            ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
@@ -646,6 +654,7 @@ export function mountBooth(app,controller) {
     }
     // What the finished round of the booth you are standing at reported, ready for the scoreboard.
     function collectRound() {
+        if(critterSelected) return critters.summary;
         if(milkSelected) {
             const m=milk.summary;if(!m) return null;
             return {game:"milk",score:m.score,tickets:0,stats:{cleared:m.cleared,stacks:m.stacks,perfect:m.perfect,thrown:m.thrown}};
@@ -661,6 +670,7 @@ export function mountBooth(app,controller) {
         return {game:"mallard",score:r.score,tickets:Math.floor(r.score/100),stats:{ducks:r.hits,large,medium,small,tiny,streak:r.bestStreak,accuracy:r.shots?Math.round(100*r.hits/r.shots):0}};
     }
     function resultHeading(c) {
+        if(c.game==="critter") return ["Time Up",c.tickets===10?"Grand prize · Woodland bear plush":c.stats.hits+" critters knocked down"];
         if(c.game==="milk") {const m=milk.summary;return ["Time!",m.cleared+(m.cleared===1?" bottle":" bottles")+" · "+m.stacks+(m.stacks===1?" stack":" stacks")+(m.perfect?" · "+m.perfect+(m.perfect===1?" one-pitch sweep":" one-pitch sweeps"):"")];}
         if(c.game==="paper") return [paper.won?"Winner!":paper.paid?"Nice Shooting":"No Prize This Time",paper.targetName+" · "+paper.percent+"% of the red punched"];
         if(basketSelected) return ["Time Up",basket.result];
@@ -736,7 +746,7 @@ export function mountBooth(app,controller) {
     // and pointerMove() as real mouse events, so every booth's own handling works unchanged.
     const vp={x:.5,y:.5};
     let touchFiring=false;
-    const verbFor=kind=>kind==="mallard"||kind==="paper"?"FIRE":kind==="derby"?"SPRAY":"THROW";
+    const verbFor=kind=>kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
     const currentVerb=()=>derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
@@ -754,8 +764,8 @@ export function mountBooth(app,controller) {
         gesture:()=>audio.unlock(),
         action:touchAction,
         zoom:on=>{if(isPlaying())touchButtons(on?held|2:held&~2);else touch.setZoom(false);},
-        reload:()=>{if(isPlaying()&&!paperSelected)app.fire("crackshot:reload");},
-        mode:i=>{if(paperSelected&&isPlaying()){paper.setMode(i);trigger.cancel();}},
+        reload:()=>{if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
+        mode:i=>{if((critterSelected||paperSelected)&&isPlaying()){selectedGun().setMode(i);trigger.cancel();}},
         music:()=>audio.toggleMusic(),
         change:active=>{
             host.classList.toggle("touch",active);touchFiring=false;
@@ -817,7 +827,7 @@ export function mountBooth(app,controller) {
     // Draw every booth once with culling off, so shaders compile and textures
     // upload while the loading screen is still up, not when the player turns.
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    Promise.all([midwayLoaded,...rings.map(b=>b.loaded),barn.loaded,derby.loaded,paper.loaded,dairyLoaded]).then(async()=>{
+    Promise.all([midwayLoaded,...rings.map(b=>b.loaded),barn.loaded,derby.loaded,paper.loaded,critters.loaded,dairyLoaded]).then(async()=>{
         if(download.signal.aborted) return;
         showLoading("Lighting the bulbs…");
         await nextFrame();
@@ -852,39 +862,43 @@ export function mountBooth(app,controller) {
         midwayIn();
     });
     model.once("error",loadingFailed);
-    let basketSelected=false, milkSelected=false, dartsSelected=false, paperSelected=false, derbySelected=false;
+    let critterSelected=false, basketSelected=false, milkSelected=false, dartsSelected=false, paperSelected=false, derbySelected=false;
     const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
     try {adsGun.checked=localStorage.getItem(adsPreference)!=="false";} catch {}
     on(adsGun,"change",()=>{
         try {localStorage.setItem(adsPreference,String(adsGun.checked));} catch {}
     });
-    const trigger=new PaperTrigger(firePaper,paperSweep);
+    const trigger=new PaperTrigger((x,y)=>critterSelected?fireCritter(x,y):firePaper(x,y),
+        (...points)=>critterSelected?null:paperSweep(...points));
+    const nearCritters=()=>player.z>11 && Math.abs(player.x-critterX)<5.1;
+    const selectedGun=()=>critterSelected?critters:paper;
     const nearHall=()=>Math.abs(player.x-hallX)<6.5 && Math.abs(player.z-hallZ)<5.5;
     // The board on the midway is redrawn from the shared tables now and then, and after every round.
     let hallAt=-Infinity;
     function refreshHall(){hallAt=performance.now();scores.fetchBoard(true).then(board=>hall.update(board,scores.online));}
     const nearestMilk=()=>player.x>(stallX+milkX)/2;
     const nearestPaper=()=>!nearestMilk() && player.x>stallX/2;
-    const isPlaying=()=>atCounter && (basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
+    const isPlaying=()=>atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
     function beginRound() {
         trigger.cancel();held=0;roundLogged=resultShown=false;resultWait=0;
-        scores.startRound(basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");
-        if(basketSelected) basket.start();else if(milkSelected) milk.start();else if(dartsSelected) darts.start();else if(derbySelected) derby.start();else if(paperSelected) paper.start();
+        scores.startRound(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");
+        if(critterSelected) critters.start();else if(basketSelected) basket.start();else if(milkSelected) milk.start();else if(dartsSelected) darts.start();else if(derbySelected) derby.start();else if(paperSelected) paper.start();
         else app.fire("crackshot:start");
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
-        if(!atCounter && nearRing()){choosePaper=false;chooseDerby=false;}
+        if(!atCounter && (nearRing()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
         if(!ready || (chooseDerby && !derby.ready) || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
         audio.unlock();
         dragging=false;
         if(!atCounter) {
+            critterSelected=nearCritters() && !choosePaper && !chooseDerby;
             basket=nearRing()||barn;
-            milkSelected=basket===barn && nearestMilk() && !chooseDerby && !choosePaper;
-            basketSelected=basket!==barn || player.x<(basketX+dartX)/2;
-            dartsSelected=!basketSelected && !chooseDerby && !choosePaper && player.x<(dartX+derbyX)/2;derbySelected=chooseDerby;paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;
+            milkSelected=!critterSelected && basket===barn && nearestMilk() && !chooseDerby && !choosePaper;
+            basketSelected=!critterSelected && (basket!==barn || player.x<(basketX+dartX)/2);
+            dartsSelected=!critterSelected && !basketSelected && !chooseDerby && !choosePaper && player.x<(dartX+derbyX)/2;derbySelected=chooseDerby;paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;
             if(document.pointerLockElement)document.exitPointerLock();
             return;
         }
@@ -894,6 +908,8 @@ export function mountBooth(app,controller) {
         if(briefing && briefing!=="welcome") {briefing=null;card.hidden=true;}
         if (!atCounter && !approaching) return;
         controller.round.leave();
+        if(critterSelected) critters.leave();
+        critterSelected=false;
         if(basketSelected)basket.leave();basket=barn;basketSelected=false;
         if(milkSelected)milk.leave();milkSelected=false;
         if(dartsSelected)darts.leave();dartsSelected=false;
@@ -916,8 +932,8 @@ export function mountBooth(app,controller) {
         if(briefing) {if(e.code==="Escape")stepAway();return;}
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
-        if(paperSelected && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {paper.setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
-        if(!paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
+        if((critterSelected||paperSelected) && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {selectedGun().setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
+        if(!critterSelected && !paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
         if(e.code==="KeyM" && !e.repeat) audio.toggleMusic();
         if(e.code==="Escape") stepAway();
     });
@@ -949,7 +965,7 @@ export function mountBooth(app,controller) {
         if((held&1) && !(now&1) && dartsSelected) {
             aim(e);darts.release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);
         }
-        if((held&1) && !(now&1) && paperSelected) {
+        if((held&1) && !(now&1) && (critterSelected||paperSelected)) {
             aim(e);trigger.move(e.timeStamp,cursor.x,cursor.y);trigger.release();
         }
         held=now;
@@ -959,7 +975,7 @@ export function mountBooth(app,controller) {
     }
     function pointerMove(e) {
         if(realTouch(e)) return;
-        if(paperSelected && isPlaying()) {
+        if((critterSelected||paperSelected) && isPlaying()) {
             const bounds=canvas.getBoundingClientRect();
             const samples=e.getCoalescedEvents?.() ?? [];
             for(const sample of samples) trigger.move(sample.timeStamp,(sample.clientX-bounds.left)/bounds.width,(sample.clientY-bounds.top)/bounds.height);
@@ -1007,10 +1023,9 @@ export function mountBooth(app,controller) {
             return;
         }
         if(derbySelected)return;
-        if(paperSelected) {
-
+        if(critterSelected||paperSelected) {
             if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
-            trigger.press(paper.mode,e.timeStamp,cursor.x,cursor.y);
+            trigger.press(selectedGun().mode,e.timeStamp,cursor.x,cursor.y);
             return;
         }
         const r=controller.round;
@@ -1033,6 +1048,16 @@ export function mountBooth(app,controller) {
         shotTo.copy(origin).add(end.mulScalar((railZ-origin.z)/end.z));
         gun.getWorldTransform().transformPoint(new Vec3(0,0,-.69),shotFrom);
         shotAge=0;
+    }
+    function fireCritter(x,y) {
+        if(!isPlaying()){trigger.cancel();return;}
+        const origin=camera.getPosition();
+        const dir=camera.camera.screenToWorld(x*canvas.clientWidth,y*canvas.clientHeight,10).sub(origin).normalize();
+        const impact=critters.fire(origin,dir);
+        targetHit=!!impact; recoil=1; flash=.14; audio.fire(false);
+        if(impact) sparkBurst(impact,dir); else audio.sfx("bbMiss",{delay:.04});
+        gun.getWorldTransform().transformPoint(new Vec3(0,0,-.69),shotFrom);
+        shotTo.copy(impact||origin.clone().add(dir.mulScalar(20))); shotAge=0;
     }
     function paperSweep(x0,y0,x1,y1) {
         if(x0===x1 && y0===y1) return null;
@@ -1085,7 +1110,7 @@ export function mountBooth(app,controller) {
     const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
     const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,22.2,3.7],[-26.5,12.5,1.9],
         [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
-        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===-17.5?-23.1:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
+        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
@@ -1106,9 +1131,9 @@ export function mountBooth(app,controller) {
     // A native cursor remains aligned with the pointer between rendered frames.
     const waterCursor='url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27%232b3134%27 stroke-width=%273%27/%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.5%27/%3E%3C/svg%3E") 9 9, crosshair';
     function frame(dt) {
-        barn.tick(dt);for(const b of rings)b.tick(dt);milk.tick(dt);paper.tick(dt);darts.tick(dt);
+        critters.tick();barn.tick(dt);for(const b of rings)b.tick(dt);milk.tick(dt);paper.tick(dt);darts.tick(dt);
         // Every game ends the same way: log the round once, then pop up the end card after a beat.
-        const finished=atCounter && (basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="results";
+        const finished=atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="results";
         if(finished) {
             if(!roundLogged) {
                 roundLogged=true;
@@ -1124,8 +1149,8 @@ export function mountBooth(app,controller) {
         } else {roundLogged=resultShown=false;resultWait=0;}
         const r=controller.round, playing=isPlaying();
         if(touch.active) steerTouch(dt,playing);
-        if(paperSelected && playing) trigger.move(performance.now(),cursor.x,cursor.y);
-        const focusX=basketSelected?(basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
+        if((paperSelected||critterSelected) && playing) trigger.move(performance.now(),cursor.x,cursor.y);
+        const focusX=critterSelected?critterX:basketSelected?(basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
@@ -1143,7 +1168,7 @@ export function mountBooth(app,controller) {
             }
         }
         // Mallard Lake: rail chain clinks, ducks springing back up, the reload.
-        if(playing&&!(basketSelected||milkSelected||dartsSelected||derbySelected||paperSelected)){
+        if(playing&&!(critterSelected||basketSelected||milkSelected||dartsSelected||derbySelected||paperSelected)){
             if(Math.random()<dt*2)audio.sfx("railClink",{vel:.5});
             for(const key of prevDown)if(!r.down.has(key))audio.sfx("duckPop",{vel:.6});
             if(r.reloadLeft>0&&!prevReload)audio.sfx("reloadClicks");
@@ -1155,8 +1180,8 @@ export function mountBooth(app,controller) {
         if(approaching) {
 
 
-            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,basket.id?16.7:dartsSelected?6.5:4.3), delta=destination.clone().sub(player);
-            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
+            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?16.45:basket.id?16.7:dartsSelected?6.5:4.3), delta=destination.clone().sub(player);
+            if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
         } else if(!playing && !atCounter && ready && !briefing) {
             // Walk where you look: W/S along the facing, A/D strafe, anywhere on the lot.
@@ -1183,7 +1208,8 @@ export function mountBooth(app,controller) {
         }
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
         camera.setPosition(player.x,player.y+eyeLift,player.z);
-        if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="fish"?.75:basket.id==="peg"?2.35:.71,basket.id==="fish"?19.87:basket.id==="peg"?22.2:21.2);
+        if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,29.5);
+        else if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="fish"?.75:basket.id==="peg"?2.35:.71,basket.id==="fish"?19.87:basket.id==="peg"?22.2:21.2);
         else if(basketSelected && atCounter) camera.lookAt(basketX,1.46,-1.63);
         else if(milkSelected && atCounter) camera.lookAt(milkX,2.08,-2.6);
         else if(dartsSelected && atCounter) camera.lookAt(dartX,2.65,-6.75);
@@ -1237,7 +1263,7 @@ export function mountBooth(app,controller) {
             const aimPoint=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8);
             const origin=camera.getPosition();
             const ray=aimPoint.sub(origin);
-            aimPoint.mulScalar(((paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
+            aimPoint.mulScalar(((critterSelected ? 29.5 : paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
             walkingTime+=dt*1.7;
             if(!basketSelected && !milkSelected && !dartsSelected && !derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
@@ -1263,42 +1289,42 @@ export function mountBooth(app,controller) {
         reticle.hidden=!looking||atCounter||approaching||!!briefing;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
-        const nearBooth=nearRing() || player.z<5.3 && [basketX,dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
+        const nearBooth=nearCritters() || nearRing() || player.z<5.3 && [basketX,dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
         const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
         const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing;
         set(walkupVerb,showHallUp?"to read":"to play");
         set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
-        else if(showWalkup) set(walkupBooth,nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
+        else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
         walkup.hidden=!showWalkup;
         // After a round, Play again sits under the results at the counter.
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
-        set(hud,basketSelected&&playing?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
+        set(hud,critterSelected&&playing?critters.hud:basketSelected&&playing?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
         // ACTION reads PLAY (or READ) at a booth's walk-up and after a round, FIRE / SPRAY / THROW in play.
         const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":null;
-        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing,reload:playing&&!paperSelected&&!basketSelected&&!milkSelected&&!dartsSelected&&!derbySelected,
-            mode:paperSelected&&playing?paper.mode:null,music:audio.musicOn});
+        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing,reload:playing&&!critterSelected&&!paperSelected&&!basketSelected&&!milkSelected&&!dartsSelected&&!derbySelected,
+            mode:(paperSelected||critterSelected)&&playing?selectedGun().mode:null,music:audio.musicOn});
         if(!ready)return;
-        set(prompt,basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
+        set(prompt,critterSelected&&critters.state==="results"?"Time up · E to play again":basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
             (paper.won?"Winner! "+paper.targetName+" punched clean":paper.paid?"Nice shooting":"No prize this time")+" · "+paper.score+" pts · "+paper.percent+"% red punched"+(paper.lostPercent?" · "+paper.lostPercent+"% fell away":"")+" · "+paper.tickets+" tickets"+(paper.bonus?" (incl. +5 BB bonus)":"")+" · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
-            (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
+            (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
-        player,derby,paper,firePaper,milk,basket,rings,hall,
+        player,critters,derby,paper,firePaper,milk,basket,rings,hall,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
-        app,optics,sun,pacer
+        app,optics,sun,pacer,audio
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

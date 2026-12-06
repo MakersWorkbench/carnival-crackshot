@@ -281,6 +281,14 @@ const SOUNDS = {
         v.hiss(t, {type: "highpass", f: 3000, peak: .22, decay: .02});
         v.osc(t + .02, "triangle", f * .5, f * .3, .08, .1);   // the duck flapping flat
     },
+    // ---- Critter Crack Shot: a true bullseye --------------------------------------------------
+    // A hard strike on the centre plate, then a high bell that rings clear over the clang.
+    critterBull(v, t, o) {
+        v.hiss(t, {type: "highpass", f: 5200, peak: .26, decay: .008});
+        v.partials(t, 1760 * o.p, BRASS, .12 + .06 * o.vel, .14);
+        v.bell(t + .012, 2637 * o.p, .19 + .05 * o.vel, .85);
+        v.bell(t + .012, 3951 * o.p, .06, .45);
+    },
     duckPop(v, t, o) { v.osc(t, "triangle", 200 * o.p, 460 * o.p, .1, .09); v.osc(t + .07, "sine", 380, 150, .09, .12); v.wood(t + .1, 320, .1, .05); },
     railClink(v, t, o) { v.partials(t, rnd(2400, 3400), BRASS, .02 + .03 * o.vel, .08); },
     bbMiss(v, t, o) { v.hiss(t, {type: "highpass", f: 2200, f1: 6000, peak: .08, decay: .09}); v.wood(t + .03, 420 * o.p, .1, .04); v.osc(t + .05, "sine", 3000, 2400, .02, .08); },
