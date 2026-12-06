@@ -1,4 +1,5 @@
 import {mountCritters,critterX} from "./critter-gallery.js";
+import {CRITTER_BULL_BONUS} from "./stats.mjs";
 import {mountFishbowl} from './fishbowl.js';
 import {mountRings,platformHeight as ringPlatformHeight} from "./ring-games.js";
 import {fishPlatformHeight} from "./fish-toss.mjs";
@@ -586,8 +587,8 @@ export function mountBooth(app,controller) {
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
         ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the seven brown bonus bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
         critter:{title:"Critter Crack Shot",tagline:"Woodland Hideaway",ok:"Step up",rules:[
-            ["60 seconds","Hit the chest bullseye before the critter ducks away. Any ring scores; the red center rings the bell. Body hits leave it standing."],
-            ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks and the bluebird pay 150."],
+            ["60 seconds","Hit the chest bullseye before the critter ducks away. Any ring scores. Body hits leave it standing."],
+            ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks and the bluebird pay 150. A shot in the red center rings the bell and adds a "+CRITTER_BULL_BONUS+" bonus."],
             ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
             ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
@@ -670,7 +671,7 @@ export function mountBooth(app,controller) {
         return {game:"mallard",score:r.score,tickets:Math.floor(r.score/100),stats:{ducks:r.hits,large,medium,small,tiny,streak:r.bestStreak,accuracy:r.shots?Math.round(100*r.hits/r.shots):0}};
     }
     function resultHeading(c) {
-        if(c.game==="critter") return ["Time Up",c.tickets===10?"Grand prize · Woodland bear plush":c.stats.hits+" critters knocked down"];
+        if(c.game==="critter") return ["Time Up",c.tickets===10?"Grand prize · Woodland bear plush":c.stats.hits+" critters knocked down"+(c.stats.bulls?" · "+c.stats.bulls+(c.stats.bulls===1?" bullseye":" bullseyes"):"")];
         if(c.game==="milk") {const m=milk.summary;return ["Time!",m.cleared+(m.cleared===1?" bottle":" bottles")+" · "+m.stacks+(m.stacks===1?" stack":" stacks")+(m.perfect?" · "+m.perfect+(m.perfect===1?" one-pitch sweep":" one-pitch sweeps"):"")];}
         if(c.game==="paper") return [paper.won?"Winner!":paper.paid?"Nice Shooting":"No Prize This Time",paper.targetName+" · "+paper.percent+"% of the red punched"];
         if(basketSelected) return ["Time Up",basket.result];

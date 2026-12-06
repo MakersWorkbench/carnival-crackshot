@@ -1,7 +1,8 @@
 import { Asset, Mat4, Ray, Tri, Vec3 } from "playcanvas";
 import modelUrl from "./models/critter.glb?url";
 import layout from "./critter-layout.json" with { type: "json" };
-import { ticketsFor } from "./stats.mjs";
+import { ticketsFor, critterScore, CRITTER_BULL_BONUS } from "./stats.mjs";
+import { upTime } from "./critter-timing.mjs";
 
 export const critterX = 17.65;
 const modes = ["Semi", "Burst", "Automatic"];
@@ -30,7 +31,7 @@ export function mountCritters(app, world, group, fetchModel, audio) {
     root.setLocalPosition(critterX,0,21.5);
     root.setLocalEulerAngles(0,180,0);
     const asset = new Asset("Woodland Hideaway", "container");
-    let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0], lastHit = "", feedbackUntil = 0;
+    let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0], bulls = 0, lastHit = "", feedbackUntil = 0;
     const targets = [], surfaces = [], award = [];
     const loaded = fetchModel(modelUrl).then(url => new Promise((resolve,reject) => {
         asset.file = {url,filename:"critter.glb"};
@@ -79,12 +80,12 @@ export function mountCritters(app, world, group, fetchModel, audio) {
         if (!candidates.length) return;
         const t=candidates[Math.floor(Math.random()*candidates.length)];
         t.up=true; t.hit=false; t.amount=0; t.born=time; t.last=time;
-        t.until=time+(.27+[2.9,2.0,1.35][t.value/50-1])+.35*Math.random();
+        t.until=time+.27+upTime(t.value);
         t.node.setLocalEulerAngles(0,0,0); pose(t,0); t.node.enabled=true;
     }
     function start() {
         state="playing"; attract(); targets.forEach(t=>t.node.enabled=false);
-        shots=0; tally=[0,0,0]; mode=0; lastHit=""; state="playing";
+        shots=0; tally=[0,0,0]; bulls=0; mode=0; lastHit=""; state="playing";
         const time=performance.now()/1000;
         deadline=time+duration; next=time+.85; spawn(time);
     }
@@ -127,18 +128,20 @@ export function mountCritters(app, world, group, fetchModel, audio) {
         if (!winner || winner.hit || winner.amount<.2) return null;
         winner.hit=true; winner.until=now;
         tally[winner.value/50-1]++;
-        lastHit=(bull?"Bullseye! ":"")+winner.species+" +"+winner.value; feedbackUntil=now+.9;
+        if (bull) bulls++;
+        lastHit=bull ? "Bullseye! "+winner.species+" +"+(winner.value+CRITTER_BULL_BONUS) : winner.species+" +"+winner.value;
+        feedbackUntil=now+.9;
         // An outer ring rings the tin plate; the true centre adds a sharp, bright ding.
         if (bull) audio.sfx("critterBull",{vel:.9});
         else audio.sfx("tinDuck",{row:winner.value/50-1,vel:.85});
         return impact;
     }
-    const score=()=>50*tally[0]+100*tally[1]+150*tally[2];
+    const score=()=>critterScore(tally[0],tally[1],tally[2],bulls);
     const hits=()=>tally.reduce((a,b)=>a+b,0);
     return {loaded, start, tick, fire, targets, setMode(i){mode=i;}, get mode(){return mode;},
         get state(){return state;}, leave(){state="idle"; attract();},
         get hud(){const now=performance.now()/1000;return [Math.max(0,Math.ceil(deadline-now))+"s",score()+" pts",modes[mode],now<feedbackUntil?lastHit:"Woodland Hideaway"].join("   |   ");},
-        get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],accuracy:shots?Math.round(100*hits()/shots):0}};},
+        get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],bulls,accuracy:shots?Math.round(100*hits()/shots):0}};},
         destroy(){root.destroy();app.assets.remove(asset);asset.unload();}
     };
 }

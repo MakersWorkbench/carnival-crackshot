@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyRound, validateRound, ticketsFor, checkHandle, cleanHandle, metricValue, GAMES, rankGame, emptyRecord } from "../stats.mjs";
+import { applyRound, validateRound, ticketsFor, checkHandle, cleanHandle, metricValue, GAMES, rankGame, emptyRecord, critterScore, CRITTER_BULL_BONUS } from "../stats.mjs";
 
 test("rounds fold into bests, sums, averages and a sorted top list", () => {
     let rec = null, out;
@@ -84,4 +84,15 @@ test("every game pays at a win level and an almost-win level", () => {
     assert.equal(ticketsFor("darts", 3000, { found: 2 }), 12);
     assert.deepEqual([{ won: 1, progress: 100 }, { won: 0, progress: 90 }, { won: 0, progress: 40 }].map(st => ticketsFor("derby", 0, st)), [10, 4, 0]);
     assert.deepEqual([1600, 900, 300].map(score => ticketsFor("milk", score, {})), [10, 4, 0]);
+});
+
+test("critter rounds add the bullseye bonus and reject a padded score", () => {
+    const st = { hits: 6, shots: 20, easy: 2, standard: 2, quick: 2, bulls: 3, accuracy: 30 };
+    const score = 2 * 50 + 2 * 100 + 2 * 150 + 3 * CRITTER_BULL_BONUS;
+    assert.equal(critterScore(2, 2, 2, 3), score);
+    assert.ok(validateRound("critter", { score, stats: st }));
+    assert.equal(validateRound("critter", { score: score + 50, stats: st }), null, "score must match the tallies");
+    assert.equal(validateRound("critter", { score: 600 + 7 * CRITTER_BULL_BONUS, stats: { ...st, bulls: 7 } }), null, "more bullseyes than hits");
+    assert.equal(validateRound("critter", { score: 600, stats: { ...st, bulls: undefined } }), null, "bullseye count is required");
+    assert.equal(ticketsFor("critter", 1500), 10);
 });
