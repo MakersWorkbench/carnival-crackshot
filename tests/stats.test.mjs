@@ -96,3 +96,12 @@ test("critter rounds add the bullseye bonus and reject a padded score", () => {
     assert.equal(validateRound("critter", { score: 600, stats: { ...st, bulls: undefined } }), null, "bullseye count is required");
     assert.equal(ticketsFor("critter", 1500), 10);
 });
+
+test("critter little squirrels pay 200 and older rounds without them still validate", () => {
+    const st = { hits: 4, shots: 9, easy: 1, standard: 1, quick: 0, small: 2, bulls: 1, accuracy: 44 };
+    const score = 50 + 100 + 2 * 200 + CRITTER_BULL_BONUS;
+    assert.equal(critterScore(1, 1, 0, 1, 2), score);
+    assert.ok(validateRound("critter", { score, stats: st }));
+    assert.equal(validateRound("critter", { score: score - 100, stats: st }), null, "squirrels count 200, not 150");
+    assert.equal(validateRound("critter", { score, stats: { ...st, small: 3 } }), null, "hits must include the squirrels");
+});

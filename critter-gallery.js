@@ -31,7 +31,7 @@ export function mountCritters(app, world, group, fetchModel, audio) {
     root.setLocalPosition(critterX,0,21.5);
     root.setLocalEulerAngles(0,180,0);
     const asset = new Asset("Woodland Hideaway", "container");
-    let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0], bulls = 0, lastHit = "", feedbackUntil = 0;
+    let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0,0], bulls = 0, lastHit = "", feedbackUntil = 0;
     const targets = [], surfaces = [], award = [];
     const loaded = fetchModel(modelUrl).then(url => new Promise((resolve,reject) => {
         asset.file = {url,filename:"critter.glb"};
@@ -87,7 +87,7 @@ export function mountCritters(app, world, group, fetchModel, audio) {
     }
     function start() {
         state="playing"; attract(); targets.forEach(t=>t.node.enabled=false);
-        shots=0; tally=[0,0,0]; bulls=0; mode=0; lastHit=""; state="playing";
+        shots=0; tally=[0,0,0,0]; bulls=0; mode=0; lastHit=""; state="playing";
         const time=performance.now()/1000;
         deadline=time+duration; next=time+.85; spawn(time);
     }
@@ -138,12 +138,12 @@ export function mountCritters(app, world, group, fetchModel, audio) {
         else audio.sfx("tinDuck",{row:winner.value/50-1,vel:.85});
         return impact;
     }
-    const score=()=>critterScore(tally[0],tally[1],tally[2],bulls);
+    const score=()=>critterScore(tally[0],tally[1],tally[2],bulls,tally[3]);
     const hits=()=>tally.reduce((a,b)=>a+b,0);
     return {loaded, start, tick, fire, targets, setMode(i){mode=i;}, get mode(){return mode;},
         get state(){return state;}, leave(){state="idle"; attract();},
         get hud(){const now=performance.now()/1000;return [Math.max(0,Math.ceil(deadline-now))+"s",score()+" pts",modes[mode],now<feedbackUntil?lastHit:"Woodland Hideaway"].join("   |   ");},
-        get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],bulls,accuracy:shots?Math.round(100*hits()/shots):0}};},
+        get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],small:tally[3],bulls,accuracy:shots?Math.round(100*hits()/shots):0}};},
         destroy(){root.destroy();app.assets.remove(asset);asset.unload();}
     };
 }

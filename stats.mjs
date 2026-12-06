@@ -9,10 +9,11 @@
 export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter"];
 export const TOP_SIZE = 10;
 
-// Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks and the bluebird 150.
+// Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks and birds 150, the little squirrels 200.
+// `small` (the squirrels) is optional so rounds saved before that tier still check out.
 // A shot in the red centre of the bullseye adds a flat bonus on top of the critter's value.
 export const CRITTER_BULL_BONUS = 50;
-export const critterScore = (easy, standard, quick, bulls) => 50 * easy + 100 * standard + 150 * quick + CRITTER_BULL_BONUS * bulls;
+export const critterScore = (easy, standard, quick, bulls, small = 0) => 50 * easy + 100 * standard + 150 * quick + 200 * small + CRITTER_BULL_BONUS * bulls;
 
 const int = n => Math.round(n).toLocaleString("en-US");
 export const formats = {
@@ -29,9 +30,9 @@ const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt })
 
 export const GAMES = {
     critter:{name:"Critter Crack Shot",scoreMax:15000,ticketsMax:10,minSeconds:55,
-        limits:{hits:75,shots:10000,easy:75,standard:75,quick:75,bulls:75,accuracy:100},
+        limits:{hits:75,shots:10000,easy:75,standard:75,quick:75,small:75,bulls:75,accuracy:100},
         metrics:[m("hits","Most critters","max","hits"),m("bulls","Most bullseyes","max","bulls"),m("accuracy","Best accuracy","max","accuracy","pct")],
-        round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Quick targets · 150","quick","int"],["Bullseyes · +"+CRITTER_BULL_BONUS,"bulls","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
+        round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Trees and birds · 150","quick","int"],["Little squirrels · 200","small","int"],["Bullseyes · +"+CRITTER_BULL_BONUS,"bulls","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
     fish:{name:"Something's Fishy", scoreMax:10000,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most bowls","max","hits")],round:[["Bowls","hits","int"],["Throws","thrown","int"],["Prize","prize","text"]]},
     ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
@@ -173,9 +174,9 @@ function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;
-        case "critter": return has("hits","shots","easy","standard","quick","bulls","accuracy")
-            && st.hits===st.easy+st.standard+st.quick && st.hits<=st.shots && st.bulls<=st.hits
-            && score===critterScore(st.easy,st.standard,st.quick,st.bulls)
+        case "critter": return has("hits","shots","easy","standard","quick","bulls","accuracy") && (st.small===undefined || has("small"))
+            && st.hits===st.easy+st.standard+st.quick+(st.small||0) && st.hits<=st.shots && st.bulls<=st.hits
+            && score===critterScore(st.easy,st.standard,st.quick,st.bulls,st.small||0)
             && st.accuracy===(st.shots?Math.round(100*st.hits/st.shots):0);
         case "peg": return has("hits","thrown") && st.hits<=st.thrown && score>=st.hits && score<=50*st.hits;
         case "bottle": return has("hits","thrown") && st.hits<=176 && st.hits<=st.thrown && (st.gold||0)<=Math.min(7,st.hits) && score===100*st.hits+400*(st.gold||0);
