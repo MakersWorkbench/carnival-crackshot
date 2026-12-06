@@ -1,4 +1,4 @@
-import { Asset, Mat4, Ray, Tri, Vec3 } from "playcanvas";
+import { Asset, BLEND_NONE, Mat4, Ray, Tri, Vec3 } from "playcanvas";
 import modelUrl from "./models/critter.glb?url";
 import layout from "./critter-layout.json" with { type: "json" };
 import { ticketsFor, critterScore, CRITTER_BULL_BONUS } from "./stats.mjs";
@@ -42,7 +42,9 @@ export function mountCritters(app, world, group, fetchModel, audio) {
                 root.addChild(model);
                 layout.forEach(([species,x,y,z,kind,value],i) => {
                     const node = model.findByName("Lift "+String(i).padStart(2,"0"));
-                    const target = {species,kind,value,node,rest:node.getLocalPosition().clone(),up:false,hit:false,last:-100};
+                    // A layout ahead of the built model (stations added, glb not rebuilt yet) must not stop the game loading.
+                    if (!node) { console.warn("critter.glb has no Lift "+i+" ("+species+"); rebuild the model"); return; }
+                    const target = {species,kind,value,node,rest:node.getLocalPosition().clone(),up:false,hit:false,last:-100,dir:x<0?1:-1};
                     targets.push(target);
                     for (const r of node.findComponents("render")) {
                         const name = partName(r.entity), scores = name.startsWith("Bullseye "), centre = /^Bullseye \d/.test(name);
@@ -53,8 +55,9 @@ export function mountCritters(app, world, group, fetchModel, audio) {
                     const name = partName(r.entity);
                     if (name.startsWith("Winner plush")) award.push(r.entity);
                     // Clear BB jars: blended glass must not hide the BBs and counter behind it.
-                    for (const mi of r.meshInstances) if (/glass/i.test(mi.material.name) && mi.material.blendType !== 0) { mi.material.depthWrite = false; mi.material.update(); }
-                    if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Bar top carcass|Bartop unique|Bar moulded walnut edge|Front boards|Trail footbridge|Bridge railing|Bridge uprights)/.test(name))
+                    // Only blended materials: the opaque "Glass eyes" need their depth or the heads paint over them.
+                    for (const mi of r.meshInstances) if (/glass/i.test(mi.material.name) && mi.material.blendType !== BLEND_NONE) { mi.material.depthWrite = false; mi.material.update(); }
+                    if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Bar top carcass|Bartop unique|Bar moulded walnut edge|Front boards|Trail footbridge|Bridge railing|Bridge uprights|Painted creek)/.test(name))
                         for (const mi of r.meshInstances) surfaces.push(surface(mi,null));
                 }
                 attract();
@@ -76,14 +79,24 @@ export function mountCritters(app, world, group, fetchModel, audio) {
         const p=t.rest, side=t.kind==="rock" || t.kind==="stump";
         t.node.setLocalPosition(p.x-(side ? .44 : 0)*(1-amount),p.y+(t.kind==="bird"?2:-1.48)*(1-amount),p.z);
     }
+    // A fish makes one arc out of the creek over its whole up-time, nose up on the way out and down on the way back,
+    // drifting toward the middle of the creek. A hit fish freezes where it was and drops back with a flip.
+    function leap(t, now) {
+        const p=clamp(((t.hit ? t.until : now)-t.born)/t.span), arc=Math.sin(Math.PI*p), drop=t.hit ? clamp((now-t.until)/.28) : 0;
+        t.node.setLocalPosition(t.rest.x+t.dir*.5*(p-.5),t.rest.y-.9+1.65*arc-1.5*drop,t.rest.z);
+        t.node.setLocalEulerAngles(-78*drop,0,t.dir*40*(1-2*p));
+        return clamp((arc-.3)/.4);
+    }
     function spawn(time) {
         if (targets.filter(t=>t.up).length>=3) return;
         const candidates=targets.filter(t=>!t.up && time-t.last>3.4);
         if (!candidates.length) return;
         const t=candidates[Math.floor(Math.random()*candidates.length)];
         t.up=true; t.hit=false; t.amount=0; t.born=time; t.last=time;
-        t.until=time+.27+upTime(t.value);
-        t.node.setLocalEulerAngles(0,0,0); pose(t,0); t.node.enabled=true;
+        t.until=time+.27+upTime(t.value); t.span=t.until+.28-time;
+        t.node.setLocalEulerAngles(0,0,0);
+        if (t.kind==="fish") leap(t,time); else pose(t,0);
+        t.node.enabled=true;
     }
     function start() {
         state="playing"; attract(); targets.forEach(t=>t.node.enabled=false);
@@ -100,6 +113,7 @@ export function mountCritters(app, world, group, fetchModel, audio) {
             if (!t.up) continue;
             const retract=clamp((now-t.until)/.28);
             if (retract>=1) {t.up=false; t.node.enabled=false;continue;}
+            if (t.kind==="fish") {t.amount=leap(t,now); continue;}
             t.amount=clamp((now-t.born)/.27)*(1-retract);
             pose(t,t.amount);
             if (t.hit) t.node.setLocalEulerAngles(-78*retract,0,0);

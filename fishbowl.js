@@ -2,7 +2,7 @@
 // The flight, rim rattles, bounces and catches live in fish-toss.mjs (pure maths, tested in Node);
 // this file mounts the Blender booth, draws the balls, the splash and the flip clock, and plays the sounds.
 // First version by Astra (kept at Assets/Booth/Fishbowl/fishbowl_astra_v1.js).
-import { Asset, BLEND_ADDITIVEALPHA, BLEND_NORMAL, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3 } from "playcanvas";
+import { Asset, BLEND_ADDITIVEALPHA, BLEND_NONE, BLEND_NORMAL, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3 } from "playcanvas";
 import modelUrl from "./models/fishbowl.glb?url";
 import { ticketsFor } from "./stats.mjs";
 import { LAYOUT, aimPoint, createToss } from "./fish-toss.mjs";
@@ -34,7 +34,7 @@ export function mountFishbowl(app, world, group, fetchModel, audio) {
             // 169 blended bowls: no depth writes, so their sort order never makes neighbours flicker in and out.
             for (const r of model.findComponents("render")) for (const mi of r.meshInstances) {
                 const m = mi.material;
-                if (/glass/i.test(m.name) && m.blendType !== 0) { m.depthWrite = false; m.update(); }
+                if (/glass/i.test(m.name) && m.blendType !== BLEND_NONE) { m.depthWrite = false; m.update(); }
             }
             makeTimer();
             resolve();

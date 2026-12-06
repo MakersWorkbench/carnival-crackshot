@@ -9,7 +9,7 @@
 export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter"];
 export const TOP_SIZE = 10;
 
-// Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks and birds 150, the little squirrels 200.
+// Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
 // `small` (the squirrels) is optional so rounds saved before that tier still check out.
 // A shot in the red centre of the bullseye adds a flat bonus on top of the critter's value.
 export const CRITTER_BULL_BONUS = 50;
@@ -32,7 +32,7 @@ export const GAMES = {
     critter:{name:"Critter Crack Shot",scoreMax:15000,ticketsMax:10,minSeconds:55,
         limits:{hits:75,shots:10000,easy:75,standard:75,quick:75,small:75,bulls:75,accuracy:100},
         metrics:[m("hits","Most critters","max","hits"),m("bulls","Most bullseyes","max","bulls"),m("accuracy","Best accuracy","max","accuracy","pct")],
-        round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Trees and birds · 150","quick","int"],["Little squirrels · 200","small","int"],["Bullseyes · +"+CRITTER_BULL_BONUS,"bulls","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
+        round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Trees, birds and fish · 150","quick","int"],["Little squirrels · 200","small","int"],["Bullseyes · +"+CRITTER_BULL_BONUS,"bulls","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
     fish:{name:"Something's Fishy", scoreMax:10000,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most bowls","max","hits")],round:[["Bowls","hits","int"],["Throws","thrown","int"],["Prize","prize","text"]]},
     ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
