@@ -1,5 +1,5 @@
 // How long a Critter Crack Shot target stays fully up, not counting its .27 s rise.
-// Burrows (50) linger longest, rocks and the log (100) less, tree peeks and birds (150) least.
+// Burrows (50) linger longest, rocks and the log (100) less, tree peeks, birds and the little squirrels (150) least.
 export const CRITTER_UP = { 50: 2.9, 100: 2.0, 150: 1.35 };
 export const CRITTER_UP_JITTER = .35;
 // About two in five appearances are quick ones that duck away at 45-85% of the usual time.

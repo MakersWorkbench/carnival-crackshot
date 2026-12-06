@@ -52,7 +52,9 @@ export function mountCritters(app, world, group, fetchModel, audio) {
                 for (const r of model.findComponents("render")) {
                     const name = partName(r.entity);
                     if (name.startsWith("Winner plush")) award.push(r.entity);
-                    if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Walnut counter|Trail footbridge|Bridge railing|Bridge uprights)/.test(name))
+                    // Clear BB jars: blended glass must not hide the BBs and counter behind it.
+                    for (const mi of r.meshInstances) if (/glass/i.test(mi.material.name) && mi.material.blendType !== 0) { mi.material.depthWrite = false; mi.material.update(); }
+                    if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Bar top carcass|Bartop unique|Bar moulded walnut edge|Front boards|Trail footbridge|Bridge railing|Bridge uprights)/.test(name))
                         for (const mi of r.meshInstances) surfaces.push(surface(mi,null));
                 }
                 attract();
