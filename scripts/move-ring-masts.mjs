@@ -1,6 +1,6 @@
 // Moves the two festoon masts that stood dead centre in front of the ring booths (x = +-30.2, z = 17.35) so the
 // player can stand centred on each game. The mast, its footing, bands, finial and flag are translated to a new x;
-// the strings that ran to the old mast top now hang from a short walnut outrigger arm and iron hanger.
+// the strings that ran to the old mast top now hang from a short walnut outrigger arm.
 //
 //   node scripts/move-ring-masts.mjs [--dry]
 //
@@ -54,9 +54,10 @@ for(const node of root.listNodes()){
 console.log(stats.join('\n')||'nothing found');
 if(dry)process.exit(0);
 
-// Outrigger arm and hanger so the festoon strings keep their original anchor point.
+// Outrigger arm so the festoon strings keep their original anchor point. Since the 2026-12-07 re-hang the
+// south strings and bunting tie on near the mast tops, so the arm sits at 7.22 and needs no drop hanger.
 const mats=new Map(root.listMaterials().map(m=>[m.getName(),m]));
-const wood=mats.get('Oiled walnut'), iron=mats.get('Blackened iron');
+const wood=mats.get('Oiled walnut');
 function boxMesh(name,material,cx,cy,cz,w,h,d){
  const P=[],N=[],U=[],I=[];
  const faces=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
@@ -81,8 +82,7 @@ function boxMesh(name,material,cx,cy,cz,w,h,d){
 const scene=root.listScenes()[0];
 for(const mv of MOVES){
  const mid=(mv.x+mv.to)/2, len=Math.abs(mv.x-mv.to);
- scene.addChild(boxMesh('Mast outrigger arm',wood,mid,6.95,Z,len,.16,.16));
- scene.addChild(boxMesh('Mast outrigger hanger',iron,mv.x,6.3,Z,.05,1.3,.05));
+ scene.addChild(boxMesh('Mast outrigger arm',wood,mid,7.22,Z,len,.16,.16));
 }
 root.setExtras({...root.getExtras(),[marker]:true});
 await io.write(path,doc);

@@ -36,11 +36,14 @@ basisInitialize({
     lazyInit: true
 });
 import midwayUrl from "./models/midway.glb?url";
+import counterPropsUrl from "./models/counter-props.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
 import layout from "./rail-layout.json" with { type: "json" };
 import controls from "./booth.html?raw";
 // Raised landings in front of Bottle Wrangler and Something's Fishy: the eye climbs the stairs.
 const platformHeight=(x,z)=>Math.max(ringPlatformHeight(x,z),fishPlatformHeight(x,z));
+// Walking footstep sounds, off for now (2026-12-07).
+const FOOTSTEPS=false;
 
 // Loading-sign channel letters: rasterize each title's letter face, find the cells deepest
 // inside the strokes (erosion depth, as marquee.py does for the booth signs) and set a
@@ -400,8 +403,10 @@ export function mountBooth(app,controller) {
     const sun=group(world,"Last light from the midway");
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
-    // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue.
-    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[8.65,3.65,18.8,6,2.4],[-7.10,3.65,18.8,6,2.4],[-26.5,3.05,13.55,6,2],
+    // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue. The two at
+    // x 8.65 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
+    // so they no longer wash out the score screens.
+    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[8.65,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -417,7 +422,7 @@ export function mountBooth(app,controller) {
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
         ["Fishbowl deck lights",-17.65,3.4,21.2,9,2.6],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
-        ["Woodland marquee",critterX,5.6,16.1,8,3],["Woodland footlights",critterX,3,20.5,10,3.7],["Woodland clearing",critterX,3.7,30.5,12,4],["Woodland backdrop",critterX,4,36.5,7,3],
+        ["Woodland marquee",critterX,5.6,16.1,8,3],["Woodland footlights",critterX,3,20.5,10,3.7],["Woodland clearing",critterX,4.3,29.5,12,2.8],["Woodland backdrop",critterX,5.2,33.5,10,1.5],
         ["Basket Case lamps",basketX,4,-1,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
@@ -494,6 +499,22 @@ export function mountBooth(app,controller) {
             resolve();
         });
         app.assets.add(dairyAsset);app.assets.load(dairyAsset);
+    }));
+    // Spare BB guns and jars of BBs on the bar ends, shared by Mallard Lake (x 0) and Paper Punch.
+    const counterAsset=new Asset("Counter BB guns and jars","container",{url:counterPropsUrl,filename:"counter-props.glb"});
+    const countersLoaded=fetchModel(counterPropsUrl).then(url=>new Promise((resolve,reject)=>{
+        counterAsset.file={url,filename:"counter-props.glb"};
+        counterAsset.once("error",reject);
+        counterAsset.once("load",()=>{
+            if(!download.signal.aborted){
+                for(const x of [0,stallX]) {
+                    const props=counterAsset.resource.instantiateRenderEntity();
+                    world.addChild(props);props.setLocalPosition(x,0,0);
+                }
+            }
+            resolve();
+        });
+        app.assets.add(counterAsset);app.assets.load(counterAsset);
     }));
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
@@ -872,7 +893,7 @@ export function mountBooth(app,controller) {
     // Draw every booth once with culling off, so shaders compile and textures
     // upload while the loading screen is still up, not when the player turns.
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    Promise.all([midwayLoaded,...rings.map(b=>b.loaded),barn.loaded,derby.loaded,paper.loaded,critters.loaded,dairyLoaded]).then(async()=>{
+    Promise.all([midwayLoaded,...rings.map(b=>b.loaded),barn.loaded,derby.loaded,paper.loaded,critters.loaded,dairyLoaded,countersLoaded]).then(async()=>{
         if(download.signal.aborted) return;
         showLoading("Lighting the bulbs…");
         await nextFrame();
@@ -1175,11 +1196,10 @@ export function mountBooth(app,controller) {
     const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
-    // Circles: counter stools, carousel, balloon cart, hay bales and the festoon masts.
+    // Circles: counter stools, carousel, balloon cart and the festoon masts (the hay bales were removed 2026-12-07).
     // The westmost north mast moved out past Basket Case's prize hutch; the west arch stands at -46.3.
     const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
     const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9],
-        [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
         ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x===-5.8?-4.02:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-3.80,17.6,60],[5.35,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
@@ -1225,8 +1245,9 @@ export function mountBooth(app,controller) {
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
-        // Footsteps: one step per stride walked, on the surface underfoot.
-        if(!briefing){
+        // Footsteps: one step per stride walked, on the surface underfoot. Muted for now (2026-12-07,
+        // user request); flip FOOTSTEPS to bring them back.
+        if(FOOTSTEPS&&!briefing){
             const moved=Math.hypot(player.x-stepPos.x,player.z-stepPos.z);
             stepPos.x=player.x;stepPos.z=player.z;
             if(moved<1.2&&(!playing)){
