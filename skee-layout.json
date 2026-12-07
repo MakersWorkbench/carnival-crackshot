@@ -1,0 +1,23 @@
+{
+  "_note": "Ring and cup walls are 1/4 in white bands, h tall all the way round with a flat-cut top. The back cups (50 and the 100s) are lower than the ball, so a ball rolling up the board can drop in, and their values are shown on badges on the backstop. The backstop rises from the board's top edge, about 3 in behind the back cups, with its top leaned backLean degrees toward the player from plumb so a ball that hits it drops back onto the rings. Corner deflectors (u0,v0 on the side wall to u1,v1 at the backstop, mirrored) steer a ball that falls behind a 100 cup back toward the middle. The cage roof is wire mesh, well above the ball's highest arc. Ski Slopes alley, a 13 ft Skee-Ball cabinet. Metres. s runs from the booth front into the booth, u is sideways from the alley centre (world x), board coordinates (u, v) lie on the target board with v up the slope from its bottom edge. All of it is real Skee-Ball size; the game shows the cabinets, balls and alley spacing at \"scale\" times that (a carnival-size machine) and slows the clock by the square root of the scale so the roll looks right. Read by game/skee-ball.mjs, game/ski-slopes.js and Assets/Booth/Sports Midway/build.py.",
+  "scale": 1.25,
+  "alleys": [-2.0, -1.0, 0, 1.0, 2.0],
+  "stand": -0.78,
+  "ball": {"r": 0.0381, "count": 9},
+  "cabinet": {"half": 0.38, "front": 0.06, "back": 4.02, "railTop": 0.98},
+  "lane": {"start": 0.40, "end": 2.86, "y0": 0.80, "slope": 0.105, "half": 0.262},
+  "hop": {"run": 0.07, "rise": 0.075},
+  "board": {"s0": 3.03, "y0": 1.02, "tilt": 35, "length": 1.05, "backLean": 20, "corner": {"u0": 0.36, "v0": 0.95, "u1": 0.28, "v1": 1.05}, "half": 0.36, "gutter": 0.055, "cage": 0.58},
+  "wall": 0.0064,
+  "rings": [
+    {"name": "10 ring", "kind": "ring", "u": 0, "v": 0.43, "r": 0.27, "h": 0.035},
+    {"name": "30", "kind": "cup", "points": 30, "u": 0, "v": 0.43, "r": 0.10, "h": 0.06},
+    {"name": "40", "kind": "cup", "points": 40, "u": 0, "v": 0.615, "r": 0.085, "h": 0.05},
+    {"name": "50", "kind": "cup", "points": 50, "u": 0, "v": 0.865, "r": 0.07, "h": 0.03},
+    {"name": "100 left", "kind": "cup", "points": 100, "u": 0.27, "v": 0.90, "r": 0.06, "h": 0.025},
+    {"name": "100 right", "kind": "cup", "points": 100, "u": -0.27, "v": 0.90, "r": 0.06, "h": 0.025}
+  ],
+  "holes": [
+    {"name": "20 hole", "points": 20, "u": 0, "v": 0.215, "r": 0.055}
+  ]
+}

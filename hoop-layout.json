@@ -1,0 +1,17 @@
+{
+  "_note": "Hoopin' court, a carnival hoop shot. Metres, local to the booth root: x across the booth, y up, z from the booth front into it. Read by game/sports-round.mjs, game/hoopin.js and Assets/Booth/Sports Midway/hoop_court.py, so the rim and board the ball hits are the ones the player sees. Carnival trickery: a 16 in rim (regulation is 18 in) raised to 3.2 m (regulation 3.05 m), with a size 7 ball.",
+  "hoops": [-1.36, 1.36],
+  "stand": -1.05,
+  "eye": 1.72,
+  "hold": {"x": 0.15, "y": 1.66, "z": -0.62},
+  "release": {"x": 0.13, "y": 1.90, "z": -0.50},
+  "ball": {"r": 0.12, "count": 3},
+  "rim": {"y": 3.20, "z": 3.95, "r": 0.212, "tube": 0.009},
+  "board": {"z": 4.33, "half": 0.60, "low": 2.98, "high": 3.78, "thick": 0.03},
+  "net": {"length": 0.42, "bottom": 0.13, "loops": 12},
+  "ramp": {"z0": 0.45, "y0": 0.86, "z1": 4.40, "y1": 1.56},
+  "walls": {"half": 3.03, "back": 5.03},
+  "trough": {"z": 0.30, "y": 0.845},
+  "arc": [40, 62],
+  "speed": [7.2, 8.6]
+}

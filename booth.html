@@ -48,6 +48,11 @@ button:focus-visible{outline:3px solid white}
 #power{position:absolute;left:50%;bottom:calc(clamp(14px,4vh,36px) + 52px);transform:translateX(-50%);width:min(380px,64vw);text-align:center;font:600 13px system-ui,sans-serif;text-shadow:0 1px 2px #100b0a}
 #power .track{position:relative;height:16px;margin-top:4px;border-radius:9px;box-shadow:0 0 0 2px #231817,0 0 0 3px #d9a64e,0 4px 12px #0009;overflow:hidden;
   background:linear-gradient(90deg,#f6d22a 0%,#d9d52c 30%,#57c443 52%,#2aa83e 78%,#f08a24 82%,#d8312a 100%)}
+#power .green{position:absolute;top:0;bottom:0;display:none;background:#3fd14aa8;box-shadow:inset 0 0 0 2px #8dff95}
+#power.hoop .green{display:block}
+#power.hoop .green[hidden]{display:none}
+#power.hoop .sweet{display:none}
+#power.hoop .track{background:linear-gradient(90deg,#7a5a2a,#c98a2e 55%,#c2452d)}
 #power .rest{position:absolute;top:0;bottom:0;right:0;background:#1d1210d9}
 #power .sweet{position:absolute;top:-2px;bottom:-2px;left:78%;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 4px #fff}
 /* How-to-play card: a lit marquee frame around a circus playbill. */
@@ -153,7 +158,7 @@ button:focus-visible{outline:3px solid white}
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
-<div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="sweet"></div></div></div>
+<div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>
 <div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div><div id="reticle" hidden></div>
 <div id="card" hidden role="dialog" aria-modal="true" aria-labelledby="card-title">
   <div class="marquee"><i class="b"></i><div class="bill">

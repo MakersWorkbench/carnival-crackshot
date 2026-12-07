@@ -1,3 +1,5 @@
+import {mountHoopin} from "./hoopin.js";
+import {mountSkiSlopes} from "./ski-slopes.js";
 import {mountCritters,critterX} from "./critter-gallery.js";
 import {CRITTER_BULL_BONUS} from "./stats.mjs";
 import {mountFishbowl} from './fishbowl.js';
@@ -398,7 +400,7 @@ export function mountBooth(app,controller) {
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
     // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue.
-    for(const [x,y,z,range,intensity] of [[0,3.05,18.6,6,2],[-26.5,3.05,13.55,6,2],
+    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[8.65,3.65,18.8,6,2.4],[-7.10,3.65,18.8,6,2.4],[-26.5,3.05,13.55,6,2],
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -496,7 +498,8 @@ export function mountBooth(app,controller) {
     const milk=mountMilk(world,group,solid,finish,audio,app);
     const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
-    const nearRing=()=>player.z>11 && rings.find(b=>Math.abs(player.x-b.x)<4.7);
+    rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
+    const nearRing=()=>player.z>11 && player.z<18.1 && rings.find(b=>Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -557,7 +560,7 @@ export function mountBooth(app,controller) {
     document.body.append(host);
     const ui=host.attachShadow({mode:"open"});
     ui.innerHTML=controls;
-    const power=ui.getElementById("power"), powerRest=power.querySelector(".rest"), powerLabel=ui.getElementById("power-label");
+    const power=ui.getElementById("power"), powerRest=power.querySelector(".rest"), powerGreen=power.querySelector(".green"), powerLabel=ui.getElementById("power-label");
     const action=ui.getElementById("action"), hud=ui.getElementById("hud"), message=ui.getElementById("message"), sight=ui.getElementById("sight"), prompt=ui.getElementById("prompt");
     const walkup=ui.getElementById("walkup"), walkupBooth=ui.getElementById("walkup-booth"), walkupVerb=ui.getElementById("walkup-verb");
     const walkupPress=ui.getElementById("walkup-press"), walkupKey=ui.getElementById("walkup-key");
@@ -591,6 +594,8 @@ export function mountBooth(app,controller) {
             ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks, the birds and the fish leaping from the creek pay 150. The little squirrels on the ground and stumps carry the smallest bullseyes and pay 200. A shot in the red center rings the bell and adds a "+CRITTER_BULL_BONUS+" bonus."],
             ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
             ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
+        ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
+        hoops:{title:"Hoopin'",tagline:"Home of the arena geckos",ok:"Take the court",rules:[["Three shots","Aim at either rim with the mouse. Aim higher on the board for a higher arc."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["One in wins","Each basket scores 100. One wins a basketball plush. Two or more win the arena lizard."]],fine:"A higher arc gives you a wider green."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
@@ -674,7 +679,7 @@ export function mountBooth(app,controller) {
         if(c.game==="critter") return ["Time Up",c.tickets===10?"Grand prize · Woodland bear plush":c.stats.hits+" critters knocked down"+(c.stats.bulls?" · "+c.stats.bulls+(c.stats.bulls===1?" bullseye":" bullseyes"):"")];
         if(c.game==="milk") {const m=milk.summary;return ["Time!",m.cleared+(m.cleared===1?" bottle":" bottles")+" · "+m.stacks+(m.stacks===1?" stack":" stacks")+(m.perfect?" · "+m.perfect+(m.perfect===1?" one-pitch sweep":" one-pitch sweeps"):"")];}
         if(c.game==="paper") return [paper.won?"Winner!":paper.paid?"Nice Shooting":"No Prize This Time",paper.targetName+" · "+paper.percent+"% of the red punched"];
-        if(basketSelected) return ["Time Up",basket.result];
+        if(basketSelected) return [basket.counterZ?"Round complete":"Time Up",basket.result];
         if(c.game==="darts") return ["Time Up",c.stats.popped+" balloons popped"];
         if(c.game==="derby") return c.stats.won?["Lane 3 Wins!","Your lobster takes the plush"]:["Race Over",derby.result];
         const r=controller.round;return [r.reason==="ammo"?"Out of Ammunition":"Time Up",r.hits+" of "+r.shots+" shots hit"];
@@ -747,8 +752,8 @@ export function mountBooth(app,controller) {
     // and pointerMove() as real mouse events, so every booth's own handling works unchanged.
     const vp={x:.5,y:.5};
     let touchFiring=false;
-    const verbFor=kind=>kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
-    const currentVerb=()=>derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
+    const verbFor=kind=>kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
+    const currentVerb=()=>basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
         return {buttons:bits,clientX:b.left+vp.x*b.width,clientY:b.top+vp.y*b.height,timeStamp:performance.now(),pointerId:-1,pointerType:"touch",isTrusted:false,movementX:0,movementY:0};
@@ -896,7 +901,7 @@ export function mountBooth(app,controller) {
         dragging=false;
         if(!atCounter) {
             critterSelected=nearCritters() && !choosePaper && !chooseDerby;
-            basket=nearRing()||barn;
+            basket=nearRing()||barn;basket.pick?.(player.x);
             milkSelected=!critterSelected && basket===barn && nearestMilk() && !chooseDerby && !choosePaper;
             basketSelected=!critterSelected && (basket!==barn || player.x<(basketX+dartX)/2);
             dartsSelected=!critterSelected && !basketSelected && !chooseDerby && !choosePaper && player.x<(dartX+derbyX)/2;derbySelected=chooseDerby;paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;
@@ -962,7 +967,13 @@ export function mountBooth(app,controller) {
     function buttons(e) {
         if(realTouch(e)) return;
         const now=e.buttons??0, pressed=now&~held;
-        if((held&1) && !(now&1) && (milkSelected||basketSelected)){if(!pull.active)aim(e);pull.active=false;(basketSelected?basket:milk).release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);}
+        if((held&1) && !(now&1) && (milkSelected||basketSelected)){
+            if(!pull.active)aim(e);
+            if(basketSelected && basket.stroke)basket.moveStroke(cursor.y,e.timeStamp,cursor.x*canvas.clientWidth/canvas.clientHeight);
+            pull.active=false;
+            const target=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8);
+            (basketSelected?basket:milk).release(camera.getPosition(),target,ads,e.timeStamp);
+        }
         if((held&1) && !(now&1) && dartsSelected) {
             aim(e);darts.release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);
         }
@@ -970,7 +981,7 @@ export function mountBooth(app,controller) {
             aim(e);trigger.move(e.timeStamp,cursor.x,cursor.y);trigger.release();
         }
         held=now;
-        if(pressed&2){aiming=isPlaying();if(!pull.active)aim(e);}
+        if(pressed&2){aiming=isPlaying()&&!(basketSelected&&basket.noZoom);if(!pull.active)aim(e);}
         if(!(now&2)) aiming=false;
         if(pressed&1) primary(e);
     }
@@ -981,6 +992,11 @@ export function mountBooth(app,controller) {
             const samples=e.getCoalescedEvents?.() ?? [];
             for(const sample of samples) trigger.move(sample.timeStamp,(sample.clientX-bounds.left)/bounds.width,(sample.clientY-bounds.top)/bounds.height);
             trigger.move(e.timeStamp,(e.clientX-bounds.left)/bounds.width,(e.clientY-bounds.top)/bounds.height);
+        }
+        if(basketSelected && basket.stroke && basket.charging && (e.buttons&1)){
+            const bounds=canvas.getBoundingClientRect();
+            for(const sample of e.getCoalescedEvents?.()??[])basket.moveStroke((sample.clientY-bounds.top)/bounds.height,sample.timeStamp,(sample.clientX-bounds.left)/bounds.height);
+            basket.moveStroke((e.clientY-bounds.top)/bounds.height,e.timeStamp,(e.clientX-bounds.left)/bounds.height);
         }
         if((e.buttons??0)!==held) buttons(e);
         if(pull.active) pullMove(e); else aim(e);
@@ -1015,7 +1031,10 @@ export function mountBooth(app,controller) {
         aim(e);
         if(milkSelected||basketSelected){
             const g=pullGame(), a=basketSelected?basket:milk;
-            a.charge();
+            if(basketSelected && basket.stroke){
+                a.charge(cursor.y,e.timeStamp,cursor.x*canvas.clientWidth/canvas.clientHeight);
+                if(a.charging && e.isTrusted)canvas.setPointerCapture(e.pointerId);
+            }else a.charge();
             if(g&&a.charging){pull.active=true;pull.game=g;pull.x=e.clientX;pull.y=e.clientY;pull.dx=pull.dy=0;}
             return;
         }
@@ -1109,15 +1128,15 @@ export function mountBooth(app,controller) {
     // Circles: counter stools, carousel, balloon cart, hay bales and the festoon masts.
     // The westmost north mast moved out past Basket Case's prize hutch; the west arch stands at -46.3.
     const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
-    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,22.2,3.7],[-26.5,12.5,1.9],
+    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9],
         [-33.6,9.9,1.2],[-20.2,10.7,1.2],[-9.5,11.9,1.2],[10.5,10.1,1.2],[21,11.5,1.2],[33.8,10.5,1.2],
-        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
+        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x===-5.8?-4.02:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-6,17.6,60],[6,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-3.80,17.6,60],[5.35,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));
-        p.z=Math.max(-9,Math.min(21.5,p.z));
+        p.z=Math.max(-9,Math.min(28,p.z));
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
             if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}
@@ -1151,7 +1170,7 @@ export function mountBooth(app,controller) {
         const r=controller.round, playing=isPlaying();
         if(touch.active) steerTouch(dt,playing);
         if((paperSelected||critterSelected) && playing) trigger.move(performance.now(),cursor.x,cursor.y);
-        const focusX=critterSelected?critterX:basketSelected?(basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
+        const focusX=critterSelected?critterX:basketSelected?(basket.standX??basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
         audio.musicDuck(playing);
@@ -1181,7 +1200,7 @@ export function mountBooth(app,controller) {
         if(approaching) {
 
 
-            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?16.45:basket.id?16.7:dartsSelected?6.5:4.3), delta=destination.clone().sub(player);
+            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?16.45:basket.counterZ??(basket.id?16.7:dartsSelected?6.5:4.3)), delta=destination.clone().sub(player);
             if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
         } else if(!playing && !atCounter && ready && !briefing) {
@@ -1210,6 +1229,8 @@ export function mountBooth(app,controller) {
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
         camera.setPosition(player.x,player.y+eyeLift,player.z);
         if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,29.5);
+        else if(basketSelected && basket.eye && atCounter){camera.setPosition(basket.eye);camera.lookAt(basket.look);}
+        else if(basketSelected && basket.viewZ && atCounter)camera.lookAt(basket.x,basket.viewY,basket.viewZ);
         else if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="fish"?.75:basket.id==="peg"?2.35:.71,basket.id==="fish"?19.87:basket.id==="peg"?22.2:21.2);
         else if(basketSelected && atCounter) camera.lookAt(basketX,1.46,-1.63);
         else if(milkSelected && atCounter) camera.lookAt(milkX,2.08,-2.6);
@@ -1231,7 +1252,9 @@ export function mountBooth(app,controller) {
             mat.emissiveIntensity=steadyLights.matches ? 2.4 : .52+4.4*wave*wave;
             mat.update();
         }
-        camera.camera.fov=Math.min(96,Math.max(atCounter?(derbySelected?55:47):50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : derbySelected ? .61 : .4)*ads);
+        camera.camera.fov=Math.min(96,Math.max(atCounter?(basketSelected&&basket.fov||(derbySelected?55:47)):50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : derbySelected ? .61 : .4)*ads);
+        // Ski Slopes: the cursor slides the waiting ball across the deck, and drags it once grabbed.
+        if(basketSelected && atCounter && basket.point)basket.point(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8));
         if(derbySelected && atCounter){
             const eye=camera.getPosition();const ray=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8).sub(eye).normalize();
             derby.update(dt,eye,ray,!!(held&1));
@@ -1283,6 +1306,11 @@ export function mountBooth(app,controller) {
         if(!power.hidden) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";
+            // Hoopin' paints the live green window for the aimed shot instead of a fixed sweet spot.
+            const hoop=basketSelected&&basket.id==="hoops", g=hoop&&pitcher.green;
+            power.classList.toggle("hoop",hoop);
+            powerGreen.hidden=!g;
+            if(g){powerGreen.style.left=(g[0]*100).toFixed(1)+"%";powerGreen.style.width=((g[1]-g[0])*100).toFixed(1)+"%";}
             const p=pitcher.power;
             set(powerLabel,pitcher.powerLabel??(basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!"));
         }
@@ -1304,7 +1332,7 @@ export function mountBooth(app,controller) {
         set(hud,critterSelected&&playing?critters.hud:basketSelected&&playing?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
         // ACTION reads PLAY (or READ) at a booth's walk-up and after a round, FIRE / SPRAY / THROW in play.
         const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":null;
-        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing,reload:playing&&!critterSelected&&!paperSelected&&!basketSelected&&!milkSelected&&!dartsSelected&&!derbySelected,
+        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing&&!(basketSelected&&basket.noZoom),reload:playing&&!critterSelected&&!paperSelected&&!basketSelected&&!milkSelected&&!dartsSelected&&!derbySelected,
             mode:(paperSelected||critterSelected)&&playing?selectedGun().mode:null,music:audio.musicOn});
         if(!ready)return;
         set(prompt,critterSelected&&critters.state==="results"?"Time up · E to play again":basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?

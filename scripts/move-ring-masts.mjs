@@ -17,9 +17,10 @@ const path='models/midway.glb', doc=await io.read(path), dry=process.argv.includ
 const root=doc.getRoot();
 const critterSite=process.argv.includes("--critter");
 const fishSite=process.argv.includes("--fish");
-const marker=critterSite?"critterMastMoved":fishSite?"fishMastMoved":"ringMastsMoved";
+const sportsSite=process.argv.includes("--sports");
+const marker=sportsSite?"sportsMastMoved":critterSite?"critterMastMoved":fishSite?"fishMastMoved":"ringMastsMoved";
 if(root.getExtras()[marker]&&!dry){console.log('Masts already moved.');process.exit(0);}
-const Z=17.35, MOVES=critterSite?[{x:17.5,to:23.1}]:fishSite?[{x:-17.5,to:-23.1}]:[{x:30.2,to:35.6},{x:-30.2,to:-24.6}], RADIUS=.34, TOP=8.6;
+const Z=17.35, MOVES=sportsSite?[{x:-5.8,to:-4.02}]:critterSite?[{x:17.5,to:23.1}]:fishSite?[{x:-17.5,to:-23.1}]:[{x:30.2,to:35.6},{x:-30.2,to:-24.6}], RADIUS=.34, TOP=8.6;
 const stats=[];
 for(const node of root.listNodes()){
  const mesh=node.getMesh(); if(!mesh)continue;
