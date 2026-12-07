@@ -501,7 +501,7 @@ export function mountBooth(app,controller) {
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
     const nearRing=()=>player.z>11 && player.z<18.1 && rings.find(b=>Math.abs(player.x-b.x)<(b.reach??4.7));
-    const critters=mountCritters(app,world,group,fetchModel,audio);
+    const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
     let basket=barn;
@@ -595,8 +595,8 @@ export function mountBooth(app,controller) {
             ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks, the birds and the fish leaping from the creek pay 150. The little squirrels on the ground and stumps carry the smallest bullseyes and pay 200. A shot in the red center rings the bell and adds a "+CRITTER_BULL_BONUS+" bonus."],
             ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
             ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
-        ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
-        hoops:{title:"Hoopin'",tagline:"Home of the arena geckos",ok:"Take the court",rules:[["Three shots","Aim at either rim with the mouse. Aim higher on the board for a higher arc."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["One in wins","Each basket scores 100. One wins a basketball plush. Two or more win the arena lizard."]],fine:"A higher arc gives you a wider green."},
+        ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it. If every push rolls too soft or too hard, set Push speed at the top left."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
+        hoops:{title:"Hoopin'",tagline:"Geckos vs. Opossums, tip-off tonight",ok:"Take the court",rules:[["60 seconds","Make as many baskets as you can. Aim at either rim with the mouse, and aim higher on the board for a higher arc. Each ball rolls back down the net to the counter, ready to shoot again."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["Prize shelf","5 baskets wins 4 tickets and a basketball plush · 8 baskets wins 10 tickets and a Gecko or Opossum mascot."]],fine:"A higher arc gives you a wider green. Shots in the air at the buzzer still count."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
         darts:{title:"Sky Pop",tagline:"Pop as many balloons as you can in one minute",ok:"OK · Throw darts",
@@ -914,6 +914,17 @@ export function mountBooth(app,controller) {
     on(adsGun,"change",()=>{
         try {localStorage.setItem(adsPreference,String(adsGun.checked));} catch {}
     });
+    // Ski Slopes push speed: mice differ in DPI and pointer speed, so the same hand push reads at
+    // different screen speeds. The slider scales the read speed from 0.5x to 2x (2^value).
+    const pushOption=ui.getElementById("push-option"),pushGain=ui.getElementById("push-gain"),pushGainValue=ui.getElementById("push-gain-value");
+    const pushPreference="carnival-crackshot.ski.pushSpeed";
+    const applyPushGain=()=>{
+        const g=2**(+pushGain.value||0);pushGainValue.textContent=g.toFixed(2)+"×";
+        const ski=rings.find(r=>r.id==="ski");if(ski)ski.pushGain=g;
+    };
+    try {const v=localStorage.getItem(pushPreference);if(v!==null&&Number.isFinite(+v))pushGain.value=v;} catch {}
+    on(pushGain,"input",()=>{applyPushGain();try {localStorage.setItem(pushPreference,pushGain.value);} catch {}});
+    applyPushGain();
     const trigger=new PaperTrigger((x,y)=>critterSelected?fireCritter(x,y):firePaper(x,y),
         (...points)=>critterSelected?null:paperSweep(...points));
     const nearCritters=()=>player.z>11 && Math.abs(player.x-critterX)<5.1;
@@ -1323,6 +1334,7 @@ export function mountBooth(app,controller) {
         }
         const clearAds=paperSelected && !adsGun.checked;
         adsOption.hidden=!ready || ((atCounter || approaching) && !paperSelected);
+        pushOption.hidden=!(ready && atCounter && basketSelected && basket.id==="ski");
         gun.enabled=playing && !basketSelected && !milkSelected && !dartsSelected && !derbySelected && !(clearAds && ads>.82);
         const gunScale=paperSelected ? .75-.675*ads : .75;
         gun.setLocalScale(gunScale,gunScale,gunScale);

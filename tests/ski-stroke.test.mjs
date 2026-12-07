@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SkiStroke} from "../ski-stroke.mjs";
+import {SkiStroke,speedPower,SLOW_SPEED as SKI_SLOW,FAST_SPEED as SKI_FAST} from "../ski-stroke.mjs";
 
 function push(duration,interval){
     const stroke=new SkiStroke();
@@ -12,7 +12,25 @@ function push(duration,interval){
 test("the same travel produces more power at higher speed, independent of sample rate",()=>{
     assert.ok(push(100,10)>2.9*push(300,10));
     assert.ok(Math.abs(push(160,4)-push(160,35))<1e-8);
-    assert.equal(push(30,5),1);
+    assert.ok(push(30,5)>.9);
+    assert.equal(push(20,5),1);
+});
+test("each doubling of push speed adds the same step, so the middle of the meter is reachable",()=>{
+    const slow=push(400,10),firm=push(200,10),fast=push(100,10);
+    assert.ok(Math.abs((fast-firm)-(firm-slow))<1e-8);
+    assert.ok(Math.abs(fast-firm-Math.log(2)/Math.log(SKI_FAST/SKI_SLOW))<1e-8);
+    // An eighth of the screen in a fifth of a second sits in the lower middle; half that time, upper middle.
+    assert.ok(firm>.2 && firm<.4,`firm push ${firm}`);
+    assert.ok(fast>.45 && fast<.65,`fast push ${fast}`);
+});
+test("the Push speed setting shifts the curve like a faster or slower mouse",()=>{
+    assert.ok(Math.abs(speedPower(1,2)-speedPower(2))<1e-12);
+    assert.ok(Math.abs(speedPower(2,.5)-speedPower(1))<1e-12);
+    const stroke=new SkiStroke();
+    stroke.gain=2;
+    stroke.begin(.75,0);
+    stroke.move(.63,200);
+    assert.ok(Math.abs(stroke.power(200)-push(100,10))<1e-8);
 });
 test("a hard push that stops at the screen edge keeps its power for a moment",()=>{
     const stroke=new SkiStroke();

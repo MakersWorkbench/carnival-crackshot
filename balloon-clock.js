@@ -2,7 +2,9 @@ import { Texture } from "playcanvas";
 
 // Split-flap round clock (M:SS) over the balloon board. Each digit is a fixed
 // top and bottom half card plus two leaves that fall forward on a change.
-export function mountFlipClock(app, parent, group, solid, finish, brass) {
+// opts (all optional): at, the clock centre local to parent (default over the balloon board); scale;
+// housing, the enamel colour behind the cards; name, the entity name.
+export function mountFlipClock(app, parent, group, solid, finish, brass, opts = {}) {
     const textures=[], materials=[];
     const W=128, H=80;
     function half(ch,top){
@@ -24,9 +26,10 @@ export function mountFlipClock(app, parent, group, solid, finish, brass) {
     const tops=[...Array(10).keys()].map(d=>half(String(d),true));
     const bottoms=[...Array(10).keys()].map(d=>half(String(d),false));
 
-    const clock=group(parent,"Round clock");
-    clock.setLocalPosition(0,4.6,-7.0);
-    const housing=finish("Clock housing enamel","#1a3f78",.55);materials.push(housing);
+    const clock=group(parent,opts.name??"Round clock");
+    clock.setLocalPosition(...(opts.at??[0,4.6,-7.0]));
+    if(opts.scale)clock.setLocalScale(opts.scale,opts.scale,opts.scale);
+    const housing=finish("Clock housing enamel",opts.housing??"#1a3f78",.55);materials.push(housing);
     const pin=finish("Clock colon lamp","#000000",.2);pin.emissive.set(1,.72,.38);pin.emissiveIntensity=2.2;pin.update();materials.push(pin);
     solid(clock,"Gilt clock bezel","box",brass,[0,0,-.02],[1.62,.6,.12]);
     solid(clock,"Clock housing","box",housing,[0,0,.02],[1.5,.5,.1]);

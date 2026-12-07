@@ -6,9 +6,12 @@ export const SPORTS = {
 };
 export const SPORTS_Z=17.7;
 export const HOOPS=H;
+// Hoopin' is a one-minute shootout, 100 a basket: 8 baskets wins 10 tickets and the arena lizard, 5 wins 4 and a
+// basketball plush (stats.mjs ticketsFor). 2026-12-07: was three shots, one in wins.
+export const HOOP_ROUND=60;
 export const sportsPrize=(id,score)=> id==="ski"
     ? score>=360?"Abominable snowman":score>=270?"Snowman plush":score>=200?"Snowy mountain plush":""
-    : score>=200?"Arena lizard plush":score>=100?"Basketball plush":"";
+    : score>=800?"Team mascot plush (Gecko or Opossum)":score>=500?"Basketball plush":"";
 
 // Hoopin': aim, hold, meter.
 //   - The reticle's height on the backboard sets the arc and its side-to-side position sets the direction.

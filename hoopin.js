@@ -4,7 +4,9 @@
 //   - Hold LMB and the shot meter fills, then runs back down. Let go in the green to send the
 //     ball at the right speed for that aim. Early is short and late is long. A late, hard shot
 //     can still bank in off the springy board.
-//   - Three shots. Each ball runs back down the netted return ramp to the counter.
+//   - One minute on the clock: make as many baskets as you can. The three balls run back down the
+//     netted return ramp to the counter, and each is shootable again the moment it is back in the rack.
+//     8 baskets wins 10 tickets, 5 wins 4 (sports-round.mjs, stats.mjs). Was three shots, one in wins.
 // The physics is sports-round.mjs, stepped at 240 Hz. The court (boards, rims, nets, the return
 // ramp) is hoop_court.py, built from the same hoop-layout.json. Positions here are local to the
 // booth root: x across the booth, z from the booth front into it.
@@ -12,17 +14,21 @@ import { Asset, Color, Quat, Vec3 } from "playcanvas";
 import shellUrl from "./models/hoopin.glb?url";
 import courtUrl from "./models/hoopin-court.glb?url";
 import ballUrl from "./models/basketball.glb?url";
-import { SPORTS, SPORTS_Z, HOOPS as H, STEP, launch, stepBall, greenWindow, hoopAngle, sportsPrize } from "./sports-round.mjs";
+import { SPORTS, SPORTS_Z, HOOPS as H, STEP, launch, stepBall, greenWindow, hoopAngle, sportsPrize, HOOP_ROUND } from "./sports-round.mjs";
+import { ticketsFor } from "./stats.mjs";
+import { mountFlipClock } from "./balloon-clock.js";
 
 const R = H.ball.r, RIM = H.rim, BALLS = H.ball.count;
 const FILL = 1.05;                  // seconds for the meter to run from empty to full
+const RELOAD = .45;                 // seconds from a release until the next ball can come up
+const OVERTIME = 6;                 // after the buzzer, balls already in the air get this long to be called
 const AIM_SOFT = .5;                // the side-to-side aim moves at half the cursor's rate, so it can be judged
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
 const RACK_Y = H.trough.y + R, RACK_Z = H.trough.z;
 const rack = (lane, slot) => [lane + .26 - slot * .26, RACK_Y, RACK_Z];   // each ball has its own slot
 
-export function mountHoopin(app, world, group, solid, finish, fetchModel, audio) {
+export function mountHoopin(app, world, group, solid, paint, fetchModel, audio) {   // paint: booth.js finish(); finish() here ends the round
     const {title, x} = SPORTS.hoops;
     const root = group(world, title); root.setLocalPosition(x, 0, SPORTS_Z);
     const assets = [];
@@ -56,11 +62,20 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         lamp.addComponent("light", {type: "omni", color: new Color(1, .9, .78), range: 4.2, intensity: 1.5, castShadows: false});
     });
 
+    // The round clock: a split-flap M:SS in the middle of the arena scoreboard on the back wall
+    // (build.py leaves that space clear). The shell is turned 180° on export, so the board faces -z here.
+    const clockGold = paint("Scoreboard clock gold", "#d4a640", .6);
+    const clockMount = group(root, "Scoreboard clock mount");
+    clockMount.setLocalPosition(0, 4.34, 5.0); clockMount.setLocalEulerAngles(0, 180, 0);
+    const clock = mountFlipClock(app, clockMount, group, solid, paint, clockGold, {at: [0, 0, 0], scale: .62, housing: "#18191d", name: "Hoopin' round clock"});
+    let lastSecond = -1;
+
     const spin = new Quat(), turn = new Quat(), axis = new Vec3();
     const cam = {eye: new Vec3(), look: new Vec3(), fov: 50};
     let lane = H.hoops[0], hoop = 0, state = "idle", phase = "ready", score = 0, hits = 0, thrown = 0, feedback = "";
     let aimX = lane, arc = .5, meter = 0, held = 0, charging = false, lastPower = 0, green = null, greenAt = -1, greenFor = "";
-    let shots = [], timer = 0, carry = 0, bob = 0, netKick = [0, 0], rimKick = [0, 0], hold = 0;
+    let shots = [], carry = 0, bob = 0, netKick = [0, 0], rimKick = [0, 0], hold = 0;
+    let remaining = HOOP_ROUND, reload = 0, overtime = 0, buzzed = false, cur = null;   // cur: the ball in your hands
 
     function roll(e, dx, dy, dz, nx = 0, ny = 1, nz = 0) {
         const d = Math.hypot(dx, dy, dz);
@@ -75,15 +90,20 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         turn.setFromAxisAngle(axis, -720 * dt);
         spin.copy(turn).mul(e.getLocalRotation()); e.setLocalRotation(spin);
     }
+    const out = b => shots.some(s => s.e === b && !s.racked);
+    // The first ball back in the rack, or null while all three are out on the court.
+    const freeBall = () => { const i = balls.findIndex(b => !out(b)); return i < 0 ? null : i; };
     function layRack() {
-        // The balls still to shoot wait in the counter rack; the next one is in your hands.
+        // Balls back from the court wait in the counter rack; the next one is in your hands.
         balls.forEach((b, i) => {
-            if (shots.some(s => s.e === b && !s.racked) || i === thrown && state === "playing") return;
+            if (out(b) || i === cur && state === "playing") return;
             b.enabled = true; b.setLocalPosition(...rack(lane, i));
         });
     }
     function leave() {
         state = "idle"; phase = "ready"; charging = false; meter = 0; shots = []; carry = 0; feedback = "";
+        remaining = HOOP_ROUND; reload = 0; overtime = 0; buzzed = false; cur = null;
+        clock.show(HOOP_ROUND); lastSecond = -1;
         balls.forEach(b => { b.enabled = false; });
     }
     function holdPoint(k) {
@@ -100,10 +120,10 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
     function shoot() {
         charging = false;
         refreshGreen(true);
-        const power = meter, e = balls[thrown];
+        const power = meter, e = balls[cur];
         const s = launch(lane, aimX, arc, power);
         s.e = e; s.carry = 0; shots.push(s);
-        thrown++; lastPower = power; bob = 1; phase = "flight"; timer = 0;
+        thrown++; lastPower = power; bob = 1; phase = "flight"; reload = RELOAD; cur = null;
         s.timing = !green ? "" : power < green[0] ? "Early" : power > green[1] ? "Late" : "Green";
         feedback = s.timing === "Green" ? "Green release!" : s.timing;
         audio.sfx("throw", {vel: .5 + .5 * power, pitch: 1.05});
@@ -148,7 +168,14 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         cam.eye.set(x + lane + sway * .5, H.eye + .03 * Math.sin(bob * Math.PI) * bob, SPORTS_Z + H.stand);
         cam.look.set(x + lane + sway, RIM.y - .62, SPORTS_Z + RIM.z);
     }
-    const result = () => sportsPrize("hoops", score) || "No prize this round";
+    const result = () => { const prize = sportsPrize("hoops", score); return hits + (hits === 1 ? " basket" : " baskets") + (prize ? " · " + prize : " · no prize this round"); };
+    function finish() {
+        state = "results"; phase = "done"; charging = false;
+        const tickets = ticketsFor("hoops", score);
+        if (tickets >= 10) { audio.sfx("winBig", {delay: .5}); audio.sfx("ticketPrint", {delay: 1.3}); audio.sfx("plush", {delay: 2}); }
+        else if (tickets) { audio.sfx("winSmall", {delay: .5}); audio.sfx("ticketPrint", {delay: 1.2}); }
+        else audio.sfx("lose", {delay: .5});
+    }
     return {
         id: "hoops", title, x, loaded, stroke: true, noZoom: true, reach: 3.55, counterZ: SPORTS_Z + H.stand,
         // Step up to the hoop nearest the player.
@@ -160,7 +187,7 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         get standX() { return x + lane; },
         leave,
         start() {
-            leave(); state = "playing"; score = hits = thrown = 0; feedback = ""; phase = "ready"; aimX = lane; lastPower = 0;
+            leave(); state = "playing"; score = hits = thrown = 0; feedback = ""; phase = "ready"; aimX = lane; lastPower = 0; cur = 0;
             layRack(); audio.sfx("roundStart");
         },
         // The cursor, as a ray from the eye, meets the plane of the rim: its height there sets the
@@ -174,7 +201,7 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
             arc = clamp((hy - (RIM.y - .75)) / 1.5, 0, 1);
         },
         charge(y, time) {
-            if (state !== "playing" || phase !== "ready" || !balls[thrown]) return;
+            if (state !== "playing" || phase !== "ready" || cur === null || remaining <= 0) return;
             charging = true; held = 0; meter = 0; feedback = ""; refreshGreen(true);
         },
         moveStroke() {},
@@ -182,6 +209,7 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         release() { if (charging) shoot(); },
         tick(dt) {
             bob = Math.max(0, bob - dt * 2.2);
+            clock.tick(dt);
             camAim();
             // The net springs after a make and the rim shudders after a hard knock.
             H.hoops.forEach((_, i) => {
@@ -192,9 +220,22 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
                 rims[i]?.setLocalEulerAngles(-4 * rimKick[i] * Math.cos(30 * rimKick[i]), 0, 0);
             });
             if (state === "idle") return;
+            if (state === "playing") {
+                remaining = Math.max(0, remaining - dt);
+                reload = Math.max(0, reload - dt);
+                const second = Math.ceil(remaining);
+                clock.show(second);
+                if (second !== lastSecond) { if (lastSecond >= 0) audio.sfx("flip", {big: second % 10 === 0 || second === 0}); lastSecond = second; }
+                if (remaining <= 0) {
+                    if (!buzzed) { buzzed = true; charging = false; meter = 0; audio.sfx("buzzer"); }
+                    overtime += dt;
+                    // The ball in your hands goes back in the rack at the buzzer.
+                    if (cur !== null) { cur = null; phase = "done"; layRack(); }
+                }
+            }
             if (state === "playing" && phase === "ready") {
                 refreshGreen(false);
-                const e = balls[thrown];
+                const e = balls[cur];
                 if (e) {
                     if (charging) {
                         // The meter runs up, then back down if you hang on too long.
@@ -210,18 +251,15 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
             for (const s of shots) if (s.phase === "done" && !s.racked) {
                 s.racked = true; s.e.setLocalPosition(...rack(lane, balls.indexOf(s.e)));
             }
-            if (phase === "flight") {
-                const s = shots[shots.length - 1];
-                timer += dt;
-                // The next ball is ready once this one has been called; it needn't wait for the ramp.
-                if (s.decided && timer > .2) {
-                    if (!s.waited) { s.waited = true; timer = 0; }
-                    else if (timer > .9) {
-                        if (thrown >= BALLS) { state = "results"; phase = "done"; audio.sfx(sportsPrize("hoops", score) ? "winSmall" : "lose"); }
-                        else { phase = "ready"; hold = 0; layRack(); }
-                    }
-                }
+            // Called shots that are back in the rack leave the list.
+            shots = shots.filter(s => !s.racked);
+            if (state === "playing" && phase === "flight" && remaining > 0 && reload <= 0) {
+                // The next ball comes up as soon as one is back in the rack; no waiting for the last shot to be called.
+                const next = freeBall();
+                if (next !== null) { cur = next; phase = "ready"; hold = 0; layRack(); }
             }
+            // Balls released before the buzzer count: the round ends once they are all called (or after the overtime).
+            if (state === "playing" && remaining <= 0 && (shots.every(s => s.decided) || overtime > OVERTIME)) finish();
         },
         get eye() { return cam.eye; }, get look() { return cam.look; }, get fov() { return 50; },
         get state() { return state; }, get charging() { return charging; },
@@ -229,16 +267,17 @@ export function mountHoopin(app, world, group, solid, finish, fetchModel, audio)
         // The meter's green band, [low, high] of the bar, or null when nothing goes in from this aim.
         get green() { return state === "playing" ? green : null; },
         get powerLabel() {
-            if (phase !== "ready") return "Shot away…";
+            if (state === "playing" && remaining <= 0) return "Time!";
+            if (phase !== "ready") return reload > 0 ? "Shot away…" : "Waiting for a ball to come back…";
             if (!green) return "No clean look from here · aim higher on the board";
             return charging ? "Let go in the green" : "Aim at the rim · hold LMB · let go in the green";
         },
         get hud() {
             const deg = Math.round(hoopAngle(arc) * 180 / Math.PI);
-            return [score + " pts", (BALLS - thrown) + (BALLS - thrown === 1 ? " shot left" : " shots left"), "Arc " + deg + "°", feedback].filter(Boolean).join("   |   ");
+            return [hits + (hits === 1 ? " basket" : " baskets"), Math.ceil(remaining) + "s", "Arc " + deg + "°", feedback].filter(Boolean).join("   |   ");
         },
         get result() { return result(); },
         get stats() { return {score, stats: {hits, thrown}, extra: {prize: result()}}; },
-        destroy() { leave(); root.destroy(); protoBall?.destroy(); for (const a of assets) { app.assets.remove(a); a.unload(); } }
+        destroy() { leave(); clock.destroy(); clockGold.destroy(); root.destroy(); protoBall?.destroy(); for (const a of assets) { app.assets.remove(a); a.unload(); } }
     };
 }

@@ -6,7 +6,7 @@
 //   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver"];
 export const TOP_SIZE = 10;
 
 // Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
@@ -29,10 +29,13 @@ export const formats = {
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
 export const GAMES = {
-    ...Object.fromEntries([["ski","Ski Slopes",900,9],["hoops","Hoopin'",300,3]].map(([id,name,scoreMax,balls])=>[id,{
-        name,scoreMax,ticketsMax:10,minSeconds:3,limits:{hits:balls,thrown:balls},
-        metrics:[m("hits","Most scoring balls","max","hits")],round:[["Scoring balls","hits","int"],["Balls played","thrown","int"],["Prize","prize","text"]]}
-    ])),
+    beaver:{name:"Beat-A-Beaver",scoreMax:4000,ticketsMax:10,minSeconds:55,limits:{hits:400,thrown:400},metrics:[m("hits","Most beavers","max","hits")],round:[["Beavers","hits","int"],["Swings","thrown","int"],["Prize","prize","text"]]},
+    ski:{name:"Ski Slopes",scoreMax:900,ticketsMax:10,minSeconds:3,limits:{hits:9,thrown:9},
+        metrics:[m("hits","Most scoring balls","max","hits")],round:[["Scoring balls","hits","int"],["Balls played","thrown","int"],["Prize","prize","text"]]},
+    // Hoopin': as many baskets as you can in one minute (2026-12-07; was three shots). Three balls cycle down the
+    // return ramp, so about 20 shots a minute is the practical ceiling; 60 leaves room for a very quick hand.
+    hoops:{name:"Hoopin'",scoreMax:6000,ticketsMax:10,minSeconds:55,limits:{hits:60,thrown:60},
+        metrics:[m("hits","Most baskets","max","hits")],round:[["Baskets","hits","int"],["Shots","thrown","int"],["Prize","prize","text"]]},
     critter:{name:"Critter Crack Shot",scoreMax:15000,ticketsMax:10,minSeconds:55,
         limits:{hits:75,shots:10000,easy:75,standard:75,quick:75,small:75,bulls:75,accuracy:100},
         metrics:[m("hits","Most critters","max","hits"),m("bulls","Most bullseyes","max","bulls"),m("accuracy","Best accuracy","max","accuracy","pct")],
@@ -168,7 +171,8 @@ export function ticketsFor(game, score, stats = {}) {
         case "critter": return score>=1500?10:score>=800?4:0;
         case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
         case "ski": return score>=360?10:score>=270?6:score>=200?4:0;
-        case "hoops": return score>=200?10:score>=100?4:0;
+        case "beaver": return score>=300?10:score>=150?4:0;
+        case "hoops": return score>=800?10:score>=500?4:0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
         case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
         default: return 0;
@@ -180,7 +184,8 @@ function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
         case "ski": return st.thrown===9 && Number.isInteger(st.hits) && score%10===0 && score>=10*st.hits && score<=100*st.hits;
-        case "hoops": return st.thrown===3 && Number.isInteger(st.hits) && score===100*st.hits;
+        case "beaver": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===10*st.hits;
+        case "hoops": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===100*st.hits;
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;
         case "critter": return has("hits","shots","easy","standard","quick","bulls","accuracy") && (st.small===undefined || has("small"))
             && st.hits===st.easy+st.standard+st.quick+(st.small||0) && st.hits<=st.shots && st.bulls<=st.hits

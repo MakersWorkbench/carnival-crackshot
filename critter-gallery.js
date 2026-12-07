@@ -3,6 +3,7 @@ import modelUrl from "./models/critter.glb?url";
 import layout from "./critter-layout.json" with { type: "json" };
 import { ticketsFor, critterScore, CRITTER_BULL_BONUS } from "./stats.mjs";
 import { upTime } from "./critter-timing.mjs";
+import { mountFlipClock } from "./balloon-clock.js";
 
 export const critterX = 17.65;
 const modes = ["Semi", "Burst", "Automatic"];
@@ -26,13 +27,19 @@ function surface(mi, target, scores=false, centre=false) {
     return {mi, target, scores, centre, triangles};
 }
 
-export function mountCritters(app, world, group, fetchModel, audio) {
+export function mountCritters(app, world, group, fetchModel, audio, solid, finish) {
     const root = group(world, "Critter Crack Shot");
     root.setLocalPosition(critterX,0,21.5);
     root.setLocalEulerAngles(0,180,0);
     const asset = new Asset("Woodland Hideaway", "container");
     let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0,0], bulls = 0, lastHit = "", feedbackUntil = 0;
     const targets = [], surfaces = [], award = [];
+    // The round clock: a split-flap M:SS on the painted back wall, under the WOODLAND HIDEAWAY letters and
+    // above the back row of firs (build.py: the backdrop face is at z -18.67, the letters at y 3.1-3.7). It is
+    // 1.8x the balloon clock (2.9 m wide) so it reads from the counter, 21 m away.
+    const clockBrass = finish("Woodland clock brass", "#c89e5f", .6);
+    const clock = mountFlipClock(app, root, group, solid, finish, clockBrass, {at:[0,2.45,-18.52], scale:1.8, housing:"#2c4630", name:"Woodland round clock"});
+    let lastTick = 0, lastSecond = -1;
     const loaded = fetchModel(modelUrl).then(url => new Promise((resolve,reject) => {
         asset.file = {url,filename:"critter.glb"};
         asset.once("error",reject);
@@ -103,10 +110,15 @@ export function mountCritters(app, world, group, fetchModel, audio) {
         shots=0; tally=[0,0,0,0]; bulls=0; mode=0; lastHit=""; state="playing";
         const time=performance.now()/1000;
         deadline=time+duration; next=time+.85; spawn(time);
+        clock.show(duration); lastSecond=-1;
     }
     function tick() {
-        if (state!=="playing") return;
         const now=performance.now()/1000;
+        clock.tick(Math.min(.1, now-(lastTick||now))); lastTick=now;
+        if (state!=="playing") return;
+        const second=Math.max(0,Math.ceil(deadline-now));
+        clock.show(second);
+        if (second!==lastSecond) { if (lastSecond>=0) audio.sfx("flip",{big:second%10===0||second===0}); lastSecond=second; }
         if (now>=deadline) {state="results"; attract(); return;}
         if (now>=next) { spawn(now); next=now+.85+Math.random()*.37; }
         for (const t of targets) {
@@ -155,10 +167,10 @@ export function mountCritters(app, world, group, fetchModel, audio) {
     const score=()=>critterScore(tally[0],tally[1],tally[2],bulls,tally[3]);
     const hits=()=>tally.reduce((a,b)=>a+b,0);
     return {loaded, start, tick, fire, targets, setMode(i){mode=i;}, get mode(){return mode;},
-        get state(){return state;}, leave(){state="idle"; attract();},
+        get state(){return state;}, leave(){state="idle"; attract(); clock.show(duration);},
         get hud(){const now=performance.now()/1000;return [Math.max(0,Math.ceil(deadline-now))+"s",score()+" pts",modes[mode],now<feedbackUntil?lastHit:"Woodland Hideaway"].join("   |   ");},
         get summary(){return {game:"critter",score:score(),tickets:ticketsFor("critter",score()),stats:{hits:hits(),shots,easy:tally[0],standard:tally[1],quick:tally[2],small:tally[3],bulls,accuracy:shots?Math.round(100*hits()/shots):0}};},
-        destroy(){root.destroy();app.assets.remove(asset);asset.unload();}
+        destroy(){clock.destroy(); clockBrass.destroy(); root.destroy();app.assets.remove(asset);asset.unload();}
     };
 }
 

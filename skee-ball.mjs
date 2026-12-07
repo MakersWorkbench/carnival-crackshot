@@ -24,10 +24,11 @@ const BIG=L.rings.find(r=>r.kind==="ring");
 const LANE_DECEL=G*Math.sin(Math.atan(LN.slope))*5/7, LANE_DRAG=.07, HOP_DECEL=G*Math.sin(HOP_A)*5/7;
 export const STEP=1/600;
 
-// The push sets the roll speed. The whole meter is in play: only the faintest push (under about .14)
-// fails to clear the hop, the rings follow in order across the meter, and the top end reaches the 50
-// with a few backstop bounces. Widened 2026-12-07 (was 1.15+4.6p, which left half the meter dead or slamming).
-export const rollSpeed=power=>1.9+2.8*Math.max(0,Math.min(1,power));
+// The push sets the roll speed. The whole meter is in play: only the faintest push (under about .06)
+// fails to clear the hop, then 10, 20, 30, 40 and 50 each take a fifth of the meter in order, with a
+// few backstop bounces at the very top. 2026-12-07: widened from 1.15+4.6p (half the meter dead or
+// slamming), then retuned to 2.25+2.25p for the taller hop (4.3 in, was 3).
+export const rollSpeed=power=>2.25+2.25*Math.max(0,Math.min(1,power));
 
 // lane: alley centre (booth x). u: where the ball sits across the lane when it's let go.
 // slope: the push's screen-x per unit forward (+ = right; screen right is world -x).

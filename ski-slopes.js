@@ -23,6 +23,7 @@ const SCALE = L.scale ?? 1, SLOW = Math.sqrt(SCALE);
 const TH = B.tilt * Math.PI / 180;
 const DECK_Y = LN.y0 + R;            // ball centre height on the deck and the foot of the lane
 const REST_Z = LN.start - .16;       // where the next ball waits
+const HAND_GAIN = .5;                // held ball travel per unit of cursor travel up the lane
 const TROUGH_Z = .13, TROUGH_Y = LN.y0 - .05 + R;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = k => k * k * (3 - 2 * k);
@@ -194,9 +195,12 @@ export function mountSkiSlopes(app, world, group, solid, finish, fetchModel, aud
             if (!grabbed) { aimU = clamp(hx, -lim, lim); return; }
             grab0 ??= {hx, hz, u: hand.u, z: hand.z};
             aimU = clamp(grab0.u + hx - grab0.hx, -lim, lim);
-            hand.z = clamp(grab0.z + hz - grab0.hz, REST_Z - .06, LN.start);
+            // The held ball moves at HAND_GAIN of the cursor's travel up the lane, so the push to the
+            // foul line is about a quarter of the screen: long enough to read its speed well.
+            const z = grab0.z + (hz - grab0.hz) * HAND_GAIN;
+            hand.z = clamp(z, REST_Z - .06, LN.start);
             // Over the foul line: the ball is away.
-            if (grab0.z + hz - grab0.hz >= LN.start + .015) launch(performance.now());
+            if (z >= LN.start + .015) launch(performance.now());
         },
         charge(y, time, cx) {
             if (state !== "playing" || phase !== "ready") return;
@@ -250,6 +254,7 @@ export function mountSkiSlopes(app, world, group, solid, finish, fetchModel, aud
         },
         get eye() { return cam.eye; }, get look() { return cam.look; }, get fov() { return cam.fov; },
         get state() { return state; }, get charging() { return grabbed; },
+        set pushGain(g) { stroke.gain = g; },
         get power() { return grabbed ? stroke.power(performance.now()) : shot ? shot.power : 0; },
         get powerLabel() {
             if (phase !== "ready") return "Rolling…";

@@ -4,13 +4,23 @@
 // Only the end of the stroke counts: a burst older than RECENT_MS at release is gone.
 // Ski Slopes and Hoopin' share it. Ski Slopes rolls along the direction of that burst;
 // Hoopin' also reads how far the mouse was pulled down after the press (the arc).
+// Speed to power is logarithmic: each doubling of push speed adds the same step of power, so a
+// gentle push, a firm one and a flick each land in their own part of the meter instead of a slow
+// push reading low and every flick pinning it. A different mouse DPI or pointer speed scales every
+// push by the same factor, which on this curve is just a shift; `gain` (the Push speed setting)
+// takes that out. 2026-12-07: was linear with full power at 1.6 screen heights/s, which most flicks beat.
 const WINDOW_MS = 80;
 const RECENT_MS = 250;
-const FULL_SPEED = 1.6; // screen heights per second
+export const SLOW_SPEED = .25; // screen heights per second: anything slower is the faintest roll
+export const FAST_SPEED = 5;   // full power
+const SPAN = Math.log(FAST_SPEED / SLOW_SPEED);
+export const speedPower = (speed, gain = 1) =>
+    Math.max(.001, Math.min(1, Math.log(Math.max(1e-9, speed * gain) / SLOW_SPEED) / SPAN));
 const FULL_DIP = .14;   // screen heights of pull-down for the highest arc
 
 export class SkiStroke {
     samples = [];
+    gain = 1;   // the player's Push speed setting: their push speed is multiplied by it
     startY = 0;
     lowY = 0;
 
@@ -55,7 +65,7 @@ export class SkiStroke {
             if (end <= start) continue;
             const a = this.at(start), b = this.at(end), forward = a.y - b.y;
             if (forward < .003) continue; // ignore a hand tremor or a sideways click
-            const p = Math.min(1, forward * 1000 / (Math.max(12, end - start) * FULL_SPEED));
+            const p = speedPower(forward * 1000 / Math.max(12, end - start), this.gain);
             if (p > power) {power = p; slope = (b.x - a.x) / forward;}
         }
         return {power, slope};

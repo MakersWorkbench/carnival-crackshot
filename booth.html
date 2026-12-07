@@ -11,6 +11,10 @@ button:focus-visible{outline:3px solid white}
 #sight.hit{border-color:#ffbf44;box-shadow:0 0 0 3px #ed9b38}
 #scope{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent 0,transparent 24%,#0a0504b3 78%,#0a0504f0 100%)}
 #leave{position:absolute;right:16px;top:16px;padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
+#push-option{position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif}
+#push-option input{width:130px;accent-color:#d9a64e;cursor:pointer}
+#push-option output{min-width:3.4em;font-variant-numeric:tabular-nums}
+:host(.touch) #push-option{left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px)}
 #ads-option{position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:7px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif;cursor:pointer}
 #ads-gun{accent-color:#ba563a}
 #reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 1.5px #2a1610,0 0 6px #ffcf82}
@@ -157,6 +161,7 @@ button:focus-visible{outline:3px solid white}
 <div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Play again</button></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
+<label id="push-option" hidden title="Match the roll to your mouse: lower if every push rolls too hard, higher if pushes roll too soft">Push speed <input type="range" id="push-gain" min="-1" max="1" step=".05" value="0"><output id="push-gain-value">1.00×</output></label>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>
 <div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div><div id="reticle" hidden></div>
