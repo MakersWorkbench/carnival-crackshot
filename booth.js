@@ -20,6 +20,7 @@ import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js
 import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
 import { paceFrames } from "./frame-pacer.js";
 import { mountTouchControls, touchText, touchRules, isIOS, lowPower } from "./touch-controls.js";
+import { mountGamepad, padText, padRules } from "./gamepad.js";
 import {
     Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, SSAOTYPE_NONE,StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
     Texture, TONEMAP_ACES2, Vec3, basisInitialize, meshoptInitialize
@@ -635,7 +636,7 @@ export function mountBooth(app,controller) {
     }
     function showPanel(kind,{title,tagline,ok,fine,tabs,closable}) {
         briefing=kind;panel={tabs,tab:null};
-        cardTitle.textContent=title;cardTagline.textContent=tagline;cardOk.textContent=ok;cardFine.textContent=touch.active?touchText(fine,currentVerb()):fine;
+        cardTitle.textContent=title;cardTagline.textContent=tagline;cardOk.textContent=ok;cardFine.textContent=touch.active?touchText(fine,currentVerb()):pad.active?padText(fine,pad.names):fine;
         cardOk.disabled=false;cardName.hidden=true;cardClose.hidden=!closable;
         cardTabs.hidden=tabs.length<2;
         cardTabs.replaceChildren(...tabs.map(t=>{const b=document.createElement("button");b.textContent=t.label;b.dataset.tab=t.id;b.setAttribute("role","tab");b.addEventListener("click",()=>selectTab(t.id));return b;}));
@@ -647,8 +648,11 @@ export function mountBooth(app,controller) {
     function showCard(kind) {
         const b=briefings[kind];briefing=kind;panel=null;
         const tapped=touch.active, verb=verbFor(kind);
-        const fine=tapped?touchText(b.fine,verb)+(kind==="welcome"&&isIOS?" No sound? Flip the ring/silent switch on your iPhone or iPad.":""):b.fine;
-        const rules=tapped?touchRules(kind,b.rules,verb):b.rules;
+        const padded=!tapped&&pad.active;
+        const fine=tapped?touchText(b.fine,verb)+(kind==="welcome"&&isIOS?" No sound? Flip the ring/silent switch on your iPhone or iPad.":"")
+            :padded?padText(b.fine,pad.names)
+            :b.fine+(kind==="welcome"?" Playing with a controller? Press any button on it.":"");
+        const rules=tapped?touchRules(kind,b.rules,verb):padded?padRules(kind,b.rules,pad.names):b.rules;
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
         cardName.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
@@ -728,7 +732,7 @@ export function mountBooth(app,controller) {
     // Free look: the mouse turns the view (pointer lock) while walking the midway.
     let looking=false;
     function lockLook() {
-        if(atCounter||approaching||briefing||touch.active||!canvas.requestPointerLock) return;
+        if(atCounter||approaching||briefing||touch.active||pad.active||!canvas.requestPointerLock) return;
         // Ask for raw mouse input first (Chromium): it skips the OS pointer warp that can
         // hand back one huge movement on a fast flick. Fall back to a plain lock elsewhere.
         const plain=()=>{try {const p=canvas.requestPointerLock();p?.catch?.(()=>{});} catch {}};
@@ -766,6 +770,36 @@ export function mountBooth(app,controller) {
             else start();   // PLAY: step up to the booth you are at, or play again
         } else if(touchFiring){touchFiring=false;touchButtons(held&~1);}
     }
+    // Game controllers (gamepad.js). The pad drives the same virtual pointer as touch: RT or A is
+    // the left button, LT the right, and the sticks steer the aim, so every booth works unchanged.
+    let padFiring=false, padHurry=false;
+    const pad=mountGamepad({
+        action:down=>{
+            if(down) {
+                audio.unlock();
+                if(briefing) return;   // A on an open card only closes it (confirm, below)
+                if(isPlaying()){padFiring=true;touchButtons(held|1);}
+                else start();
+            } else if(padFiring){padFiring=false;touchButtons(held&~1);}
+        },
+        confirm:()=>{if(briefing)closeCard();},
+        zoom:on=>{if(isPlaying()||!on)touchButtons(on?held|2:held&~2);},
+        reload:()=>{if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
+        mode:()=>{if((critterSelected||paperSelected)&&isPlaying()){const gun=selectedGun();gun.setMode((gun.mode+1)%3);trigger.cancel();}},
+        back:()=>stepAway(),
+        tab:dir=>{
+            if(!panel||panel.tabs.length<2) return;
+            const i=Math.max(0,panel.tabs.findIndex(t=>t.id===panel.tab)), n=panel.tabs.length;
+            selectTab(panel.tabs[(i+dir+n)%n].id);
+        },
+        music:()=>audio.toggleMusic(),
+        hurry:()=>{padHurry=true;},
+        change:active=>{
+            if(!active){padFiring=false;padHurry=false;if(held)buttons(virtualPointer(0));}
+            if(active&&document.pointerLockElement)document.exitPointerLock();
+            touchLabels();
+        }
+    });
     const touch=mountTouchControls({
         gesture:()=>audio.unlock(),
         action:touchAction,
@@ -782,7 +816,7 @@ export function mountBooth(app,controller) {
     });
     const leaveLabel=leave.textContent;
     function touchLabels() {
-        leave.textContent=touch.active?"Step away":leaveLabel;
+        leave.textContent=touch.active?"Step away":pad.active?"Step away · "+pad.names.b:leaveLabel;
         walkupPress.textContent=touch.active?"Tap":"Press";
         if(briefing && !panel) showCard(briefing);   // reword an open how-to-play card
     }
@@ -791,17 +825,22 @@ export function mountBooth(app,controller) {
     // Sticks: a gentle curve near the centre for fine aim, full speed at the rim.
     const curve=v=>Math.sign(v)*Math.abs(v)**1.7;
     function steerTouch(dt,playing) {
-        const [dx,dy]=touch.takeDrag(), m=touch.move, s=touch.look;
-        if(!playing && touch.zoom) {touch.setZoom(false);touchButtons(held&~2);}
+        // Touch sticks and controller sticks add up; only touch has a drag and a ZOOM toggle.
+        const [dx,dy]=touch.active?touch.takeDrag():[0,0];
+        const m={x:(touch.active?touch.move.x:0)+(pad.active?pad.move.x:0),y:(touch.active?touch.move.y:0)+(pad.active?pad.move.y:0)};
+        const s={x:(touch.active?touch.look.x:0)+(pad.active?pad.look.x:0),y:(touch.active?touch.look.y:0)+(pad.active?pad.look.y:0)};
+        if(!playing && touch.active && touch.zoom) {touch.setZoom(false);touchButtons(held&~2);}
         if(playing && atCounter) {
             // Either stick moves the aim, and so does a drag on the open screen or on ACTION.
             if(!pull.active){vp.x=cursor.x;vp.y=cursor.y;}
             const w=Math.max(1,canvas.clientWidth), h=Math.max(1,canvas.clientHeight);
-            const fine=pull.active?1:1-.55*ads, rate=.8*dt*fine;
+            // While a throw is pulled back a full stick takes about a second to reach full power.
+            const fine=pull.active?1:1-.55*ads, rate=(pull.active?.2:.8)*dt*fine;
             const fx=curve(s.x)+curve(m.x), fy=curve(s.y)+curve(m.y);
             if(!fx && !fy && !dx && !dy) return;
             vp.x=Math.min(1,Math.max(0,vp.x+fx*rate+dx*fine/w));
-            vp.y=Math.min(1,Math.max(0,vp.y+fy*rate*w/h+dy*fine/h));
+            // A throw's pull-back may run past the bottom edge, as a mouse drag can, for full power.
+            vp.y=pull.active?Math.min(2,Math.max(-1,vp.y+fy*rate*w/h+dy*fine/h)):Math.min(1,Math.max(0,vp.y+fy*rate*w/h+dy*fine/h));
             pointerMove(virtualPointer(held));
         } else if(!atCounter && !approaching && !briefing) {
             panYaw=(panYaw+curve(s.x)*2.6*dt+dx*.006)%(2*Math.PI);
@@ -1122,7 +1161,7 @@ export function mountBooth(app,controller) {
         gun.setPosition(pivot.clone().add(pivot.clone().sub(placed)));
     }
     // On touch screens the mouse and key names in on-screen text read as the touch buttons.
-    const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());if(el.textContent!==value)el.textContent=value;};
+    const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, carousel, balloon cart, hay bales and the festoon masts.
@@ -1151,6 +1190,7 @@ export function mountBooth(app,controller) {
     // A native cursor remains aligned with the pointer between rendered frames.
     const waterCursor='url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27%232b3134%27 stroke-width=%273%27/%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.5%27/%3E%3C/svg%3E") 9 9, crosshair';
     function frame(dt) {
+        pad.poll();
         critters.tick();barn.tick(dt);for(const b of rings)b.tick(dt);milk.tick(dt);paper.tick(dt);darts.tick(dt);
         // Every game ends the same way: log the round once, then pop up the end card after a beat.
         const finished=atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="results";
@@ -1168,7 +1208,7 @@ export function mountBooth(app,controller) {
             }
         } else {roundLogged=resultShown=false;resultWait=0;}
         const r=controller.round, playing=isPlaying();
-        if(touch.active) steerTouch(dt,playing);
+        if(touch.active||pad.active) steerTouch(dt,playing);
         if((paperSelected||critterSelected) && playing) trigger.move(performance.now(),cursor.x,cursor.y);
         const focusX=critterSelected?critterX:basketSelected?(basket.standX??basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
@@ -1217,9 +1257,13 @@ export function mountBooth(app,controller) {
                 sx=Math.cos(ang)*pace;sy=Math.sin(ang)*pace;
                 if(sy<-.3) panYaw=(panYaw+sx*1.4*dt)%(2*Math.PI);
             }
-            const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+sx;
-            const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+sy;
-            const run=keys.has("ShiftLeft")||keys.has("ShiftRight") ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
+            // A controller's left stick walks at the pace of the push; clicking it in (L3) hurries
+            // until the stick is let go.
+            const px=pad.active?pad.move.x:0, pz=pad.active?pad.move.y:0;
+            if(!px&&!pz) padHurry=false;
+            const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+sx+px;
+            const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+sy+pz;
+            const run=keys.has("ShiftLeft")||keys.has("ShiftRight")||padHurry ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
             const speed=dt*run/Math.max(1,Math.hypot(dx,dz));
             player.x+=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*speed;
             player.z+=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*speed;
@@ -1283,6 +1327,7 @@ export function mountBooth(app,controller) {
         const gunScale=paperSelected ? .75-.675*ads : .75;
         gun.setLocalScale(gunScale,gunScale,gunScale);
         if(playing) {
+            if(recoil===1&&pad.active) pad.rumble(.35,.6,70);   // a shot just went off: a short kick in the hands
             recoil=Math.max(0,recoil-dt*6);flash=Math.max(0,flash-dt);
             const aimPoint=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8);
             const origin=camera.getPosition();
@@ -1315,7 +1360,7 @@ export function mountBooth(app,controller) {
             set(powerLabel,pitcher.powerLabel??(basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!"));
         }
         message.hidden=playing||!!briefing;
-        reticle.hidden=!looking||atCounter||approaching||!!briefing;
+        reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
         const nearBooth=nearCritters() || nearRing() || player.z<5.3 && [basketX,dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
@@ -1323,7 +1368,7 @@ export function mountBooth(app,controller) {
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
         const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing;
         set(walkupVerb,showHallUp?"to read":"to play");
-        set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):"E");
+        set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
         else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
         walkup.hidden=!showWalkup;
@@ -1338,6 +1383,7 @@ export function mountBooth(app,controller) {
         set(prompt,critterSelected&&critters.state==="results"?"Time up · E to play again":basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
             (paper.won?"Winner! "+paper.targetName+" punched clean":paper.paid?"Nice shooting":"No prize this time")+" · "+paper.score+" pts · "+paper.percent+"% red punched"+(paper.lostPercent?" · "+paper.lostPercent+"% fell away":"")+" · "+paper.tickets+" tickets"+(paper.bonus?" (incl. +5 BB bonus)":"")+" · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
+            pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
             (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
     }
@@ -1353,7 +1399,7 @@ export function mountBooth(app,controller) {
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };
