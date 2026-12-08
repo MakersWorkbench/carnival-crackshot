@@ -4,8 +4,8 @@
 //     at first, up to three at once near the end).
 //   - The cursor is the aim. The rubber mallet hangs cocked just above it; click (or tap) and it swings
 //     straight down. Bonk a beaver on the noggin before it ducks back in.
-//   - Score is beavers bonked in 60 seconds, 10 points each: 15 win a plush log and 4 tickets,
-//     30 win a plush beaver and 10 tickets (stats.mjs).
+//   - Score is beavers bonked in 60 seconds, 10 points each: 45 win a plush log and 4 tickets,
+//     more than 60 win a plush beaver and 10 tickets (stats.mjs).
 // The booth is Assets/Booth/Beat-A-Beaver/build.py. Its rig: "Lift 00".."Lift 08" (empties at each
 // hole centre, deck height; the beaver under each is up at rest and hidden 0.62 lower) and
 // "Player mallet" (empty at the grip; handle along -Z, striking face 0.17 below the grip and 0.9
@@ -271,7 +271,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
             audio?.sfx("malletBonk", {vel:.9 + Math.random() * .2, pitch:.9 + Math.random() * .16});
             shake(now, SHAKE_HIT);
             burst(swing.face, true);
-            if (hits === 15 || hits === 30) audio?.sfx("scorePop", {pitch:hits === 30 ? 1.25 : 1, delay:.12});
+            if (hits === 45 || hits === 61) audio?.sfx("scorePop", {pitch:hits === 61 ? 1.25 : 1, delay:.12});
         } else {
             audio?.sfx("malletMiss", {vel:.7});
             shake(now, SHAKE_MISS);
@@ -313,7 +313,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     }
 
     // ---------------------------------------------------------------- round
-    const prize = () => hits >= 30 ? "Plush beaver" : hits >= 15 ? "Plush log" : "";
+    const prize = () => hits > 60 ? "Plush beaver" : hits >= 45 ? "Plush log" : "";
     function result() {
         const tickets = ticketsFor("beaver", hits * 10), p = prize();
         return hits + (hits === 1 ? " beaver bonked" : " beavers bonked") + " · " + tickets + " tickets" + (p ? " · " + p : "");

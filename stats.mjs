@@ -6,7 +6,9 @@
 //   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver"];
+import { prizes as footballPrizes } from "./football-pass.mjs";
+
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football"];
 export const TOP_SIZE = 10;
 
 // Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
@@ -29,6 +31,8 @@ export const formats = {
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
 export const GAMES = {
+    football:{name:"Too Tired",scoreMax:110,ticketsMax:10,minSeconds:55,limits:{hits:110,thrown:110,lane:2},
+        metrics:[m("hits","Most complete passes","max","hits")],round:[["Completions","hits","int"],["Pass attempts","thrown","int"],["Prize","prize","text"]]},
     beaver:{name:"Beat-A-Beaver",scoreMax:4000,ticketsMax:10,minSeconds:55,limits:{hits:400,thrown:400},metrics:[m("hits","Most beavers","max","hits")],round:[["Beavers","hits","int"],["Swings","thrown","int"],["Prize","prize","text"]]},
     ski:{name:"Ski Slopes",scoreMax:900,ticketsMax:10,minSeconds:3,limits:{hits:9,thrown:9},
         metrics:[m("hits","Most scoring balls","max","hits")],round:[["Scoring balls","hits","int"],["Balls played","thrown","int"],["Prize","prize","text"]]},
@@ -171,7 +175,8 @@ export function ticketsFor(game, score, stats = {}) {
         case "critter": return score>=1500?10:score>=800?4:0;
         case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
         case "ski": return score>=360?10:score>=270?6:score>=200?4:0;
-        case "beaver": return score>=300?10:score>=150?4:0;
+        case "beaver": return score>600?10:score>=450?4:0;   // 45 hits: 4 tickets; more than 60: 10
+        case "football": return score>=20?win:score>=17?near:0;
         case "hoops": return score>=800?10:score>=500?4:0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
         case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
@@ -185,6 +190,7 @@ function consistent(game, score, st) {
     switch (game) {
         case "ski": return st.thrown===9 && Number.isInteger(st.hits) && score%10===0 && score>=10*st.hits && score<=100*st.hits;
         case "beaver": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===10*st.hits;
+        case "football": return Number.isInteger(st.lane) && Number.isInteger(st.thrown) && st.hits===score && st.hits<=st.thrown;
         case "hoops": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===100*st.hits;
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;
         case "critter": return has("hits","shots","easy","standard","quick","bulls","accuracy") && (st.small===undefined || has("small"))
@@ -230,6 +236,12 @@ export function applyRound(previous, game, round, now = Date.now()) {
     record.rounds++;
     record.tickets += round.tickets || 0;
     record.points += round.score;
+    if (game === "football") {
+        record.plush ??= {};
+        for (const name of footballPrizes(round.score,round.stats.lane)) {
+            record.plush[name] = (record.plush[name] || 0) + 1;
+        }
+    }
     const stamp = Math.floor(now / 1000);
     const bestBefore = record.top.length ? record.top[0].s : -1;
     record.top.push({ s: round.score, t: stamp });

@@ -1,4 +1,5 @@
 import {mountBeaver} from "./beaver.js";
+import {mountTooTired} from "./too-tired.js";
 import {mountHoopin} from "./hoopin.js";
 import {mountSkiSlopes} from "./ski-slopes.js";
 import {mountCritters,critterX} from "./critter-gallery.js";
@@ -408,7 +409,7 @@ export function mountBooth(app,controller) {
     // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue. The two at
     // x 6.5 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
     // so they no longer wash out the score screens.
-    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
+    for(const [x,y,z,range,intensity] of [[0,3.05,59,6,2],[30.2,4.3,30.12,9,2.25],[30.2,4.2,39.22,8,1.65],[0,4.8,46,11,1.5],[18,4.8,46,11,1.5],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -527,7 +528,9 @@ export function mountBooth(app,controller) {
     rings.push(mountBeaver(app,world,group,fetchModel,audio));
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
-    const nearRing=()=>player.z>11 && player.z<18.1 && rings.find(b=>Math.abs(player.x-b.x)<(b.reach??4.7));
+    const football=mountTooTired(app,world,group,solid,finish,fetchModel,audio);
+    rings.push(football);
+    const nearRing=()=>rings.find(b=>(b===football ? player.z>39.25 && player.z<44.9 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -617,13 +620,14 @@ export function mountBooth(app,controller) {
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
         ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the seven brown bonus bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
-        beaver:{title:"Beat-A-Beaver",tagline:"Timber Creek Logging Camp",ok:"Pick up the mallet",rules:[["60 seconds","Beavers pop out of the nine stumps at random. Aim the mallet and click or tap to bonk 'em on the noggin."],["Faster and faster","They duck back quicker as the minute runs down, and up to three come up at once."],["Prizes","15 beavers win a plush log and 4 tickets. 30 beavers win a plush beaver and 10 tickets."]],fine:"Each beaver counts once per appearance."},
+        beaver:{title:"Beat-A-Beaver",tagline:"Timber Creek Logging Camp",ok:"Pick up the mallet",rules:[["60 seconds","Beavers pop out of the nine stumps at random. Aim the mallet and click or tap to bonk 'em on the noggin."],["Faster and faster","They duck back quicker as the minute runs down, and up to three come up at once."],["Prizes","45 beavers win a plush log and 4 tickets. More than 60 win a plush beaver and 10 tickets."]],fine:"Each beaver counts once per appearance."},
         critter:{title:"Critter Crack Shot",tagline:"Woodland Hideaway",ok:"Step up",rules:[
             ["60 seconds","Hit the chest bullseye before the critter ducks away. Any ring scores. Body hits leave it standing."],
             ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks, the birds and the fish leaping from the creek pay 150. The little squirrels on the ground and stumps carry the smallest bullseyes and pay 200. A shot in the red center rings the bell and adds a "+CRITTER_BULL_BONUS+" bonus."],
             ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
             ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
         ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it. If every push rolls too soft or too hard, set Push speed at the top left."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
+        football:{title:"Too Tired",tagline:"GripYear Stadium",ok:"Take the snap",rules:[["60 seconds","Throw as many complete passes as you can through the swinging tire in your lane."],["Pass","Aim where the tire will be. Hold LMB for a faster spiral and release to throw."],["Prizes","17 completes earn a tire plush and 4 tickets. At 20, win a football plush and 10 tickets. At 30, add your lane’s helmet plush."]],fine:"Passes already in flight at the whistle count."},
         hoops:{title:"Hoopin'",tagline:"Geckos vs. Opossums, tip-off tonight",ok:"Take the court",rules:[["60 seconds","Make as many baskets as you can. Aim at either rim with the mouse, and aim higher on the board for a higher arc. Each ball rolls back down the net to the counter, ready to shoot again."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["Prize shelf","5 baskets wins 4 tickets and a basketball plush · 8 baskets wins 10 tickets and a Gecko or Opossum mascot."]],fine:"A higher arc gives you a wider green. Shots in the air at the buzzer still count."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
@@ -976,6 +980,7 @@ export function mountBooth(app,controller) {
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
+        if(!atCounter && player.z>=18.1 && !nearRing())return;
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
         if(!ready || (chooseDerby && !derby.ready) || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
@@ -1209,13 +1214,14 @@ export function mountBooth(app,controller) {
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, carousel and balloon cart (the hay bales were removed 2026-12-07). The festoon masts
     // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9]];
+    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,40.42,.66],[-26.5,12.5,1.9],
+        [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,60],[1.3,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,39.32],[1.3,46,17.6,39.32],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));
-        p.z=Math.max(-9,Math.min(28,p.z));
+        p.z=Math.max(-9,Math.min(53.6,p.z));
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
             if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}

@@ -56,6 +56,10 @@ export function recordRows(game, record) {
     rows.push(row("Rounds played", record.rounds));
     rows.push(row("Points scored", pts(record.points)));
     if (GAMES[game].ticketsMax > 0) rows.push(row("Tickets won", pts(record.tickets)));
+    if (game === "football" && Object.keys(record.plush || {}).length) {
+        rows.push(head("Your stadium plushies"));
+        for (const [name, count] of Object.entries(record.plush)) rows.push(row(name, pts(count)));
+    }
     return rows;
 }
 
@@ -68,7 +72,7 @@ export function hallRows(board, me, records) {
         board.overall.slice(0, 10).forEach((p, i) => rows.push(row("#" + (i + 1) + "  " + p.handle, pts(p.points) + " pts · " + pts(p.tickets) + " 🎟", { me: p.handle.toLowerCase() === me.toLowerCase() })));
         for (const game of Object.keys(GAMES)) {
             rows.push(head(GAMES[game].name));
-            const top = board.games[game].top.slice(0, 3);
+            const top = (board.games[game]?.top || []).slice(0, 3);
             if (!top.length) rows.push(row("—", "no scores yet", { dim: true }));
             top.forEach((e, i) => rows.push(row("#" + (i + 1) + "  " + e.handle, pts(e.score), { me: e.handle.toLowerCase() === me.toLowerCase() })));
         }
