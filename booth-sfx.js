@@ -364,6 +364,35 @@ const SOUNDS = {
         for (let i = 0; i < 3; i++) v.osc(t + .07 + i * rnd(.04, .07), "sine", rnd(900, 1400) * o.p, rnd(1600, 2200) * o.p, .03, .03);
         if (o.scored) v.bell(t + .06, 1568 * o.p, .07, .45);
     },
+    // ---- Beat-A-Beaver: rubber mallet, log stumps and cartoon beavers --------------------
+    beaverPop(v, t, o) {
+        // Up out of the stump: a springy rising chirp over a soft wooden knock as the lift tops out.
+        v.osc(t, "sine", 260 * o.p, 720 * o.p, .1 + .06 * o.vel, .09, .01);
+        v.osc(t + .01, "triangle", 520 * o.p, 1300 * o.p, .03, .07, .01);
+        v.wood(t + .08, 240 * o.p, .07 + .05 * o.vel, .06);
+    },
+    malletBonk(v, t, o) {
+        // Rubber face on a felt-and-wood head: a hollow cartoon bonk, a low body thump and a little squeak.
+        v.osc(t, "sine", 330 * o.p, 150 * o.p, .34 + .2 * o.vel, .16, .002);
+        v.osc(t, "triangle", 660 * o.p, 300 * o.p, .09 + .05 * o.vel, .09, .002);
+        v.thud(t, 95 * o.p, .26 + .2 * o.vel, .14);
+        v.hiss(t, {type: "lowpass", f: 1400, peak: .14 + .1 * o.vel, decay: .03});
+        v.osc(t + .07, "sine", 1650 * o.p, 1050 * o.p, .05, .12, .015);
+    },
+    malletMiss(v, t, o) {
+        // The mallet lands on the painted deck: a flat thunk of planking with a short rattle.
+        v.wood(t, 150 * o.p, .2 + .18 * o.vel, .1);
+        v.thud(t, 80 * o.p, .16 + .12 * o.vel, .12);
+        v.hiss(t + .015, {f: 2600, q: 1.5, peak: .04 + .03 * o.vel, decay: .05});
+    },
+    beaverDuck(v, t, o) {
+        // A short slide-whistle drop as a beaver ducks back into its stump unbonked.
+        v.osc(t, "sine", 980 * o.p, 420 * o.p, .05 + .03 * o.vel, .16, .015);
+        v.hiss(t, {type: "lowpass", f: 600, peak: .025, decay: .1, attack: .02});
+    },
+    malletSwing(v, t, o) {
+        v.hiss(t, {f: 700 * o.p, f1: 1800 * o.p, q: .7, peak: .12 + .1 * o.vel, decay: .09, attack: .03});
+    },
     footstep(v, t, o) {
         const s = o.surface || "dirt", L = .5 + .5 * o.vel;
         if (s === "wood" || s === "stairs") { v.wood(t, (s === "stairs" ? 150 : 200) * o.p, .11 * L, .09); v.hiss(t, {f: 1100, q: 1, peak: .04 * L, decay: .06}); if (s === "stairs") v.thud(t, 85, .07 * L, .12); }

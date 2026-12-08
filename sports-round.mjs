@@ -1,7 +1,7 @@
 // The two sports booths. Ski Slopes plays in skee-ball.mjs and ski-slopes.js; Hoopin' plays here and in hoopin.js.
 import H from "./hoop-layout.json" with {type:"json"};
 export const SPORTS = {
-    ski:{title:"Ski Slopes",x:8.65,balls:9}, // alleys and play: skee-layout.json, skee-ball.mjs, ski-slopes.js
+    ski:{title:"Ski Slopes",x:6.5,balls:9}, // alleys and play: skee-layout.json, skee-ball.mjs, ski-slopes.js
     hoops:{title:"Hoopin'",x:-7.10,balls:H.ball.count,stations:H.hoops}
 };
 export const SPORTS_Z=17.7;

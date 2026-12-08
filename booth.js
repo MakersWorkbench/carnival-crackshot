@@ -1,3 +1,4 @@
+import {mountBeaver} from "./beaver.js";
 import {mountHoopin} from "./hoopin.js";
 import {mountSkiSlopes} from "./ski-slopes.js";
 import {mountCritters,critterX} from "./critter-gallery.js";
@@ -18,6 +19,7 @@ import { shareTextures } from "./shared-textures.js";
 import { createScoreboard } from "./scoreboard.js";
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
 import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
+import { hangFestoons } from "./avenue-festoons.js";
 import { paceFrames } from "./frame-pacer.js";
 import { mountTouchControls, touchText, touchRules, isIOS, lowPower } from "./touch-controls.js";
 import { mountGamepad, padText, padRules } from "./gamepad.js";
@@ -404,9 +406,9 @@ export function mountBooth(app,controller) {
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
     // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue. The two at
-    // x 8.65 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
+    // x 6.5 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
     // so they no longer wash out the score screens.
-    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[8.65,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
+    for(const [x,y,z,range,intensity] of [[0,3.05,29,6,2],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -421,6 +423,8 @@ export function mountBooth(app,controller) {
     for (const [name,x,y,z,range,intensity] of [
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
+        ["Timber Creek marquee wash",-40.7,4.6,15.2,7,2.8],["Timber Creek deck lamp",-40.7,3.35,19.05,5.5,2.4],
+        ["Timber Creek left lantern",-38.25,3.0,20.1,4.5,2.2],["Timber Creek right lantern",-43.15,3.0,20.1,4.5,2.2],["Timber Creek lake wash",-40.7,2.9,21.6,5,1.6],
         ["Fishbowl deck lights",-17.65,3.4,21.2,9,2.6],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
         // Critter Crack Shot (north row, faces south) and Basket Case (south row, faces north) swapped 2026-12-07.
         ["Woodland marquee",critterX,5.6,5.4,8,3],["Woodland footlights",critterX,3,1,10,3.7],["Woodland clearing",critterX,4.3,-8,12,2.8],["Woodland backdrop",critterX,5.2,-12,10,1.5],
@@ -436,8 +440,9 @@ export function mountBooth(app,controller) {
         ["Frontage right", 3.7, 3.5, 4.1, 6.8, 1.75],
         ["Stage reflector", 0, 3.2, -.5, 7.5, 1.75],
         ["Marquee reflector", 0, 6, 3.55, 5.8, .76],
-        ["Prize case left", -5.72, 3.9, 2.15, 3.3, 1.4],
-        ["Prize case right", 5.72, 3.9, 2.15, 3.3, 1.4],
+        // The gallery's prize cases, moved up to the counter line (scripts/nudge-gallery-cases.mjs).
+        ["Prize case left", -6.0, 3.9, 2.85, 3.3, 1.4],
+        ["Prize case right", 5.95, 3.9, 2.85, 3.3, 1.4],
         // The Spilled Milk prize cases in the gaps either side of the booth (build_milk_prizes.py).
         ["Spilled Milk prize case left", milkX-5.92, 3.5, 3.7, 3.3, 1.4],
         ["Spilled Milk prize case right", milkX+5.92, 3.5, 3.7, 3.3, 1.4],
@@ -519,6 +524,7 @@ export function mountBooth(app,controller) {
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
     const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
+    rings.push(mountBeaver(app,world,group,fetchModel,audio));
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
     const nearRing=()=>player.z>11 && player.z<18.1 && rings.find(b=>Math.abs(player.x-b.x)<(b.reach??4.7));
@@ -611,6 +617,7 @@ export function mountBooth(app,controller) {
             fine:"The trolley brings your sheet back to the counter when you are done. Esc steps away."},
         milk:{title:"Spilled Milk",tagline:"Knock down as many bottles as you can in one minute",ok:"OK · Play ball",rules:[["60 seconds","Unlimited baseballs. Clear the stand and a fresh stack is racked, so keep throwing until the clock runs out."],["Throw","Hold RMB to zoom. Hold LMB and drag the mouse back to set power, then release to throw. More pull is more power, but pulling into the red veers wildly. Play the center lane."],["Score","100 per bottle · +150 for clearing the stand · +250 more if one baseball does it. A bottle lying on the board still counts as standing."],["Tickets","1,500 points wins 10 tickets · 800 wins 4"]],fine:"Try hitting the base of the pyramid. Esc steps away."},
         ...Object.fromEntries(rings.map(b=>[b.id,{title:b.title,tagline:b.id==="peg"?"Dead Ringers":"Crackshot Bottling Co.",ok:"Step up",rules:b.id==="peg"?[["60 seconds","Unlimited rings. Ring the brass-capped pegs for the value painted under each one: 1 to 50."],["Throw","Aim, hold the left mouse button for power, then release. The big numbers sit in the thick of the pegs, so only a clean shot threads them."],["Prizes","75 points wins 4 tickets (an alley token) · 150 wins 10 and a diamond ring plush · 250 wins 15 and the giant faceted diamond"]]:[["60 seconds","Unlimited rings. Ring each moving bottle for 100 points, and the seven brown bonus bottles for 500 each; a ring that tumbles off keeps bouncing between bottles."],["Throw","Aim, hold the left mouse button for power, then release."],["Prizes","3 bottles win 4 tickets · 5 win 10 and a soda bottle plush · 8 win 15 and the jumbo bottle plush"]],fine:"Throws released before the bell can still score."}])),
+        beaver:{title:"Beat-A-Beaver",tagline:"Timber Creek Logging Camp",ok:"Pick up the mallet",rules:[["60 seconds","Beavers pop out of the nine stumps at random. Aim the mallet and click or tap to bonk 'em on the noggin."],["Faster and faster","They duck back quicker as the minute runs down, and up to three come up at once."],["Prizes","15 beavers win a plush log and 4 tickets. 30 beavers win a plush beaver and 10 tickets."]],fine:"Each beaver counts once per appearance."},
         critter:{title:"Critter Crack Shot",tagline:"Woodland Hideaway",ok:"Step up",rules:[
             ["60 seconds","Hit the chest bullseye before the critter ducks away. Any ring scores. Body hits leave it standing."],
             ["Points","Burrows pay 50. Rocks and the log pay 100. Tree peeks, the birds and the fish leaping from the creek pay 150. The little squirrels on the ground and stumps carry the smallest bullseyes and pay 200. A shot in the red center rings the bell and adds a "+CRITTER_BULL_BONUS+" bonus."],
@@ -778,7 +785,7 @@ export function mountBooth(app,controller) {
     const vp={x:.5,y:.5};
     let touchFiring=false;
     const verbFor=kind=>kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
-    const currentVerb=()=>basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
+    const currentVerb=()=>basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
         return {buttons:bits,clientX:b.left+vp.x*b.width,clientY:b.top+vp.y*b.height,timeStamp:performance.now(),pointerId:-1,pointerType:"touch",isTrusted:false,movementX:0,movementY:0};
@@ -924,6 +931,7 @@ export function mountBooth(app,controller) {
                 if(match) bulbs.set(Number(match[1]),mi.material);
             }
         }
+        hangFestoons(app.graphicsDevice,world,midway);
         ready=true;
         midwayIn();
     });
@@ -1199,13 +1207,11 @@ export function mountBooth(app,controller) {
     const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
-    // Circles: counter stools, carousel, balloon cart and the festoon masts (the hay bales were removed 2026-12-07).
-    // The westmost north mast stands out past Critter Crack Shot's west wall (it once cleared Basket Case's prize hutch); the west arch is at -46.3.
-    const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
-    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9],
-        ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x===-5.8?-4.02:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
+    // Circles: counter stools, carousel and balloon cart (the hay bales were removed 2026-12-07). The festoon masts
+    // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
+    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9]];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-3.80,17.6,60],[5.35,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,60],[1.3,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));
@@ -1383,7 +1389,7 @@ export function mountBooth(app,controller) {
         if(bead.enabled) bead.setPosition(new Vec3().lerp(shotFrom,shotTo,shotAge/.085));
         canvas.style.cursor=playing?(derbySelected?waterCursor:"none"):dragging?"grabbing":"grab";
         sight.hidden=!playing||derbySelected;scope.hidden=!playing||basketSelected||milkSelected||derbySelected||dartsSelected;hud.hidden=!playing;
-        power.hidden=!(playing && (basketSelected||dartsSelected||milkSelected));
+        power.hidden=!(playing && (basketSelected&&basket.id!=="beaver"||dartsSelected||milkSelected));
         if(!power.hidden) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";

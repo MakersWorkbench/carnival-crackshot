@@ -326,9 +326,10 @@ export function dressBalloonStall(app, booth, group, solid, finish, brass) {
         plushBalloon("Plush hot air balloon prize",side*4.23,shelf+.05+s*1.1,-3.75,s,prize++,false);
     }
     // The prize stands on the boardwalk either side of the booth (midway_avenue.py): stepped shelves at x ±6,
-    // .8 m apart, so two .44 balloons on each lower shelf and one .6 on the open top shelf.
-    for(const side of [-1,1])for(const [shelf,z,n,s] of [[.62,1.96,2,.44],[1.42,1.85,2,.44],[2.22,1.74,1,.6]])for(let j=0;j<n;j++)
-        plushBalloon("Plush hot air balloon prize",side*6+(j-(n-1)/2)*.82,shelf+.03+s*1.1,z,s,prize++,false);
+    // .8 m apart and 1.82 m wide, packed three across (.6 m apart, inside the corner posts at ±.95):
+    // .44 balloons on the two lower shelves and .5 on the open top shelf, under the hood.
+    for(const side of [-1,1])for(const [shelf,z,s] of [[.62,2.0,.44],[1.42,1.85,.44],[2.22,1.74,.5]])for(let j=-1;j<=1;j++)
+        plushBalloon("Plush hot air balloon prize",side*6+j*.6,shelf+.03+s*1.1,z,s,prize++,false);
 
     const clock=mountFlipClock(app,booth,group,solid,finish,brass);
     let chaseTime=0;
