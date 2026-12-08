@@ -1,4 +1,4 @@
-export const STADIUM = { x:30.2, z:35.32, counterZ:39.87, targetZ:29.62, pivotY:3.62, length:1.67 };
+export const STADIUM = { x:30.2, z:35.32, counterZ:39.87, targetZ:29.62, pivotY:3.9, length:1.95 };
 export const LANES = [-3,0,3].map(offset => STADIUM.x + offset);
 export const HELMETS = ["Cardinal", "Gold", "Sapphire"];
 export function prizes(hits, lane) {
@@ -10,14 +10,26 @@ export function prizes(hits, lane) {
 export function reward(hits,lane) {
     return prizes(hits,lane).join(" + ") || "No prize this round";
 }
+// The rope is longer than Astra's first cut and the tire swings higher on each side (26 degrees each way, about
+// 0.87 m out and 0.2 m up at the ends). On top of that the tire turns a little about its own rope, back one way and
+// then the other on a beat that never lines up with the swing: the booth's gotcha, since a yawed tire shows a narrower
+// hole. It never turns more than YAW (about 18 degrees), so the hole is always open to the counter.
+export const AMPLITUDE = .46, YAW = .32;
 export function swing(time, lane) {
     const phase = time*Math.sqrt(9.81/STADIUM.length) + lane*1.8;
     const sweep = Math.sin(phase);
     // A small rope oscillation around each reversal, fading out across mid-swing.
-    // Both the suspension and the collision test use this angle.
     const wobble = .013 * sweep**6 * Math.sin(8*phase);
-    const angle = .33*sweep + wobble;
-    return { x:LANES[lane]+STADIUM.length*Math.sin(angle), y:STADIUM.pivotY-STADIUM.length*Math.cos(angle), angle };
+    const angle = AMPLITUDE*sweep + wobble;
+    const yaw = YAW*Math.sin(1.53*phase + .9 + lane*.7)*(.8 + .2*Math.sin(.37*phase + lane));
+    return { x:LANES[lane]+STADIUM.length*Math.sin(angle), y:STADIUM.pivotY-STADIUM.length*Math.cos(angle), angle, yaw };
+}
+// A point in the tire's own frame: its axis is local Z, so the hole lies in local X/Y.
+export function tireFrame(px, py, pz, tire) {
+    const dx=px-tire.x, dy=py-tire.y, dz=pz-STADIUM.targetZ;
+    const ca=Math.cos(tire.angle), sa=Math.sin(tire.angle), cy=Math.cos(tire.yaw), sy=Math.sin(tire.yaw);
+    const x=dx*ca+dy*sa, y=-dx*sa+dy*ca;
+    return { x:x*cy-dz*sy, y, z:x*sy+dz*cy };
 }
 export function launch(origin, aim, lane, power) {
     const t = (STADIUM.targetZ-origin.z)/(aim.z-origin.z);
@@ -26,26 +38,33 @@ export function launch(origin, aim, lane, power) {
     const speed=15+9*power, flight=(z-STADIUM.targetZ)/speed;
     return {x,y,z,vx:(tx-x)/flight,vy:(ty-y)/flight+9.81*flight/2,vz:-speed,age:0,outcome:null};
 }
-// Sample the nose, waist and tail against the moving tire's elliptical cross-section.
-// A pass becomes final only after the tail clears the rear sidewall.
+// Sample the nose, waist and tail against the moving tire's elliptical cross-section, all in the tire's own turned
+// frame so its yaw narrows the hole. The ball passes when its waist crosses the tire's plane inside the hole; that
+// becomes final only after the tail clears the rear sidewall.
+const R=.2389, TUBE=.0611, DEPTH=.095;
 export function advance(ball, dt, time, lane) {
     ball.age+=dt;
     ball.x+=ball.vx*dt; ball.y+=ball.vy*dt-4.905*dt*dt; ball.z+=ball.vz*dt; ball.vy-=9.81*dt;
     if (ball.outcome) return;
     const dz=STADIUM.targetZ-ball.z;
-    if (Math.abs(dz)<.25) {
+    if (Math.abs(dz)<.36) {
         const tire=swing(time,lane);
-        const radial=Math.hypot(ball.x-tire.x,ball.y-tire.y);
+        const speed=Math.hypot(ball.vx,ball.vy,ball.vz), ux=ball.vx/speed, uy=ball.vy/speed, uz=ball.vz/speed;
         for (let i=-6;i<=6;i++) {
-            const slice=i/6, depth=(dz+.142*slice)/.095;
+            const slice=i/6, l=tireFrame(ball.x+ux*.142*slice, ball.y+uy*.142*slice, ball.z+uz*.142*slice, tire);
+            if (i===0) {
+                if (ball.side!==undefined && ball.side>0 && l.z<=0) ball.through=Math.hypot(l.x,l.y)<R;
+                ball.side=l.z;
+            }
+            const depth=l.z/DEPTH;
             if (Math.abs(depth)>1) continue;
-            const width=.0611*Math.sqrt(1-depth*depth);
+            const radial=Math.hypot(l.x,l.y), width=TUBE*Math.sqrt(1-depth*depth);
             const radius=.085*(1-slice*slice)**.725;
-            if (radial+radius>=.2389-width && radial-radius<=.2389+width) {
+            if (radial+radius>=R-width && radial-radius<=R+width) {
                 ball.outcome="rim";ball.vz*=-.25;ball.vy*=.45;return;
             }
         }
     }
-    if (dz>.237) ball.outcome=Math.hypot(ball.x-swing(time,lane).x,ball.y-swing(time,lane).y)<.2389?"pass":"wide";
+    if (dz>.33) ball.outcome=ball.through?"pass":"wide";
     else if (ball.y<.14 || ball.age>2) ball.outcome="wide";
 }

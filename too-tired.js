@@ -4,7 +4,7 @@ import { STADIUM as S, LANES, swing, advance, launch, reward } from "./football-
 import { mountFlipClock } from "./balloon-clock.js";
 
 export function mountTooTired(app, world, group, solid, paint, fetchModel, audio) {
-    const root=group(world,"Too Tired"), shell=group(root,"GripYear Stadium");
+    const root=group(world,"Too Tired"), shell=group(root,"BadYear Stadium");
     shell.setLocalPosition(S.x,0,S.z);
     // The counter faces increasing world Z across the rear avenue.
     const cord=paint("Tire suspension braid","#a99570"), brass=paint("Stadium clock trim","#bba365");
@@ -12,23 +12,26 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
     clockMount.setLocalPosition(4.12,2.9,-6.86);
     const clock=mountFlipClock(app,clockMount,group,solid,paint,brass,{at:[0,0,0],scale:.6,housing:"#182738",name:"Play clock"});
     const rigs=[], pool=[];
-    const asset=new Asset("GripYear Stadium","container",{url:modelUrl,filename:"too-tired.glb"});
+    const asset=new Asset("BadYear Stadium","container",{url:modelUrl,filename:"too-tired.glb"});
     const loaded=fetchModel(modelUrl).then(url=>new Promise((resolve,reject)=>{
         asset.file={url,filename:"too-tired.glb"};
         asset.once("error",reject);
         asset.once("load",()=>{
             const model=asset.resource.instantiateRenderEntity();
             shell.addChild(model);
-            const templates=model.findComponents("render").map(c=>c.entity).filter(e=>e.name.includes("template"));
+            // gltfpack moves each template's mesh onto an unnamed child (it carries the dequantisation transform),
+            // so take the named node itself, with whatever is under it, and never a template inside another one.
+            const named=model.find(e=>e.name.includes("template"));
+            const templates=named.filter(e=>{for(let p=e.parent;p;p=p.parent)if(named.includes(p))return false;return true;});
             function attach(parent,pattern) {
-                for (const e of templates.filter(e=>pattern.test(e.name))) parent.addChild(e.clone());
+                for (const e of templates.filter(e=>pattern.test(e.name))) { const c=e.clone(); c.enabled=true; parent.addChild(c); }
             }
             for (const [i,x] of LANES.entries()) {
                 const pivot=group(root,"Suspension "+(i+1)); pivot.setLocalPosition(x,S.pivotY,S.targetZ);
                 const tire=group(pivot,"Swinging car tire"); tire.setLocalPosition(0,-S.length,0);
                 attach(tire,/Tire template|Tread template/);
                 solid(pivot,"Hanging rope","cylinder",cord,[0,-(S.length-.29)/2,0],[.023,S.length-.29,.023]);
-                rigs.push(pivot);
+                rigs.push({pivot,tire});
             }
             for(let i=0;i<6;i++){
                 const e=group(root,"Spiral pass "+(i+1)); attach(e,/Pass template/); e.enabled=false; pool.push(e);
@@ -66,7 +69,11 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         },
         tick(dt){
             const startTime=time;time+=dt;
-            rigs.forEach((rig,i)=>rig.setLocalEulerAngles(0,0,swing(time,i).angle*180/Math.PI));
+            rigs.forEach((rig,i)=>{
+                const s=swing(time,i);
+                rig.pivot.setLocalEulerAngles(0,0,s.angle*180/Math.PI);
+                rig.tire.setLocalEulerAngles(0,s.yaw*180/Math.PI,0);   // the twist about its own rope
+            });
             clock.tick(dt);
             if(state!=="playing")return;
             const before=left;left=Math.max(0,left-dt);clock.show(Math.ceil(left));
