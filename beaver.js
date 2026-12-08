@@ -11,18 +11,21 @@
 // "Player mallet" (empty at the grip; handle along -Z, striking face 0.17 below the grip and 0.9
 // along the handle). Everything here works in booth-local coordinates: x across the booth, y up,
 // z toward the player, front edge of the table at z 0.
-import { Asset, Quat, Vec3 } from "playcanvas";
+import { Asset, Color, Entity, Quat, StandardMaterial, Vec3 } from "playcanvas";
 import url from "./models/beaver.glb?url";
 import { ticketsFor } from "./stats.mjs";
 
 const ROUND = 60000;
 const DECK_Y = 1.0, STUMP_TOP = 1.075, HIDE = .62;
-const RISE = 120, SINK = 150, BONK_SQUASH = 80, BONK_SINK = 170;
+const RISE = 120, SINK = 150;
+const BONK_SQUASH = 40, BONK_HOLD = 110, BONK_SINK = 130;   // flattened fast, held flat under the mallet, then driven down
+const SQUASH = .55, SPREAD = .38;        // how flat (and how wide) a bonked beaver goes
 const HAT_TOP = {toque:.42, hardhat:.45, none:.36};
 const HATS = ["toque", "none", "hardhat", "none", "toque", "hardhat", "none", "none", "toque"];   // as build.py
-const HIT_R = .40;                       // how far from a stump's centre the aim can be and still bonk its beaver (holes are .75-.8 apart: the nearest wins)
+const HIT_R = .42;                       // how far from a stump's centre the aim can pass, anywhere down the beaver's body, and still bonk it (holes are .75-.8 apart: the nearest wins)
 const GRIP_OUT = .9, GRIP_UP = .17;      // striking face, as seen from the grip with the mallet level
-const RAISED = 25, DOWN = 85, HOLD = 45, RECOVER = 150, READY = 210;   // degrees and milliseconds
+const RAISED = 25, DOWN = 55, HOLD = 45, HIT_HOLD = 110, RECOVER = 150, READY = 190;   // degrees and milliseconds
+const SHAKE_HIT = .045, SHAKE_MISS = .014, SHAKE_MS = 220;   // camera jolt, metres
 const HOVER_UP = .42;                    // the cocked face hangs this far over the aim, clear of every hat
 const HAND = {x:.55, z:.95};             // the player's swinging hand: the handle points back toward it
 const IDLE_POSE = [[4, 1], [0, .55], [8, .8]];   // beavers left peeking while nobody is playing
@@ -46,6 +49,63 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     const aimAt = new Vec3(0, 1.38, -1.45), hover = aimAt.clone();
     let swing = null;
     const qYaw = new Quat(), qPitch = new Quat(), qOut = new Quat();
+    // Camera: the counter view the booth hands the game, and the untouched copies the jolt works from.
+    const eye = new Vec3(x, 2.55, z - 1.15), look = new Vec3(x, 1.65, z + 2.2);
+    const eyeBase = eye.clone(), lookBase = look.clone();
+    let shakeT0 = -Infinity, shakeAmp = 0;
+    function shake(now, amp) { shakeT0 = now; shakeAmp = amp; }
+    function stepShake(now) {
+        const k = (now - shakeT0) / SHAKE_MS;
+        if (k >= 1 || k < 0) { eye.copy(eyeBase); look.copy(lookBase); return; }
+        const a = shakeAmp * (1 - k) * (1 - k);
+        // A hard downward jolt on impact, rattling out sideways as it fades.
+        const jx = (Math.random() * 2 - 1) * a, jy = (Math.random() * 2 - 1) * a - a * 1.4 * (1 - k);
+        eye.set(eyeBase.x + jx * .6, eyeBase.y + jy * .6, eyeBase.z);
+        look.set(lookBase.x + jx * 1.6, lookBase.y + jy * 1.6, lookBase.z);
+    }
+    // Debris: wood chips knocked off the stump and cartoon stars off the beaver's head.
+    const chipMat = new StandardMaterial();
+    chipMat.diffuse = new Color(.62, .42, .22); chipMat.gloss = .2; chipMat.update();
+    const starMat = new StandardMaterial();
+    starMat.useLighting = false; starMat.diffuse.set(0, 0, 0);
+    starMat.emissive = new Color(1, .86, .3); starMat.emissiveIntensity = 2.2; starMat.update();
+    const debris = [];
+    for (let i = 0; i < 20; i++) {
+        const star = i >= 14, e = new Entity((star ? "Bonk star " : "Bonk chip ") + i);
+        e.addComponent("render", {type:"box", material:star ? starMat : chipMat, castShadows:false});
+        e.enabled = false;
+        root.addChild(e);
+        debris.push({e, star, size:star ? new Vec3(.05, .05, .05) : new Vec3(.06, .018, .035),
+            pos:new Vec3(), vel:new Vec3(), rot:new Vec3(), spin:new Vec3(), life:0, max:1});
+    }
+    function burst(at, hit) {
+        for (const d of debris) {
+            if (d.star && !hit) continue;
+            const a = Math.random() * Math.PI * 2, out = (d.star ? .9 : 1.2) + Math.random() * 1.2;
+            d.pos.copy(at);
+            d.vel.set(Math.cos(a) * out, (d.star ? 1.2 : 1.5) + Math.random() * 1.5, Math.sin(a) * out);
+            if (!hit) d.vel.mulScalar(.55);
+            d.rot.set(Math.random() * 360, Math.random() * 360, Math.random() * 360);
+            d.spin.set(Math.random() * 1400 - 700, Math.random() * 1400 - 700, Math.random() * 1400 - 700);
+            d.life = d.max = .45 + Math.random() * .25;
+            d.e.enabled = true;
+        }
+    }
+    function stepDebris(dt) {
+        for (const d of debris) {
+            if (!d.e.enabled) continue;
+            d.life -= dt;
+            if (d.life <= 0) { d.e.enabled = false; continue; }
+            d.vel.y -= 9.8 * dt;
+            d.pos.add(new Vec3().copy(d.vel).mulScalar(dt));
+            if (d.pos.y < DECK_Y + .01 && d.vel.y < 0) { d.pos.y = DECK_Y + .01; d.vel.set(d.vel.x * .4, -d.vel.y * .3, d.vel.z * .4); }
+            d.rot.add(new Vec3().copy(d.spin).mulScalar(dt));
+            const k = Math.min(1, d.life / (d.max * .35));
+            d.e.setLocalPosition(d.pos);
+            d.e.setLocalEulerAngles(d.rot.x, d.rot.y, d.rot.z);
+            d.e.setLocalScale(d.size.x * k, d.size.y * k, d.size.z * k);
+        }
+    }
 
     const loaded = fetchModel(url).then(blob => new Promise((resolve, reject) => {
         asset.file = {url:blob, filename:"beaver.glb"};
@@ -75,7 +135,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         lift.enabled = h > .001;
         const bonked = hole.phase === "bonked" ? hole.squash : 0;
         lift.setLocalPosition(rest.x, rest.y - HIDE * (1 - h), rest.z);
-        lift.setLocalScale(1 + .14 * bonked, 1 - .3 * bonked, 1 + .14 * bonked);
+        lift.setLocalScale(1 + SPREAD * bonked, 1 - SQUASH * bonked, 1 + SPREAD * bonked);
     }
     function setDown(hole) { hole.phase = "down"; hole.h = 0; hole.squash = 0; place(hole); }
     function idlePose() {
@@ -83,7 +143,10 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         for (const [i, h] of IDLE_POSE) if (holes[i]) { holes[i].phase = "idle"; holes[i].h = h; place(holes[i]); }
         restMallet();
     }
-    function headTop(hole) { return hole.rest.y + HAT_TOP[hole.hat] - HIDE * (1 - hole.h); }
+    function headTop(hole) {
+        const squash = hole.phase === "bonked" ? hole.squash : 0;
+        return hole.rest.y + HAT_TOP[hole.hat] * (1 - SQUASH * squash) - HIDE * (1 - hole.h);
+    }
     function popUp(hole, now, progress) {
         // Short looks are common and long ones rarer, and every look shortens as the minute runs down.
         const dwell = (450 + Math.pow(Math.random(), 1.6) * 1150) * (1 - .4 * progress);
@@ -107,11 +170,11 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
             break;
         }
         case "bonked": {
-            // Squashed flat by the mallet, then knocked back down into the stump.
-            const t = now - hole.t0;
-            hole.squash = t < BONK_SQUASH ? smooth(t / BONK_SQUASH) : Math.max(0, 1 - (t - BONK_SQUASH) / BONK_SINK);
-            hole.h = t < BONK_SQUASH ? hole.from : hole.from * (1 - smooth(Math.min(1, (t - BONK_SQUASH) / BONK_SINK)));
-            if (t >= BONK_SQUASH + BONK_SINK) { setDown(hole); hole.left = now; }
+            // Pancaked by the mallet in a blink, held flat under it, then driven down into the stump.
+            const t = now - hole.t0, flat = BONK_SQUASH + BONK_HOLD, k = clamp((t - flat) / BONK_SINK, 0, 1);
+            hole.squash = t < BONK_SQUASH ? 1 - (1 - t / BONK_SQUASH) ** 3 : 1 - .6 * k;
+            hole.h = hole.from * (1 - k * k);
+            if (t >= flat + BONK_SINK) { setDown(hole); hole.left = now; }
             break;
         }
         default: return;
@@ -142,15 +205,20 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         const t = (y - rayO.y) / rayD.y;
         return t > 0 ? out.set(rayO.x + rayD.x * t, y, rayO.z + rayD.z * t) : null;
     }
-    // The beaver under the aim, if any is up far enough to bonk.
+    // The beaver under the aim, if any is up far enough to bonk. The camera looks down at a slant, so the
+    // ray is tested all the way down the beaver's visible body (stump top to hat), not just at its head:
+    // clicking its face, its belly or its hat all count. A beaver already ducking can still be caught.
     function target() {
         let best = null, bestD = HIT_R;
         const p = new Vec3();
         for (const hole of holes) {
-            if ((hole.phase !== "rising") || hole.h < .4) continue;
-            if (!onPlane(headTop(hole) - .08, p)) continue;
-            const d = Math.hypot(p.x - hole.rest.x, p.z - hole.rest.z);
-            if (d < bestD) { best = hole; bestD = d; }
+            if (!(hole.phase === "rising" && hole.h >= .3) && !(hole.phase === "sinking" && hole.h >= .45)) continue;
+            const top = headTop(hole) + .03;
+            for (let y = STUMP_TOP; y <= top + 1e-6; y += .04) {
+                if (!onPlane(y, p)) continue;
+                const d = Math.hypot(p.x - hole.rest.x, p.z - hole.rest.z);
+                if (d < bestD) { best = hole; bestD = d; }
+            }
         }
         return best;
     }
@@ -200,10 +268,14 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         if (hole && hole.phase === "struck") {
             hits++;
             Object.assign(hole, {phase:"bonked", t0:now, squash:0});
-            audio?.sfx("malletBonk", {vel:.8 + Math.random() * .3, pitch:.92 + Math.random() * .16});
+            audio?.sfx("malletBonk", {vel:.9 + Math.random() * .2, pitch:.9 + Math.random() * .16});
+            shake(now, SHAKE_HIT);
+            burst(swing.face, true);
             if (hits === 15 || hits === 30) audio?.sfx("scorePop", {pitch:hits === 30 ? 1.25 : 1, delay:.12});
         } else {
             audio?.sfx("malletMiss", {vel:.7});
+            shake(now, SHAKE_MISS);
+            burst(swing.face, false);
         }
     }
     function stepMallet(now, dt) {
@@ -228,9 +300,14 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
             pose(at, RAISED * (1 - e), HOVER_UP * (1 - e));
         } else {
             if (!swing.landed) land(now);
-            const k = clamp((t - DOWN - HOLD) / RECOVER, 0, 1), e = smooth(k);
+            const {hole} = swing, hit = hole && hole.phase === "bonked", hold = swing.hole ? HIT_HOLD : HOLD;
+            // On a hit the mallet stays planted on the beaver, driving down as it flattens.
+            if (hit && t < DOWN + hold) swing.face.y = headTop(hole);
+            const k = clamp((t - DOWN - hold) / RECOVER, 0, 1), e = smooth(k);
             const at = new Vec3().lerp(swing.face, hover, e);
-            pose(at, RAISED * e, HOVER_UP * e);
+            // Follow-through: the head rolls a few degrees past level on impact before it comes back up.
+            const punch = swing.hole ? -7 * Math.max(0, 1 - (t - DOWN) / hold) : 0;
+            pose(at, RAISED * e + punch * (1 - e), HOVER_UP * e);
             if (k >= 1) swing = null;
         }
     }
@@ -256,7 +333,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     return {
         id:"beaver", title, x, standX:x, loaded, reach:3.55, counterZ:z - 1.1, noZoom:true, fov:64,
         // Stood at the counter, a little above the table, looking down over all nine stumps to the lake painting.
-        eye:new Vec3(x, 2.55, z - 1.15), look:new Vec3(x, 1.65, z + 2.2),
+        eye, look,
         start() {
             const now = performance.now();
             state = "playing"; hits = swings = 0; rested = false; lastSecond = -1;
@@ -278,6 +355,8 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
             }
             for (const hole of holes) stepHole(hole, now);
             stepMallet(now, Math.min(dt, .1));
+            stepDebris(Math.min(dt, .05));
+            stepShake(now);
         },
         point(origin, through) { if (state === "playing") toLocalRay(origin, through); },
         // The mallet swings the moment the button goes down: a whack should never wait for a release.
@@ -289,7 +368,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         },
         cancelCharge() {},
         release() {},
-        leave() { state = "idle"; haveRay = false; if (holes.length) idlePose(); },
+        leave() { state = "idle"; haveRay = false; shakeT0 = -Infinity; eye.copy(eyeBase); look.copy(lookBase); if (holes.length) idlePose(); },
         get state() { return state; },
         get hud() {
             const left = state === "playing" ? Math.ceil(Math.max(0, end - performance.now()) / 1000) : 0;

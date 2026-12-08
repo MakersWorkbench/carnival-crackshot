@@ -372,12 +372,17 @@ const SOUNDS = {
         v.wood(t + .08, 240 * o.p, .07 + .05 * o.vel, .06);
     },
     malletBonk(v, t, o) {
-        // Rubber face on a felt-and-wood head: a hollow cartoon bonk, a low body thump and a little squeak.
-        v.osc(t, "sine", 330 * o.p, 150 * o.p, .34 + .2 * o.vel, .16, .002);
-        v.osc(t, "triangle", 660 * o.p, 300 * o.p, .09 + .05 * o.vel, .09, .002);
-        v.thud(t, 95 * o.p, .26 + .2 * o.vel, .14);
-        v.hiss(t, {type: "lowpass", f: 1400, peak: .14 + .1 * o.vel, decay: .03});
-        v.osc(t + .07, "sine", 1650 * o.p, 1050 * o.p, .05, .12, .015);
+        // A full-swing wallop: a sharp crack of mallet on head, a hollow cartoon bonk, a deep body slam
+        // through the stump and table, the stump rattling in its hole, then a dizzy little squeak.
+        v.hiss(t, {type: "highpass", f: 1800, peak: .22 + .12 * o.vel, decay: .012});
+        v.wood(t, 260 * o.p, .24 + .16 * o.vel, .07);
+        v.osc(t, "sine", 340 * o.p, 120 * o.p, .4 + .2 * o.vel, .2, .002);
+        v.osc(t, "triangle", 680 * o.p, 240 * o.p, .12 + .06 * o.vel, .11, .002);
+        v.thud(t, 95 * o.p, .34 + .2 * o.vel, .16);
+        v.thud(t + .004, 55, .42 + .18 * o.vel, .24);
+        v.hiss(t, {type: "lowpass", f: 1100, peak: .2 + .1 * o.vel, decay: .05});
+        for (let i = 0; i < 3; i++) v.wood(t + .05 + i * rnd(.03, .045), rnd(180, 240) * o.p, (.07 - i * .02) * (.6 + .4 * o.vel), .05);
+        v.osc(t + .11, "sine", 1650 * o.p, 1000 * o.p, .05, .12, .015);
     },
     malletMiss(v, t, o) {
         // The mallet lands on the painted deck: a flat thunk of planking with a short rattle.
