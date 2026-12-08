@@ -5,7 +5,8 @@ import { ticketsFor, critterScore, CRITTER_BULL_BONUS } from "./stats.mjs";
 import { upTime } from "./critter-timing.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
 
-export const critterX = 17.65;
+// North row, west end (swapped with Basket Case 2026-12-07): the deep booth runs back to z -18.9, clear of the next row south.
+export const critterX = -36.3;   // 0.3 m west of the old Basket Case spot so the east wall clears the Sky Pop prize stand (x -31)
 const modes = ["Semi", "Burst", "Automatic"];
 const duration = 60;
 const clamp = n => Math.max(0, Math.min(1, n));
@@ -29,8 +30,7 @@ function surface(mi, target, scores=false, centre=false) {
 
 export function mountCritters(app, world, group, fetchModel, audio, solid, finish) {
     const root = group(world, "Critter Crack Shot");
-    root.setLocalPosition(critterX,0,21.5);
-    root.setLocalEulerAngles(0,180,0);
+    root.setLocalPosition(critterX,0,0);
     const asset = new Asset("Woodland Hideaway", "container");
     let state = "idle", mode = 0, deadline = 0, next = 0, shots = 0, tally = [0,0,0,0], bulls = 0, lastHit = "", feedbackUntil = 0;
     const targets = [], surfaces = [], award = [];

@@ -1,5 +1,7 @@
 import { World, Body, Vec3, Box, Sphere, Quaternion, Cylinder, Material, ContactMaterial } from "cannon-es";
-export const basketX = -36;
+// South row, in Critter Crack Shot's old bay (swapped 2026-12-07). The booth is turned to face north;
+// the physics run in the booth's own frame, so nothing here depends on where it stands.
+export const basketX = 17.65;
 export const tilt = 55 * Math.PI / 180;
 export const base = new Vec3(0, 1.19, -1.85);
 const radius = .0485;

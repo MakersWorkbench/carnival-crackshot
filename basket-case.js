@@ -1,4 +1,4 @@
-import { Asset } from "playcanvas";
+import { Asset, Mat4, Vec3 } from "playcanvas";
 import barnUrl from "./models/basket-case.glb?url";
 import {basketPhysics,basketX} from "./basket-toss.mjs";
 import {mountFlipClock} from "./balloon-clock.js";
@@ -6,7 +6,9 @@ import {basketPrize,BASKET_PRIZES} from "./stats.mjs";
 export {basketX};
 export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
     const sfx=(name,o)=>audio?.sfx?.(name,o);
-    const root=group(world,"Basket Case");root.setLocalPosition(basketX,0,0);
+    // South row, facing north across the avenue: turned half round about the row midline (z 10.75), like the ring booths.
+    const root=group(world,"Basket Case");root.setLocalPosition(basketX,0,21.5);root.setLocalEulerAngles(0,180,0);
+    const toLocal=new Mat4(), o=new Vec3(), a=new Vec3();
     const asset=new Asset("Basket Case barn","container",{url:barnUrl,filename:"basket-case.glb"});
     const loaded=fetchModel(barnUrl).then(url=>new Promise((resolve,reject)=>{
         asset.file={url,filename:"basket-case.glb"};asset.once("error",reject);
@@ -49,8 +51,10 @@ export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
         release(origin,aim){
             if(!charging||remaining<=0)return;
             if(windup<MIN_WINDUP){charging=false;power=0;windup=0;return;}   // a tap is not a throw
-            const t=(origin.z+1.63)/(origin.z-aim.z);
-            const x=origin.x+(aim.x-origin.x)*t-basketX, y=origin.y+(aim.y-origin.y)*t;
+            // Where the aim ray crosses the plane of the bushel's front (z -1.63 in booth space).
+            toLocal.copy(root.getWorldTransform()).invert();toLocal.transformPoint(origin,o);toLocal.transformPoint(aim,a);
+            const t=(o.z+1.63)/(o.z-a.z);
+            const x=o.x+(a.x-o.x)*t, y=o.y+(a.y-o.y)*t;
             const b=physics.lob(x,Math.max(.35,Math.min(3,y)),power);
             b.entity=solid(root,"Thrown softball","sphere",leather,[.095,.99,4.02],[.097,.097,.097]);
             thrown++;sfx("throw",{vel:.35+power*.4});charging=false;power=0;windup=0;reload=RELOAD;

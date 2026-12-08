@@ -422,8 +422,9 @@ export function mountBooth(app,controller) {
         ["Dead Ringers marquee glow",-30.2,5.9,17.5,5.5,3.0],["Bottling Co. marquee glow",30.2,5.9,17.5,5.5,3.0],["Dead Ringers lamps",-30.2,3.8,19,9,2.2],["Bottling Co. lamps",30.2,3.8,21,10,2.9],
         ["Dead Ringers peg wash",-30.2,3.3,19.6,7.5,2.0],["Dead Ringers front fill",-31.5,3.4,14.6,10,2.6],["Dead Ringers board light",-34.1,2.6,14.9,5,1.6],["Bottling Co. carousel wash",30.2,3.5,19.2,7,2.8],["Bottling Co. throwing lamp",30.2,3.2,16.6,5,1.7],
         ["Fishbowl deck lights",-17.65,3.4,21.2,9,2.6],["Shipwreck lantern",-14.73,2.18,20.61,8,3.8],["Fishy marquee lamps",-17.65,5.3,15.4,7,3.1],
-        ["Woodland marquee",critterX,5.6,16.1,8,3],["Woodland footlights",critterX,3,20.5,10,3.7],["Woodland clearing",critterX,4.3,29.5,12,2.8],["Woodland backdrop",critterX,5.2,33.5,10,1.5],
-        ["Basket Case lamps",basketX,4,-1,9,4],
+        // Critter Crack Shot (north row, faces south) and Basket Case (south row, faces north) swapped 2026-12-07.
+        ["Woodland marquee",critterX,5.6,5.4,8,3],["Woodland footlights",critterX,3,1,10,3.7],["Woodland clearing",critterX,4.3,-8,12,2.8],["Woodland backdrop",critterX,5.2,-12,10,1.5],
+        ["Basket Case lamps",basketX,4,22.5,9,4],
         ["Udder Field lamps",milkX,4,-1,9,4],
         ["Derby tide board",derbyX,3.7,-1.4,8,3.3],
         ["Derby frontage",derbyX,4.6,4.5,7,3.0],
@@ -440,9 +441,8 @@ export function mountBooth(app,controller) {
         // The Spilled Milk prize cases in the gaps either side of the booth (build_milk_prizes.py).
         ["Spilled Milk prize case left", milkX-5.92, 3.5, 3.7, 3.3, 1.4],
         ["Spilled Milk prize case right", milkX+5.92, 3.5, 3.7, 3.3, 1.4],
-        // Under-hood washes for the awninged prize stands: Basket Case's hutch (x -6.85 in booth space)
-        // and the Sky Pop stands either side of that booth (midway_avenue.py, x +-6).
-        ["Basket Case prize hutch wash", basketX-6.9, 3.35, 2.8, 3.4, 1.9],
+        // Under-hood washes for the awninged Sky Pop prize stands either side of that booth (midway_avenue.py, x +-6).
+        // (Basket Case's side hutch was removed when it moved to the narrower south bay: scripts/strip-basket-hutch.mjs.)
         ["Sky Pop prize stand wash left", dartX-6, 2.85, 2.8, 2.6, 1.7],
         ["Sky Pop prize stand wash right", dartX+6, 2.85, 2.8, 2.6, 1.7]
     ]) {
@@ -948,7 +948,10 @@ export function mountBooth(app,controller) {
     applyPushGain();
     const trigger=new PaperTrigger((x,y)=>critterSelected?fireCritter(x,y):firePaper(x,y),
         (...points)=>critterSelected?null:paperSweep(...points));
-    const nearCritters=()=>player.z>11 && Math.abs(player.x-critterX)<5.1;
+    // Critter Crack Shot holds the north row's west end, so anything north of the avenue's middle and west of
+    // halfway to Sky Pop picks it. Basket Case sits in a south-row bay like the ring booths.
+    const nearCritters=()=>player.z<10.5 && player.x<(critterX+dartX)/2;
+    const nearBarn=()=>player.z>11 && player.z<18.1 && Math.abs(player.x-basketX)<4.7;
     const selectedGun=()=>critterSelected?critters:paper;
     const nearHall=()=>Math.abs(player.x-hallX)<6.5 && Math.abs(player.z-hallZ)<5.5;
     // The board on the midway is redrawn from the shared tables now and then, and after every round.
@@ -965,7 +968,7 @@ export function mountBooth(app,controller) {
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
-        if(!atCounter && (nearRing()||nearCritters())){choosePaper=false;chooseDerby=false;}
+        if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
         if(!ready || (chooseDerby && !derby.ready) || approaching || (paperSelected && paper.phase==="returning") || isPlaying() || (choosePaper && !paper.ready)) return;
         audio.unlock();
@@ -973,8 +976,8 @@ export function mountBooth(app,controller) {
         if(!atCounter) {
             critterSelected=nearCritters() && !choosePaper && !chooseDerby;
             basket=nearRing()||barn;basket.pick?.(player.x);
-            milkSelected=!critterSelected && basket===barn && nearestMilk() && !chooseDerby && !choosePaper;
-            basketSelected=!critterSelected && (basket!==barn || player.x<(basketX+dartX)/2);
+            milkSelected=!critterSelected && basket===barn && !nearBarn() && nearestMilk() && !chooseDerby && !choosePaper;
+            basketSelected=!critterSelected && (basket!==barn || nearBarn());
             dartsSelected=!critterSelected && !basketSelected && !chooseDerby && !choosePaper && player.x<(dartX+derbyX)/2;derbySelected=chooseDerby;paperSelected=choosePaper;paper.setActive(choosePaper);entryPosition.copy(player);approaching=true;
             if(document.pointerLockElement)document.exitPointerLock();
             return;
@@ -1197,9 +1200,9 @@ export function mountBooth(app,controller) {
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, carousel, balloon cart and the festoon masts (the hay bales were removed 2026-12-07).
-    // The westmost north mast moved out past Basket Case's prize hutch; the west arch stands at -46.3.
+    // The westmost north mast stands out past Critter Crack Shot's west wall (it once cleared Basket Case's prize hutch); the west arch is at -46.3.
     const crossMasts=[-36.6,-30.2,-17.5,-5.8,5.8,17.5,30.2,36.6], northMasts=[-45.2,...crossMasts.slice(1)];
-    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX-3.9,5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9],
+    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[0,32,3.7],[-26.5,12.5,1.9],
         ...northMasts.map(x=>[x,4.15,.3]),...[...crossMasts.map(x=>x===17.5?23.1:x===-17.5?-23.1:x===-5.8?-4.02:x),-11.65,11.65,23.8].map(x=>[x,17.35,.3])];
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-3.80,17.6,60],[5.35,46,17.6,60],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
@@ -1272,7 +1275,7 @@ export function mountBooth(app,controller) {
         if(approaching) {
 
 
-            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?16.45:basket.counterZ??(basket.id?16.7:dartsSelected?6.5:4.3)), delta=destination.clone().sub(player);
+            const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?5.05:basketSelected&&basket===barn?17.2:basket.counterZ??(basket.id?16.7:dartsSelected?6.5:4.3)), delta=destination.clone().sub(player);
             if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
         } else if(!playing && !atCounter && ready && !briefing) {
@@ -1304,11 +1307,11 @@ export function mountBooth(app,controller) {
         }
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
         camera.setPosition(player.x,player.y+eyeLift,player.z);
-        if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,29.5);
+        if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,-8);
         else if(basketSelected && basket.eye && atCounter){camera.setPosition(basket.eye);camera.lookAt(basket.look);}
         else if(basketSelected && basket.viewZ && atCounter)camera.lookAt(basket.x,basket.viewY,basket.viewZ);
         else if(basketSelected && basket.id && atCounter)camera.lookAt(basket.x,basket.id==="fish"?.75:basket.id==="peg"?2.35:.71,basket.id==="fish"?19.87:basket.id==="peg"?22.2:21.2);
-        else if(basketSelected && atCounter) camera.lookAt(basketX,1.46,-1.63);
+        else if(basketSelected && atCounter) camera.lookAt(basketX,1.46,23.13);
         else if(milkSelected && atCounter) camera.lookAt(milkX,2.08,-2.6);
         else if(dartsSelected && atCounter) camera.lookAt(dartX,2.65,-6.75);
         else if(derbySelected && atCounter) camera.lookAt(derbyX-.73*ads,2.25-.77*ads,-3.5+1.704*ads);
@@ -1365,7 +1368,7 @@ export function mountBooth(app,controller) {
             const aimPoint=camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8);
             const origin=camera.getPosition();
             const ray=aimPoint.sub(origin);
-            aimPoint.mulScalar(((critterSelected ? 29.5 : paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
+            aimPoint.mulScalar(((critterSelected ? -8 : paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
             walkingTime+=dt*1.7;
             if(!basketSelected && !milkSelected && !dartsSelected && !derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
@@ -1396,14 +1399,14 @@ export function mountBooth(app,controller) {
         reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
-        const nearBooth=nearCritters() || nearRing() || player.z<5.3 && [basketX,dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
+        const nearBooth=nearCritters() || nearRing() || nearBarn() || player.z<5.3 && [dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
         const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
         const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing;
         set(walkupVerb,showHallUp?"to read":"to play");
         set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
-        else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
+        else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
         walkup.hidden=!showWalkup;
         // After a round, Play again sits under the results at the counter.
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
@@ -1418,7 +1421,7 @@ export function mountBooth(app,controller) {
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
-            (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:player.x<(basketX+dartX)/2?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
+            (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={

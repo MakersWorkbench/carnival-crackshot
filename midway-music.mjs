@@ -10,7 +10,7 @@ export const SPEAKER_NEAR = 3;   // within this of the pole the music is at full
 export const SPEAKER_FAR = 46;   // beyond this it is inaudible (the farthest booth still catches a trace)
 export const SPEAKER_LEVEL = .6; // full level, before the master music level; it was a little loud
 
-// A second, quieter speaker down the west end by Basket Case (x -36), so that end of the
+// A second, quieter speaker down the west end by Critter Crack Shot (x -36; Basket Case until 2026-12-07), so that end of the
 // midway has music too. It carries a shorter distance than the main one.
 export const END_SPEAKER = { x: -33, z: 10.75 };
 export const END_SPEAKER_LEVEL = .42;

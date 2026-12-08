@@ -21,12 +21,12 @@ test("the speaker is loudest at its pole and fades steadily with distance", () =
     assert.ok(speakerGain(SPEAKER.x, SPEAKER.z + 4) > speakerGain(SPEAKER.x, SPEAKER.z + 20), "not the same level everywhere");
 });
 
-test("the end speaker by Basket Case is quieter than the main one but clearly there", () => {
+test("the end speaker by Critter Crack Shot is quieter than the main one but clearly there", () => {
     const atEnd = speakerGain(END_SPEAKER.x, END_SPEAKER.z);
     assert.ok(atEnd < SPEAKER_LEVEL - .1, "quieter than the main speaker");
     assert.ok(atEnd >= END_SPEAKER_LEVEL, "at least its own level beside the pole");
-    assert.ok(speakerGain(-36, 4) > .2, "Basket Case counter hears it");
-    assert.ok(speakerGain(-36, 4) > speakerGain(-20, 4), "louder at Basket Case than partway back");
+    assert.ok(speakerGain(-36, 5.05) > .2, "Critter Crack Shot counter hears it");
+    assert.ok(speakerGain(-36, 5.05) > speakerGain(-20, 4), "louder at Critter Crack Shot than partway back");
 });
 
 test("walking the avenue end to end the level never jumps", () => {
