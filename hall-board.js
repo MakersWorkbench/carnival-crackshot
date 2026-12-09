@@ -1,8 +1,8 @@
 // The Hall of Fame: a lit billboard at the east end of the midway showing every game's top
-// three players and the overall board. The face is one canvas texture, redrawn when new
+// three players and the overall board. The face is canvas textures, redrawn only when new
 // scores arrive; the game panels page eight at a time, sliding left every ten seconds.
 // Walk up and press E for the full tables.
-import { Color, Texture, StandardMaterial } from "playcanvas";
+import { ADDRESS_CLAMP_TO_EDGE, Color, Texture, StandardMaterial } from "playcanvas";
 import { boardPanels } from "./scorecard.js";
 
 // Centred on the walkway (the avenue runs down z 10.75), just inside the east arch.
@@ -80,6 +80,11 @@ function bulb(ctx, x, y) {
     ctx.fillStyle = "#fff0b8"; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
 }
 
+// The face texture is the still part (base) and is uploaded only when scores change. Each page
+// is its own texture, cut to the slide window with the background baked in, and two quads in
+// front of the face show the pages. A slide only moves those quads and their texture crop, so
+// no texture is uploaded while it plays (re-uploading the 2048px face every frame of the slide
+// cost ~60 ms a frame, a visible hitch every ten seconds anywhere on the midway).
 export function mountHallBoard(app, world, group, solid, finish) {
     const root = group(world, "Hall of Fame board");
     root.setLocalPosition(hallX, 0, hallZ);
@@ -90,55 +95,118 @@ export function mountHallBoard(app, world, group, solid, finish) {
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
-    const layer = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
-    const base = layer();
-    let pages = [], page = 0, clock = 0, board = null, status = "Connecting to the leaderboard…";
+    const sized = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
     // The panels slide inside this window, clear of the bulbs at the edges.
     const clipX = 40, clipY = top - 8, clipW = W - 80, clipH = H - 44 - clipY;
-    function build() {
-        const games = boardPanels(board), count = Math.max(1, Math.ceil(games.length / PER_PAGE));
-        while (pages.length < count) pages.push(layer());
-        pages.length = count;
-        pages.forEach((c, i) => paintPage(c.getContext("2d"), games.slice(i * PER_PAGE, (i + 1) * PER_PAGE), board));
-        page %= count;
-        label();
-    }
-    const label = () => paintBase(base.getContext("2d"), board, pages.length > 1 ? status + "  ·  page " + (page + 1) + " of " + pages.length : status);
-    // t runs 0..1 across a slide: the current page leaves to the left as the next comes in from the right.
-    function compose(t) {
-        ctx.clearRect(0, 0, W, H);
-        ctx.drawImage(base, 0, 0);
-        ctx.save(); ctx.beginPath(); ctx.rect(clipX, clipY, clipW, clipH); ctx.clip();
-        const shift = Math.round(t * W);
-        ctx.drawImage(pages[page], -shift, 0);
-        if (t > 0) ctx.drawImage(pages[(page + 1) % pages.length], W - shift, 0);
-        ctx.restore();
-    }
-    build(); compose(0);
+    // The status line ("… · page 2 of 3") sits in this strip, one small texture per page.
+    const stripX = 40, stripY = 174, stripW = W - 80, stripH = 60;
     const texture = new Texture(app.graphicsDevice, { name: "Hall of Fame", mipmaps: true, srgb: true });
     texture.setSource(canvas);
-    const material = new StandardMaterial();
-    material.diffuseMap = material.emissiveMap = texture;
-    material.emissive.set(.9, .9, .9);
-    material.update();
+    const faceMaterial = lit(texture);
     // A plane faces +Y; stood up (X 90) it reads from +Z, and turned a quarter about Y it faces -X, toward the avenue.
-    const face = solid(root, "Hall of Fame face", "plane", material, [-.02, hallY, 0], [hallW, 1, hallH]);
+    const face = solid(root, "Hall of Fame face", "plane", faceMaterial, [-.02, hallY, 0], [hallW, 1, hallH]);
     face.setLocalEulerAngles(90, -90, 0);
     face.render.castShadows = false;
+    // Overlays are children of the face, so their units are fractions of it: canvas x maps to
+    // local x - .5 and canvas y to local z - .5. They sit 1 cm proud of the face.
+    function overlay(name, material, x, y, w, h) {
+        const e = solid(face, name, "plane", material, [(x + w / 2) / W - .5, .01, (y + h / 2) / H - .5], [w / W, 1, h / H]);
+        e.render.castShadows = false;
+        return e;
+    }
+    // Every overlay keeps a non-identity UV transform (the offset nudge is far below a texel),
+    // so a crop of exactly the whole page never switches the material to another shader.
+    const NUDGE = 1e-6;
+    const crop = (material, u, w) => {
+        for (const map of ["diffuse", "emissive"]) {
+            material[map + "MapTiling"].set(w, 1);
+            material[map + "MapOffset"].set(u, NUDGE);
+        }
+        material.update();
+    };
+    const pageMats = [lit(null), lit(null)];
+    const quads = pageMats.map((m, i) => overlay("Hall of Fame page " + (i ? "next" : "current"), m, clipX, clipY, clipW, clipH));
+    const stripMat = lit(null);
+    for (const m of [...pageMats, stripMat]) crop(m, 0, 1);
+    const strip = overlay("Hall of Fame status", stripMat, stripX, stripY, stripW, stripH);
     const light = group(root, "Hall of Fame footlight");
     light.setLocalPosition(-2.2, 5.6, 0);
     light.addComponent("light", { type: "omni", color: new Color(1, .85, .65), range: 9, intensity: 1.2 });
+
+    let pages = [], strips = [], page = 0, clock = 0, board = null, drawn = "", status = "Connecting to the leaderboard…";
+    const scratch = sized(W, H), sctx = scratch.getContext("2d");
+    function canvasTexture(name, c) {
+        const t = new Texture(app.graphicsDevice, { name, mipmaps: true, srgb: true, addressU: ADDRESS_CLAMP_TO_EDGE, addressV: ADDRESS_CLAMP_TO_EDGE });
+        t.setSource(c);
+        return t;
+    }
+    function build() {
+        const games = boardPanels(board), count = Math.max(1, Math.ceil(games.length / PER_PAGE));
+        // Scores refresh while you stand at the board; skip the uploads when nothing changed.
+        const key = JSON.stringify([games, board?.overall?.slice(0, 3), status]);
+        if (key === drawn) return;
+        drawn = key;
+        while (pages.length < count) {
+            const n = pages.length, pc = sized(clipW, clipH), sc = sized(stripW, stripH);
+            pages.push({ canvas: pc, tex: canvasTexture("Hall of Fame page " + (n + 1), pc) });
+            strips.push({ canvas: sc, tex: canvasTexture("Hall of Fame status " + (n + 1), sc) });
+        }
+        for (const p of pages.splice(count)) p.tex.destroy();
+        for (const s of strips.splice(count)) s.tex.destroy();
+        page %= count;
+        // The face: everything that stays put, with the plain status line under the strip.
+        paintBase(ctx, board, status);
+        texture.upload();
+        pages.forEach((p, i) => {
+            const c = p.canvas.getContext("2d");
+            c.clearRect(0, 0, clipW, clipH);
+            c.drawImage(canvas, clipX, clipY, clipW, clipH, 0, 0, clipW, clipH);
+            sctx.clearRect(0, 0, W, H);
+            paintPage(sctx, games.slice(i * PER_PAGE, (i + 1) * PER_PAGE), board);
+            c.drawImage(scratch, clipX, clipY, clipW, clipH, 0, 0, clipW, clipH);
+            p.tex.upload();
+        });
+        strips.forEach((s, i) => {
+            paintBase(sctx, board, count > 1 ? status + "  ·  page " + (i + 1) + " of " + count : status);
+            const c = s.canvas.getContext("2d");
+            c.clearRect(0, 0, stripW, stripH);
+            c.drawImage(scratch, stripX, stripY, stripW, stripH, 0, 0, stripW, stripH);
+            s.tex.upload();
+        });
+        show(0);
+    }
+    function setMap(material, tex) {
+        if (material.diffuseMap === tex) return;
+        material.diffuseMap = material.emissiveMap = tex;
+        material.update();
+    }
+    // t runs 0..1 across a slide: the current page leaves to the left as the next comes in from the right.
+    function show(t) {
+        const next = (page + 1) % pages.length;
+        setMap(pageMats[0], pages[page].tex);
+        setMap(stripMat, strips[page].tex);
+        setMap(pageMats[1], pages[next].tex);
+        const w = clipW * (1 - t);
+        quads[0].setLocalPosition((clipX + w / 2) / W - .5, .01, (clipY + clipH / 2) / H - .5);
+        quads[0].setLocalScale(Math.max(w, 1e-3) / W, 1, clipH / H);
+        crop(pageMats[0], t, 1 - t);
+        quads[1].enabled = t > 0;
+        if (t > 0) {
+            const x = clipX + w, wn = clipW * t;
+            quads[1].setLocalPosition((x + wn / 2) / W - .5, .01, (clipY + clipH / 2) / H - .5);
+            quads[1].setLocalScale(wn / W, 1, clipH / H);
+            crop(pageMats[1], 0, t);
+        }
+    }
+    build();
     const ease = t => t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     function tick(dt) {
         if (pages.length < 2) { clock = 0; return; }
         clock += Math.min(dt, .1);
         if (clock < HOLD) return;
         const t = (clock - HOLD) / SLIDE;
-        if (t >= 1) {
-            clock = 0; page = (page + 1) % pages.length;
-            label(); compose(0);
-        } else compose(ease(t));
-        texture.upload();
+        if (t >= 1) { clock = 0; page = (page + 1) % pages.length; show(0); }
+        else show(ease(t));
     }
     app.on("update", tick);
     return {
@@ -146,10 +214,23 @@ export function mountHallBoard(app, world, group, solid, finish) {
         update(next, online) {
             board = next;
             status = board ? "Every handle on the midway" : online === false ? "Leaderboard offline · play on, scores are saved here" : "Connecting to the leaderboard…";
+            // A slide in progress restarts from the hold on the new pages.
+            clock = Math.min(clock, HOLD - .01);
             build();
-            // Mid-slide, the next frame of the slide picks up the new pages.
-            if (clock < HOLD) { compose(0); texture.upload(); }
         },
-        destroy() { app.off("update", tick); root.destroy(); material.destroy(); texture.destroy(); wood.destroy(); brass.destroy(); }
+        destroy() {
+            app.off("update", tick); root.destroy(); wood.destroy(); brass.destroy();
+            for (const m of [faceMaterial, stripMat, ...pageMats]) m.destroy();
+            texture.destroy();
+            for (const p of [...pages, ...strips]) p.tex.destroy();
+        }
     };
+}
+// The face's look: the canvas lights itself (emissive) and also takes the footlight.
+function lit(texture) {
+    const material = new StandardMaterial();
+    material.diffuseMap = material.emissiveMap = texture;
+    material.emissive.set(.9, .9, .9);
+    material.update();
+    return material;
 }

@@ -4,6 +4,7 @@ import layout from "./critter-layout.json" with { type: "json" };
 import { ticketsFor, critterScore, CRITTER_BULL_BONUS } from "./stats.mjs";
 import { upTime } from "./critter-timing.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
+import { batchStatic } from "./static-batch.js";
 
 // North row, west end (swapped with Basket Case 2026-12-07): the deep booth runs back to z -18.9, clear of the next row south.
 export const critterX = -36.3;   // 0.3 m west of the old Basket Case spot so the east wall clears the Sky Pop prize stand (x -31)
@@ -67,6 +68,8 @@ export function mountCritters(app, world, group, fetchModel, audio, solid, finis
                     if (/^(Cover |Growth rings|Rock moss|Burrow lips|Pine trunks|Fir boughs|Bar top carcass|Bartop unique|Bar moulded walnut edge|Front boards|Trail footbridge|Bridge railing|Bridge uprights|Painted creek)/.test(name))
                         for (const mi of r.meshInstances) surfaces.push(surface(mi,null));
                 }
+                // The woodland set never moves; the pop-up critters and the winner plush do.
+                batchStatic(app, "Critter static", [model], e => targets.some(t => t.node === e) || award.includes(e));
                 attract();
                 resolve();
             } catch (err) { reject(err); }

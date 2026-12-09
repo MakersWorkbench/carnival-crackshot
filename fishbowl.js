@@ -5,6 +5,7 @@
 import { Asset, BLEND_ADDITIVEALPHA, BLEND_NONE, BLEND_NORMAL, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3 } from "playcanvas";
 import modelUrl from "./models/fishbowl.glb?url";
 import { ticketsFor } from "./stats.mjs";
+import { batchStatic } from "./static-batch.js";
 import { LAYOUT, aimPoint, createToss } from "./fish-toss.mjs";
 
 const ROUND = 60;
@@ -36,6 +37,8 @@ export function mountFishbowl(app, world, group, fetchModel, audio) {
                 const m = mi.material;
                 if (/glass/i.test(m.name) && m.blendType !== BLEND_NONE) { m.depthWrite = false; m.update(); }
             }
+            // The booth never moves; the win plush pops up, so it stays single. Glass bowls stay single (blended).
+            batchStatic(app, "Fishy static", [model], e => e === award);
             makeTimer();
             resolve();
         });

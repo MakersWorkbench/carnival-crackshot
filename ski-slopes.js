@@ -12,6 +12,7 @@
 // z from the booth front into it); the camera and the cursor convert to booth metres.
 import { Asset, Color, Quat, Vec3 } from "playcanvas";
 import { SkiStroke } from "./ski-stroke.mjs";
+import { batchStatic } from "./static-batch.js";
 import skiUrl from "./models/ski-slopes.glb?url";
 import alleysUrl from "./models/skee-alleys.glb?url";
 import ballsUrl from "./models/skee-balls.glb?url";
@@ -56,7 +57,8 @@ export function mountSkiSlopes(app, world, group, solid, finish, fetchModel, aud
     let balls = [], protoBalls = null;
     const loaded = Promise.all([container(skiUrl, "ski-slopes.glb"), container(alleysUrl, "skee-alleys.glb"), container(ballsUrl, "skee-balls.glb")])
         .then(([shell, alleys, kit]) => {
-            root.addChild(shell.instantiateRenderEntity()); machines.addChild(alleys.instantiateRenderEntity());
+            const shellModel = shell.instantiateRenderEntity(), alleyModel = alleys.instantiateRenderEntity();
+            root.addChild(shellModel); machines.addChild(alleyModel);
             protoBalls = kit.instantiateRenderEntity();
             for (const kind of ["burl", "tan"]) {
                 const proto = protoBalls.findByName("Skee ball " + kind);
@@ -66,6 +68,8 @@ export function mountSkiSlopes(app, world, group, solid, finish, fetchModel, aud
                 }
             }
             balls = sets[setFor(lane)];
+            // Shell and alleys never move (the balls are separate clones): merge them into a few draws.
+            batchStatic(app, "Ski Slopes static", [shellModel, alleyModel]);
         });
     const setFor = alley => Math.round(Math.abs(alley)) % 2 === 0 ? "tan" : "burl";
     // Lamps in the cabinet hoods over each lane and target: the varnished lane picks up their

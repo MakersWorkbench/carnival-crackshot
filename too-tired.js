@@ -1,6 +1,6 @@
 import { Asset, Vec3 } from "playcanvas";
 import modelUrl from "./models/too-tired.glb?url";
-import { STADIUM as S, LANES, swing, advance, launch, reward } from "./football-pass.mjs";
+import { STADIUM as S, WALK_SHIFT, WALK_FAR, LANES, swing, advance, launch, reward } from "./football-pass.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
 
 export function mountTooTired(app, world, group, solid, paint, fetchModel, audio) {
@@ -13,12 +13,13 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
     const clock=mountFlipClock(app,clockMount,group,solid,paint,brass,{at:[0,0,0],scale:.6,housing:"#182738",name:"Play clock"});
     const rigs=[], pool=[];
     const asset=new Asset("BadYear Stadium","container",{url:modelUrl,filename:"too-tired.glb"});
+    let shellModel;
     const loaded=fetchModel(modelUrl).then(url=>new Promise((resolve,reject)=>{
         asset.file={url,filename:"too-tired.glb"};
         asset.once("error",reject);
         asset.once("load",()=>{
             const model=asset.resource.instantiateRenderEntity();
-            shell.addChild(model);
+            shell.addChild(model); shellModel=model;
             // gltfpack moves each template's mesh onto an unnamed child (it carries the dequantisation transform),
             // so take the named node itself, with whatever is under it, and never a template inside another one.
             const named=model.find(e=>e.name.includes("template"));
@@ -37,10 +38,39 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
                 const e=group(root,"Spiral pass "+(i+1)); attach(e,/Pass template/); e.enabled=false; pool.push(e);
             }
             for(const e of templates)e.enabled=false;
+            holdWalk(model);
             resolve();
         });
         app.assets.add(asset);app.assets.load(asset);
     }));
+    // The GLB also carries the Stadium Walk's end fences, promenade lamps and the passage sign, authored around the old
+    // booth origin. The back row moved WALK_SHIFT toward the walk on 2026-12-09, so the walk pieces are put back where
+    // they stood. The lamps and end fences are rebuilt here from the model's own materials (build.py, "the promenade"): the
+    // near lamp row follows the booths, the far row and the fences' far ends follow the far deck out WALK_FAR.
+    function holdWalk(model) {
+        for (const name of ["Passage sign posts","Passage wayfinding sign","STADIUM WALK","BADYEAR STADIUM"])
+            for (const e of model.find(e=>e.name===name)) { const p=e.getPosition(); e.setPosition(p.x,p.y,p.z-WALK_SHIFT); }
+        const mat=name=>{const e=model.findByName(name); if(!e)return null; e.enabled=false; return e.render?.meshInstances[0]?.material ?? e.findComponent("render")?.meshInstances[0]?.material;};
+        const iron=mat("Promenade lamp standard"), patina=mat("Promenade brass footing"), glass=mat("Promenade lanterns");
+        if(!iron||!patina||!glass) return;
+        // The end fences span the widened walk: near deck edge 39.02+WALK_SHIFT to far 53.58+WALK_FAR.
+        const oak=mat("End fence posts"), edge=mat("End fence rails");
+        if (oak && edge) {
+            const fences=group(root,"Stadium Walk end fences"), z0=39.02+WALK_SHIFT, z1=53.58+WALK_FAR;
+            for (const x of [-45.38,38.37]) {
+                for (let i=0; i<9; i++) solid(fences,"End fence post","box",oak,[x,.62,z0+i*(z1-z0)/8],[.13,1.25,.13]);
+                for (const y of [.42,.94]) solid(fences,"End fence rail","box",edge,[x,y,(z0+z1)/2],[.09,.13,z1-z0+.09]);
+            }
+        }
+        const walk=group(root,"Promenade lamps");
+        for (let x=-44; x<38; x+=8) for (const [z,row] of [[39.2+WALK_SHIFT,"front"],[54.1+WALK_FAR,"far"]]) {
+            if (row==="front" && x>23) continue;
+            const lamp=group(walk,"Promenade lamp "+row); lamp.setLocalPosition(x,0,z);
+            solid(lamp,"Promenade lamp standard","box",iron,[0,2.15,0],[.1,4.3,.1]);
+            solid(lamp,"Promenade brass footing","box",patina,[0,.18,0],[.25,.36,.25]);
+            solid(lamp,"Promenade lantern","sphere",glass,[0,4.4,0],[.3,.3,.3]);
+        }
+    }
     let state="idle", time=0, left=60, charging=false, power=0, reload=0, lane=1, hits=0, thrown=0, message="", shots=[];
     const eye=new Vec3(),look=new Vec3();
     function pick(px){
@@ -53,7 +83,7 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         for(const e of pool)e.enabled=false;
         clock.show(60);
     }
-    return {id:"football",title:"Too Tired",x:S.x,counterZ:S.counterZ,reach:4.88,loaded,eye,look,fov:39,pick,
+    return {id:"football",shellModel:()=>shellModel,title:"Too Tired",x:S.x,counterZ:S.counterZ,reach:4.88,loaded,eye,look,fov:39,pick,
         get standX(){return LANES[lane];},leave,
         start(){leave();state="playing";audio.sfx("roundStart");},
         charge(){if(state==="playing"&&left>0&&reload<=0){charging=true;power=0;}},

@@ -14,6 +14,7 @@
 import { Asset, Color, Entity, Quat, StandardMaterial, Vec3 } from "playcanvas";
 import url from "./models/beaver.glb?url";
 import { ticketsFor } from "./stats.mjs";
+import { batchStatic } from "./static-batch.js";
 
 const ROUND = 60000;
 const DECK_Y = 1.0, STUMP_TOP = 1.075, HIDE = .62;
@@ -122,6 +123,8 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
             mallet = model.findByName("Player mallet");
             malletRest = mallet.getLocalPosition().clone();
             malletRestRot = mallet.getLocalRotation().clone();
+            // The cabinet never moves; the pop-up lifts and the mallet do, so they stay single.
+            batchStatic(app, "Beaver static", [model], e => e === mallet || holes.some(h => h.lift === e));
             idlePose();
             resolve();
         });

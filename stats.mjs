@@ -8,7 +8,7 @@
 
 import { prizes as footballPrizes } from "./football-pass.mjs";
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts"];
 export const TOP_SIZE = 10;
 
 // Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
@@ -30,7 +30,12 @@ export const formats = {
 // is skipped, so "fewest BBs for a clear" ignores rounds that were not clears.
 const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt });
 
+const dartRounds=[1,2,3,4,5];
 export const GAMES = {
+    targetdarts:{name:"Target Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
+        limits:{hits:15,thrown:15,bulls:15,...Object.fromEntries(dartRounds.flatMap(n=>[["round"+n,180],["dart"+n,60]]))},
+        metrics:[m("hits","Most scoring darts","max","hits"),m("bulls","Most bullseyes","max","bulls"),...dartRounds.map(n=>m("round"+n,"Round "+n+" high score","max","round"+n))],
+        round:[["Bullseyes","bulls","int"],["Scoring darts","hits","int"],...dartRounds.flatMap(n=>[["Round "+n,"round"+n,"int"],["Best dart, round "+n,"dart"+n,"int"]])]},
     football:{name:"Too Tired",scoreMax:110,ticketsMax:10,minSeconds:55,limits:{hits:110,thrown:110,lane:2},
         metrics:[m("hits","Most complete passes","max","hits")],round:[["Completions","hits","int"],["Pass attempts","thrown","int"],["Prize","prize","text"]]},
     beaver:{name:"Beat-A-Beaver",scoreMax:4000,ticketsMax:10,minSeconds:55,limits:{hits:400,thrown:400},metrics:[m("hits","Most beavers","max","hits")],round:[["Beavers","hits","int"],["Swings","thrown","int"],["Prize","prize","text"]]},
@@ -190,6 +195,12 @@ function consistent(game, score, st) {
     switch (game) {
         case "ski": return st.thrown===9 && Number.isInteger(st.hits) && score%10===0 && score>=10*st.hits && score<=100*st.hits;
         case "beaver": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===10*st.hits;
+        case "targetdarts":
+            return st.thrown===15 && Number.isInteger(st.hits) && Number.isInteger(st.bulls) && st.bulls<=st.hits
+                && score>=50*st.bulls+st.hits-st.bulls && score<=50*st.bulls+60*(st.hits-st.bulls)
+                && dartRounds.every(n=>Number.isInteger(st["round"+n]) && Number.isInteger(st["dart"+n])
+                    && st["dart"+n]<=st["round"+n] && st["round"+n]<=3*st["dart"+n])
+                && score===dartRounds.reduce((sum,n)=>sum+st["round"+n],0);
         case "football": return Number.isInteger(st.lane) && Number.isInteger(st.thrown) && st.hits===score && st.hits<=st.thrown;
         case "hoops": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===100*st.hits;
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;

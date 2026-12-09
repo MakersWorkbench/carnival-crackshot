@@ -263,6 +263,10 @@ const SOUNDS = {
         const end = v.settleTaps(t, 9, .13, .09 + .08 * o.vel, tap);
         v.osc(t, "triangle", 420, 1100, .015, end - t, .15);
     },
+    plateBreak(v,t,o) {
+        v.hiss(t,{f:3200,q:.8,peak:.32,decay:.07});
+        for(let i=0;i<7;i++)v.glass(t+i*.023, (960+i*347)*o.p,.16/(1+i*.22),.13+i*.016);
+    },
     glassTink(v, t, o) { v.glass(t, rnd(1900, 2500) * o.p, .08 + .17 * o.vel, .14 + .1 * o.vel); v.hiss(t, {f: 2300, q: 1, peak: .04, decay: .03}); },
     glassTonk(v, t, o) { v.glass(t, rnd(1100, 1500) * o.p, .1 + .2 * o.vel, .2); v.thud(t, 260, .06 + .08 * o.vel, .05); },
     glassClink(v, t, o) { v.glass(t, rnd(1500, 2600), .03 + .09 * o.vel, .12); },

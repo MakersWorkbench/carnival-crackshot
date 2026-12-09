@@ -17,6 +17,7 @@ import ballUrl from "./models/basketball.glb?url";
 import { SPORTS, SPORTS_Z, HOOPS as H, STEP, launch, stepBall, greenWindow, hoopAngle, sportsPrize, HOOP_ROUND } from "./sports-round.mjs";
 import { ticketsFor } from "./stats.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
+import { batchStatic } from "./static-batch.js";
 
 const R = H.ball.r, RIM = H.rim, BALLS = H.ball.count;
 const FILL = 1.05;                  // seconds for the meter to run from empty to full
@@ -44,9 +45,11 @@ export function mountHoopin(app, world, group, solid, paint, fetchModel, audio) 
     let protoBall = null;
     const loaded = Promise.all([container(shellUrl, "hoopin.glb"), container(courtUrl, "hoopin-court.glb"), container(ballUrl, "basketball.glb")])
         .then(([shell, court, kit]) => {
-            root.addChild(shell.instantiateRenderEntity());
+            const s = shell.instantiateRenderEntity(); root.addChild(s);
             const c = court.instantiateRenderEntity(); root.addChild(c);
             H.hoops.forEach((_, i) => { rims[i] = c.findByName("Hoop rim " + i); nets[i] = c.findByName("Hoop net " + i); });
+            // Everything but the rims and nets (which kick and jolt) is merged into a few draws.
+            batchStatic(app, "Hoopin static", [s, c], e => rims.includes(e) || nets.includes(e));
             protoBall = kit.instantiateRenderEntity();
             const proto = protoBall.findByName("Basketball") ?? protoBall;
             for (let i = 0; i < BALLS; i++) {

@@ -1,4 +1,10 @@
-export const STADIUM = { x:30.2, z:35.32, counterZ:39.87, targetZ:29.62, pivotY:3.9, length:1.95 };
+// The rear avenue's booth origin. Moved +2.2 m in z on 2026-12-09 (was 35.32) so every back-row booth clears the
+// front-row booth behind it by at least 2 ft; the Stadium Walk fences, far lamps and passage sign stay put (too-tired.js).
+export const WALK_SHIFT = 2.2;
+// The walk's far deck (and the carousel, big top and trees behind it) moved this far out the same day, widening the
+// straw for a coin game in the middle (scripts/stadium-widen.mjs baked it into midway.glb).
+export const WALK_FAR = 4.8;
+export const STADIUM = { x:30.2, z:37.52, counterZ:42.07, targetZ:31.82, pivotY:3.9, length:1.95 };
 export const LANES = [-3,0,3].map(offset => STADIUM.x + offset);
 export const HELMETS = ["Cardinal", "Gold", "Sapphire"];
 export function prizes(hits, lane) {

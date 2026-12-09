@@ -1,5 +1,6 @@
 import layout from "./bottle-layout.json";
 import {ringPrize} from "./stats.mjs";
+import { batchStatic } from "./static-batch.js";
 import {Asset, BLEND_NONE, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3} from "playcanvas";
 import pegUrl from "./models/peg-rings.glb?url";
 import bottleUrl from "./models/bottle-rings.glb?url";
@@ -42,6 +43,9 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
             if(soda)for(const r of root.findComponents("render"))for(const mi of r.meshInstances){const m=mi.material;
                 if(/Brown bonus/i.test(m.name)){m.blendType=BLEND_NONE;m.opacity=1;m.depthWrite=true;m.update();}   // dark amber glass drawn opaque, so the clear bottles always blend over it
                 else if(/glass/i.test(m.name)){m.depthWrite=false;m.update();}}
+            // The booth never moves (the turning bottles were reparented out above). The toss ring is
+            // cloned for every throw, and a clone keeps its batch group, so it stays out.
+            batchStatic(app,id+" rings static",[model],e=>e===template);
             if(!soda)makeTimer();
             resolve();
         });app.assets.add(asset);app.assets.load(asset);
