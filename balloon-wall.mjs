@@ -25,6 +25,15 @@ export const gap = (a, b) => Math.hypot((a.x - b.x) / ((a.width + b.width) / 2),
 export function layout(seed = 20261203) {
     const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     const out = [];
+    // Placed balloons by grid cell, so each try is checked only against its neighbours. Two balloons can
+    // be closer than gap 1.02 only within 0.51 m across and 0.6 m up, so a 0.6 m cell needs one ring.
+    const CELL = .6, cells = new Map(), key = (i, j) => i * 4096 + j;
+    const near = b => {
+        const ci = Math.floor(b.x / CELL), cj = Math.floor(b.y / CELL);
+        for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++)
+            for (const o of cells.get(key(i, j)) || []) if (gap(o, b) < 1.02) return true;
+        return false;
+    };
     let misses = 0;
     while (misses < 40) {
         const roll = random(), size = roll < .42 ? 0 : roll < .76 ? 1 : 2, width = widths[size];
@@ -32,10 +41,14 @@ export function layout(seed = 20261203) {
         for (let i = 0; i < 900; i++) {
             const x = (random() * 2 - 1) * (board.halfWidth - width / 2), y = board.bottom + width * .62 + random() * (board.top - board.bottom - width * 1.2);
             const b = { x, y, size, width };
-            if (!fits(x, y, width) || out.some(o => gap(o, b) < 1.02)) continue;
+            if (!fits(x, y, width) || near(b)) continue;
             if (!best || y + random() * .12 < best.y) best = b;
         }
-        if (best) { out.push(best); misses = 0; } else misses++;
+        if (best) {
+            out.push(best); misses = 0;
+            const k = key(Math.floor(best.x / CELL), Math.floor(best.y / CELL));
+            cells.has(k) ? cells.get(k).push(best) : cells.set(k, [best]);
+        } else misses++;
     }
     return out;
 }

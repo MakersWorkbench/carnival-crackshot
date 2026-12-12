@@ -60,7 +60,7 @@ button:focus-visible{outline:3px solid white}
 #power .rest{position:absolute;top:0;bottom:0;right:0;background:#1d1210d9}
 #power .sweet{position:absolute;top:-2px;bottom:-2px;left:78%;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 4px #fff}
 /* How-to-play card: a lit marquee frame around a circus playbill. */
-#card{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at center,#1a0c0a66 0,#0b0504c4 75%);animation:fade .25s ease-out}
+#card{position:absolute;inset:0;z-index:11;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at center,#1a0c0a66 0,#0b0504c4 75%);animation:fade .25s ease-out}
 .marquee{position:relative;width:min(560px,92vw);padding:20px;border-radius:22px;
   background:linear-gradient(#8e2a22,#5b1714);
   box-shadow:0 0 0 3px #d9a64e,0 0 0 7px #3b1310,0 0 0 9px #d9a64e,0 18px 50px #000c,0 0 70px #ff9b3a55}
@@ -136,6 +136,11 @@ button:focus-visible{outline:3px solid white}
 #card-ok:hover{filter:brightness(1.1)}
 #card-ok:disabled{filter:saturate(.35) brightness(.9);cursor:progress;transform:none}
 #card-ok:active{transform:translateY(2px);box-shadow:0 2px 0 #4a120c,0 0 0 4px #b8893e}
+/* While the carnival downloads, the welcome card sits over the loading art and its OK button is the
+   count: the lit part fills as the booths arrive, and it opens the midway at 100%. */
+#card-ok.loading{min-width:min(360px,80vw);font-variant-numeric:tabular-nums;filter:none;cursor:progress;transform:none;
+  background:linear-gradient(90deg,#e0533b,#c0402d var(--load,0%),#4a1d17 var(--load,0%)),#4a1d17;color:#ffeccb}
+#loader.carded .loader-sign,#loader.carded .loader-plaque{visibility:hidden}
 .fine{margin:10px 0 0;font:italic 12px Georgia,serif;color:#7a5a44}
 /* Walk-up prompt: a ticket that pops up over the booth you are standing at. */
 #walkup{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);text-align:center;padding:10px 26px 12px;border-radius:10px;

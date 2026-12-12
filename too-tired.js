@@ -48,8 +48,9 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
     // they stood. The lamps and end fences are rebuilt here from the model's own materials (build.py, "the promenade"): the
     // near lamp row follows the booths, the far row and the fences' far ends follow the far deck out WALK_FAR.
     function holdWalk(model) {
-        for (const name of ["Passage sign posts","Passage wayfinding sign","STADIUM WALK","BADYEAR STADIUM"])
-            for (const e of model.find(e=>e.name===name)) { const p=e.getPosition(); e.setPosition(p.x,p.y,p.z-WALK_SHIFT); }
+        // The two directional banners now live on the passage end posts.
+        for(const name of ["Passage sign posts","Passage wayfinding sign","STADIUM WALK","BADYEAR STADIUM"])
+            for(const e of model.find(e=>e.name===name))e.enabled=false;
         const mat=name=>{const e=model.findByName(name); if(!e)return null; e.enabled=false; return e.render?.meshInstances[0]?.material ?? e.findComponent("render")?.meshInstances[0]?.material;};
         const iron=mat("Promenade lamp standard"), patina=mat("Promenade brass footing"), glass=mat("Promenade lanterns");
         if(!iron||!patina||!glass) return;
@@ -64,8 +65,8 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         }
         const walk=group(root,"Promenade lamps");
         for (let x=-44; x<38; x+=8) for (const [z,row] of [[39.2+WALK_SHIFT,"front"],[54.1+WALK_FAR,"far"]]) {
-            if (row==="front" && x>23) continue;
-            if (row==="front" && Math.abs(x-5.7)<5.4) continue;   // Frog Bog's counter stands where this lamp was; its towers and floods light the walk there
+            if (row==="front" && x<=-4 && import.meta.env.VITE_RELEASE_PREVIEW!=="1") continue; // New shops light their own counters.
+            if (row==="front" && x>=4) continue; // The shops light this stretch.
             if (row==="far" && x<=-4 && import.meta.env.VITE_RELEASE_PREVIEW!=="1") continue;
             const lamp=group(walk,"Promenade lamp "+row); lamp.setLocalPosition(x,0,z);
             solid(lamp,"Promenade lamp standard","box",iron,[0,2.15,0],[.1,4.3,.1]);

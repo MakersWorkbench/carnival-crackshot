@@ -1,4 +1,4 @@
-// Patty's Pub: the Dapper Darts booth (id targetdarts) dressed as an old-world public house in green and white.
+// Paddy's Pub: the Dapper Darts booth (id targetdarts) dressed as an old-world public house in green and white.
 // Everything here is parented to the booth root (booth-local metres: +z toward the walk, counter top y .88,
 // rear wall inner face z -7.205, side wall inner faces x ±4.785). Small parts are merged per material,
 // so the hundreds of prizes, bottles and bulbs cost a few dozen draw calls.
@@ -14,7 +14,7 @@ import pubModelUrl from "./models/darts-pub.glb?url";
 const W = 4.735, BACK = -7.205, FRONT = 3.95, COUNTER_BACK = 2.94, TOP = .88;
 const ceil = z => 4.87 + (FRONT - z) * .08;
 
-function mulberry(a) {
+export function mulberry(a) {
     return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
@@ -35,7 +35,7 @@ function shape(type) {
     return SHAPES[type] = { p: g.positions, n: g.normals, uv: g.uvs, i: g.indices };
 }
 // Which way the engine's own UVs run, so canvas art on our quads reads the same way it does on a box face.
-const UVS = (() => {
+export const UVS = (() => {
     const g = shape("box");
     let top = 1, left = 0;
     for (let k = 0; k < g.p.length / 3; k++) if (g.n[k*3+2] > .9) {
@@ -45,7 +45,7 @@ const UVS = (() => {
     return { top, bottom: 1 - top, left, right: 1 - left };
 })();
 
-class Kit {
+export class Kit {
     constructor() { this.parts = new Map(); this.frame = null; }
     list(mat) { let l = this.parts.get(mat); if (!l) this.parts.set(mat, l = []); return l; }
     add(mat, type, pos, size, euler = [0,0,0]) {
@@ -136,7 +136,7 @@ function lampSpots(alpha, cw, ch, s, lampR, spacing) {
 
 export function dressPub(app, root, { flight, fetchModel }) {
     const device = app.graphicsDevice, mats = [], texs = [], meshes = [], kit = new Kit(), glow = new Kit();
-    const pub = new Entity("Patty's Pub dressing"); root.addChild(pub);
+    const pub = new Entity("Paddy's Pub dressing"); root.addChild(pub);
     const rng = mulberry(1891);
     function mat(name, hex, o = {}) {
         const m = new StandardMaterial(); m.name = "Pub " + name; m.diffuse.fromString(hex); m.gloss = o.gloss ?? .35;
@@ -149,9 +149,10 @@ export function dressPub(app, root, { flight, fetchModel }) {
         m.cull = CULLFACE_NONE;
         m.update(); mats.push(m); return m;
     }
-    function canvas(name, w, h, draw, repeat = false) {
+    // read: the pixels are read back, so keep the canvas on the CPU (a GPU canvas stalls on readback).
+    function canvas(name, w, h, draw, repeat = false, read = false) {
         const c = document.createElement("canvas"); c.width = w; c.height = h;
-        const ctx = c.getContext("2d"); ctx.save(); draw(ctx, w, h); ctx.restore();
+        const ctx = c.getContext("2d", { willReadFrequently: read }); ctx.save(); draw(ctx, w, h); ctx.restore();
         const address = repeat ? ADDRESS_REPEAT : ADDRESS_CLAMP_TO_EDGE;
         const tex = new Texture(device, { name, srgb: true, anisotropy: 8, addressU: address, addressV: address });
         tex.setSource(c); texs.push(tex);
@@ -380,9 +381,9 @@ export function dressPub(app, root, { flight, fetchModel }) {
         }
         ctx.fillStyle = "#5c93a3"; ctx.fillRect(40, 345, w - 80, 26);
     }));
-    framed("Mirror Patty's", [-W + .03, py, -6.0], L, .62, .7, (ctx, w, h) => {
+    framed("Mirror Paddy's", [-W + .03, py, -6.0], L, .62, .7, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#8d9a9c"); g.addColorStop(.5, "#c9d2d2"); g.addColorStop(1, "#7b8789"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#d9b25a"; ctx.textAlign = "center"; ctx.font = "italic bold 92px Georgia"; ctx.fillText("Patty's", w/2, h * .42);
+        ctx.fillStyle = "#d9b25a"; ctx.textAlign = "center"; ctx.font = "italic bold 92px Georgia"; ctx.fillText("Paddy's", w/2, h * .42);
         ctx.font = "bold 34px Georgia"; ctx.fillText("FINE ALES · STOUT", w/2, h * .58); ctx.fillText("& GOOD COMPANY", w/2, h * .68);
     }, true);
     framed("Poster Too Tired", [W - .03, py, 1.7], R, .52, .7, poster("TOO TIRED", "BadYear Stadium", "#1d3557", "#f1e2b0", (ctx, w) => {
@@ -414,7 +415,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
             ["XII","I","II","III","IIII","V","VI","VII","VIII","IX","X","XI"].forEach((t, i) => { const a = i * Math.PI / 6; ctx.fillText(t, w/2 + Math.sin(a) * 94, w/2 - Math.cos(a) * 94); });
             ctx.lineCap = "round"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(w/2, w/2); ctx.lineTo(w/2 + 40, w/2 - 30); ctx.stroke();
             ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w/2, w/2); ctx.lineTo(w/2 - 10, w/2 - 80); ctx.stroke();
-            ctx.font = "italic 16px Georgia"; ctx.fillText("Patty's", w/2, w/2 + 46);
+            ctx.font = "italic 16px Georgia"; ctx.fillText("Paddy's", w/2, w/2 + 46);
         });
         const m = mat("clock face", "#ffffff", { map: face.tex, alpha: face.tex, gloss: .6 });
         kit.place([W - .03, py, -.9], R, 1, () => {
@@ -436,7 +437,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     {
         const etch = canvas("Back-bar mirror lettering", 1024, 640, (ctx, w, h) => {
             ctx.fillStyle = "#e3bf68"; ctx.textAlign = "center";
-            ctx.font = "italic bold 150px Georgia"; ctx.fillText("Patty's", w/2, 250);
+            ctx.font = "italic bold 150px Georgia"; ctx.fillText("Paddy's", w/2, 250);
             ctx.font = "bold 58px Georgia"; ctx.fillText("ALES · STOUTS · SPIRITS", w/2, 360);
             ctx.lineWidth = 6; ctx.strokeStyle = "#e3bf68"; ctx.strokeRect(30, 30, w - 60, h - 60);
             ctx.font = "italic 44px Georgia"; ctx.fillText("Darts league every night", w/2, 470);
@@ -483,7 +484,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     const stations = [-3.45, -1.15, 1.15, 3.45];
     const card = canvas("Darts scorecard", 256, 340, (ctx, w, h) => {
         ctx.fillStyle = "#f7f2e2"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#1d5236"; ctx.fillRect(0, 0, w, 54);
-        ctx.fillStyle = "#f7f2e2"; ctx.textAlign = "center"; ctx.font = "bold 22px Georgia"; ctx.fillText("PATTY'S PUB", w/2, 24); ctx.font = "15px Georgia"; ctx.fillText("DARTS LEAGUE", w/2, 45);
+        ctx.fillStyle = "#f7f2e2"; ctx.textAlign = "center"; ctx.font = "bold 22px Georgia"; ctx.fillText("PADDY'S PUB", w/2, 24); ctx.font = "15px Georgia"; ctx.fillText("DARTS LEAGUE", w/2, 45);
         ctx.strokeStyle = "#7a8f80"; ctx.lineWidth = 2;
         for (let i = 0; i <= 8; i++) { ctx.beginPath(); ctx.moveTo(14, 70 + i * 32); ctx.lineTo(w - 14, 70 + i * 32); ctx.stroke(); }
         ctx.beginPath(); ctx.moveTo(w/2, 70); ctx.lineTo(w/2, 326); ctx.stroke();
@@ -501,7 +502,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     });
 
     // ---- The Blender model ----
-    const pubAsset = new Asset("Patty's Pub Blender dressing", "container", { url: pubModelUrl, filename: "darts-pub.glb" });
+    const pubAsset = new Asset("Paddy's Pub Blender dressing", "container", { url: pubModelUrl, filename: "darts-pub.glb" });
     let pubModel = null;
     const loaded = fetchModel ? fetchModel(pubModelUrl).then(url => new Promise((resolve, reject) => {
         pubAsset.file = { url, filename: "darts-pub.glb" };
@@ -547,9 +548,9 @@ export function dressPub(app, root, { flight, fetchModel }) {
         const face = canvas("Channel letters " + text, cw, ch, ctx => {
             setup(ctx); ctx.fillStyle = "#fbf3dc"; ctx.fillText(text, ox, oy);
             ctx.globalCompositeOperation = "source-atop"; ctx.lineWidth = 14; ctx.strokeStyle = "#c9993d"; ctx.strokeText(text, ox, oy);
-        });
+        }, false, true);
         const alpha = face.ctx.getImageData(0, 0, cw, ch).data;
-        const faceMat = mat("letter face " + text, "#ffffff", { map: face.tex, alpha: face.tex, emap: face.tex, emapLevel: .42, gloss: .55 });
+        const faceMat = mat("letter face " + text, "#ffffff", { map: face.tex, alpha: face.tex, emap: face.tex, emapLevel: 1.15, gloss: .55 });
         const giltMat = mat("letter returns " + text, "#b98d34", { alpha: face.tex, gloss: .6, metal: .7 });
         const hw = cw * s / 2, hh = ch * s / 2, quadAt = (m, zz) => kit.quad(m, [[cx - hw, cy - hh, zz], [cx + hw, cy - hh, zz], [cx + hw, cy + hh, zz], [cx - hw, cy + hh, zz]]);
         for (let zz = z; zz < z + depth - .001; zz += .011) quadAt(giltMat, zz);
@@ -562,8 +563,8 @@ export function dressPub(app, root, { flight, fetchModel }) {
         for (const [px, py] of lampSpots(alpha, cw, ch, s, lampR, spacing)) {
             let li = edges[0][1]; for (const [ex, i] of edges) if (ex <= px + 2) li = i;
             const x = cx + (px - cw / 2) * s, y = cy + (ch / 2 - py) * s;
-            glow.add(letterMats[li], "ball", [x, y, z + depth + lampR * .55], [lampR * 2, lampR * 2, lampR * 1.6]);
-            kit.add(C.collar, "cylinder", [x, y, z + depth + .004], [lampR * 2.7, .008, lampR * 2.7], [90, 0, 0]);
+            glow.add(letterMats[li], "ball", [x, y, z + depth + lampR * .65], [lampR * 2.5, lampR * 2.5, lampR * 2]);
+            kit.add(C.collar, "cylinder", [x, y, z + depth + .004], [lampR * 3.2, .008, lampR * 3.2], [90, 0, 0]);
             count++;
         }
         return { mats: letterMats.filter(Boolean), count };
@@ -572,7 +573,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
         const pts = [], run = (ax, ay, bx, by) => { const n = Math.round(Math.hypot(bx - ax, by - ay) / step); for (let i = 0; i < n; i++) pts.push([ax + (bx - ax) * i / n, ay + (by - ay) * i / n]); };
         run(x0, y0, x1, y0); run(x1, y0, x1, y1); run(x1, y1, x0, y1); run(x0, y1, x0, y0);
         pts.forEach(([x, y], i) => {
-            glow.add(chase[i % 3], "ball", [x, y, z + r * .6], [r * 2, r * 2, r * 1.6]);
+            glow.add(chase[i % 3], "ball", [x, y, z + r * .7], [r * 2.4, r * 2.4, r * 1.9]);
             kit.add(C.collar, "cylinder", [x, y, z + .004], [r * 2.8, .008, r * 2.8], [90, 0, 0]);
         });
         return pts.length;
@@ -587,14 +588,14 @@ export function dressPub(app, root, { flight, fetchModel }) {
     kit.add(C.deep, "box", [0, mcy, mz], [mw, mh, .12]);
     giltFrame(0, mcy, mz + .04, mw, mh);
     const board = canvas("Dapper Darts marquee board", 2048, 462, (ctx, w, h) => {
-        ctx.fillStyle = "#143a27"; ctx.fillRect(0, 0, w, h);
-        const g = ctx.createRadialGradient(w/2, h * .45, 40, w/2, h * .45, w * .55); g.addColorStop(0, "rgba(60,130,90,.35)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#1d5236"; ctx.fillRect(0, 0, w, h);
+        const g = ctx.createRadialGradient(w/2, h * .45, 40, w/2, h * .45, w * .55); g.addColorStop(0, "rgba(110,190,130,.45)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         ctx.strokeStyle = "#d4a84f"; ctx.lineWidth = 5; ctx.strokeRect(60, 58, w - 120, h - 116); ctx.lineWidth = 2; ctx.strokeRect(74, 72, w - 148, h - 144);
         ctx.fillStyle = "#f6dc94"; ctx.textAlign = "center"; ctx.font = "bold italic 54px Georgia";
-        ctx.fillText("~  Patty's Public House  ·  Est. 1891  ~", w/2, h - 96);
+        ctx.fillText("~  Paddy's Public House  ·  Est. 1891  ~", w/2, h - 96);
         for (const sx of [130, w - 130]) { for (const [dx, dy] of [[-14, 0], [14, 0], [0, -22]]) circle(ctx, sx + dx, h/2 + dy, 16, "#3b9a5c"); ctx.fillStyle = "#3b9a5c"; ctx.fillRect(sx - 3, h/2 + 8, 6, 26); }
     });
-    const boardMat = mat("marquee board face", "#ffffff", { map: board.tex, emap: board.tex, emapLevel: .45, gloss: .5 });
+    const boardMat = mat("marquee board face", "#ffffff", { map: board.tex, emap: board.tex, emapLevel: .75, gloss: .5 });
     kit.quad(boardMat, [[-mw/2, mcy - mh/2, mz + .061], [mw/2, mcy - mh/2, mz + .061], [mw/2, mcy + mh/2, mz + .061], [-mw/2, mcy + mh/2, mz + .061]]);
     const front = channelWord("DAPPER DARTS", { cx: 0, cy: mcy + .22, z: mz + .062, width: 8.7, height: 1.18, depth: .15, lampR: .037, spacing: .14 });
     chaseBorder(-mw/2 + .17, mw/2 - .17, mcy - mh/2 + .17, mcy + mh/2 - .17, mz + .062, .21, .036);
@@ -604,55 +605,40 @@ export function dressPub(app, root, { flight, fetchModel }) {
     for (const x of [-mw/2, mw/2, -1.3, 1.3]) kit.add(C.brass, "sphere", [x, mcy + mh/2 + (Math.abs(x) > 2 ? .1 : .48), mz], [.16, .16, .16]);
     chaseBorder(-1.15, 1.15, mcy + mh/2 + .1, mcy + mh/2 + .32, mz + .052, .19, .028);
 
-    // Patty's Pub sign high on the back wall.
+    // Paddy's Pub sign high on the back wall.
     const sw2 = 5.6, sh2 = 1.5, scy = 3.98, sz = BACK + .06;
     kit.add(C.deep, "box", [0, scy, sz], [sw2, sh2, .1]);
     giltFrame(0, scy, sz + .03, sw2, sh2, .07);
-    const back = channelWord("PATTY’S PUB", { cx: 0, cy: scy + .02, z: sz + .051, width: 4.75, height: .86, depth: .12, lampR: .03, spacing: .115 });
+    const back = channelWord("PADDY’S PUB", { cx: 0, cy: scy + .02, z: sz + .051, width: 4.75, height: .86, depth: .12, lampR: .03, spacing: .115 });
     chaseBorder(-sw2/2 + .13, sw2/2 - .13, scy - sh2/2 + .13, scy + sh2/2 - .13, sz + .051, .18, .028);
 
-    // ---- Outdoor prize stand on the left wall, facing the Frog Bog gap ----
-    {
-        const sx = -4.9, z0 = -2.55, z1 = 3.4, zc = (z0 + z1) / 2, len = z1 - z0;
-        kit.add(C.cream, "box", [sx - .025, 2.2, zc], [.05, 2.8, len]);
-        for (const [y, h] of [[.8, .06], [3.6, .06]]) kit.add(C.green, "box", [sx - .05, y, zc], [.03, h, len]);
-        for (const z of [z0, z1]) kit.add(C.green, "box", [sx - .05, 2.2, z], [.03, 2.86, .06]);
-        kit.add(C.green, "box", [sx - .3, .475, zc], [.5, .95, len]);
-        kit.add(C.green, "box", [sx - .65, .25, zc], [.3, .5, len]);
-        kit.add(C.cream, "box", [sx - .551, .7, zc], [.004, .06, len]); kit.add(C.cream, "box", [sx - .801, .3, zc], [.004, .06, len]);
-        for (const z of [z0 - .03, z1 + .03]) kit.add(C.cream, "box", [-5.82, 1.92, z], [.06, 3.84, .06]);
-        kit.quad(awning, [[-4.92, 3.98, z0 - .1], [-4.92, 3.98, z1 + .1], [-5.9, 3.74, z1 + .1], [-5.9, 3.74, z0 - .1]],
-            [[z0 / sw, 0], [z1 / sw, 0], [z1 / sw, 1], [z0 / sw, 1]]);
-        kit.add(C.green, "box", [-5.9, 3.66, zc], [.03, .18, len + .2]);
-        bunting([-5.92, 3.6, z0], [-5.92, 3.6, z1], .18, 18, .16, .2, -90);
-        for (const [hook, i0] of [[2.35, 0], [2.98, 4], [3.55, 7]]) {
-            kit.add(C.oak, "box", [sx - .07, hook + .02, zc], [.04, .04, len - .1]);
-            let i = i0; for (let z = z1 - .25; z > z0 + .2; z -= .42) prize(i++, [sx - .17, 0, z], -90, 1, hook);
+    // Oak prize cases above the bar ends, clear of the four dart lanes.
+    for (const side of [-1,1]) {
+        const x = side * 4.22;
+        kit.add(C.deep,"box",[x,2.61,3.005],[.8,2.56,.06]);
+        for (const dx of [-.38,.38]) {
+            kit.add(C.oak,"box",[x+dx,2.61,3.345],[.05,2.56,.66]);
+            kit.add(C.brass,"box",[x+dx,2.61,3.68],[.025,2.56,.02]);
         }
-        let i = 3;
-        for (let z = z1 - .25; z > z0 + .2; z -= .4) prize(i++, [sx - .3, .95, z], -90, 1.2);
-        for (let z = z1 - .45; z > z0 + .2; z -= .4) prize(i++, [sx - .65, .5, z], -90, 1.25);
-        const sign = canvas("Prize stand sign", 512, 180, (ctx, w, h) => {
-            ctx.fillStyle = "#143a27"; ctx.fillRect(0, 0, w, h); ctx.strokeStyle = "#d4a84f"; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
-            ctx.fillStyle = "#f1e6c6"; ctx.textAlign = "center"; ctx.font = "bold 92px Georgia"; ctx.fillText("PRIZES", w/2, 118);
-            ctx.font = "italic 28px Georgia"; ctx.fillText("Win a pint-sized pal", w/2, 158);
-        });
-        const signMat = mat("prize sign", "#ffffff", { map: sign.tex, emap: sign.tex, emapLevel: .3 });
-        kit.add(C.deep, "box", [-5.4, 4.2, z1 + .05], [1.0, .38, .05]);
-        kit.quad(signMat, [[-5.88, 4.03, z1 + .08], [-4.92, 4.03, z1 + .08], [-4.92, 4.37, z1 + .08], [-5.88, 4.37, z1 + .08]]);
-        light("Prize stand light", [-6.25, 3.1, .5], 4.6, 1.3);
+        for (const [i,y] of [1.35,2.19,3.03,3.87].entries()) {
+            kit.add(C.green,"box",[x,y,3.35],[.82,.075,.71]);
+            kit.add(C.brass,"box",[x,y,3.71],[.82,.022,.02]);
+            if (i<3) prize((side<0?[0,2,5]:[3,4,1])[i],[x,y+.04,3.39],-side*8,1.55);
+            else for(let k=0;k<5;k++) glow.add(chase[k%3],"ball",[x+(k-2)*.15,y,3.74],[.06,.06,.06]);
+        }
+        light("Prize case "+side,[x,2.72,4.98],3.45,1.4);
     }
 
     // ---- Lights ----
-    light("Marquee wash left", [-3, 6.3, 6.9], 5.2, 1.1);
-    light("Marquee wash right", [3, 6.3, 6.9], 5.2, 1.1);
+    light("Marquee wash left", [-3, 6.3, 6.9], 5.6, 1.7);
+    light("Marquee wash right", [3, 6.3, 6.9], 5.6, 1.7);
     light("Counter light left", [-2.3, 2.5, 3.2], 3.2, .95);
     light("Counter light right", [2.3, 2.5, 3.2], 3.2, .95);
     light("Back bar wash left", [-3.1, 2.0, -5.6], 4.2, 1.1);
     light("Back bar wash right", [3.1, 2.0, -5.6], 4.2, 1.1);
     light("Floor wash", [0, 2.2, -1.6], 7.5, 1.15);
     light("Floor wash front", [0, 2.2, 1.8], 5.5, .8);
-    light("Patty's sign glow", [0, 4.0, -6.2], 3.2, .8, [1, .86, .62]);
+    light("Paddy's sign glow", [0, 4.0, -6.2], 4.2, 1.7, [1, .86, .62]);
 
     kit.build(device, pub, "Pub", meshes);
     glow.build(device, pub, "Pub bulbs", meshes);
@@ -663,17 +649,17 @@ export function dressPub(app, root, { flight, fetchModel }) {
     const set = (m, v) => { if (Math.abs(m.emissiveIntensity - v) > .01) { m.emissiveIntensity = v; m.update(); } };
     const update = dt => {
         time += dt;
-        if (steady?.matches) { for (const m of [...chase, ...front.mats, ...back.mats]) set(m, 2.4); return; }
-        chase.forEach((m, i) => { const w = .5 + .5 * Math.cos(2 * Math.PI * (i / 3 - time / .9)); set(m, .45 + 3.4 * w * w); });
+        if (steady?.matches) { for (const m of [...chase, ...front.mats, ...back.mats]) set(m, 4.2); return; }
+        chase.forEach((m, i) => { const w = .5 + .5 * Math.cos(2 * Math.PI * (i / 3 - time / .9)); set(m, .8 + 4.1 * w * w); });
         const cycle = 10, t = time % cycle, n = front.mats.length;
         front.mats.forEach((m, i) => {
             let on;
             if (t < 6.8) on = Math.max(0, Math.min(1, (t - i * .2) / .12));
-            else if (t < 8.6) on = Math.floor((t - 6.8) / .3) % 2 ? .1 : 1;
-            else on = t < 9.2 ? 0 : Math.min(1, (t - 9.2) / .2) * (i === n - 1 ? 1 : 1);
-            set(m, .3 + 2.6 * on);
+            else if (t < 8.6) on = Math.floor((t - 6.8) / .3) % 2 ? .35 : 1;
+            else on = t < 9.2 ? .25 : .25 + .75 * Math.min(1, (t - 9.2) / .2);
+            set(m, 1.1 + 3.8 * on);
         });
-        back.mats.forEach((m, i) => set(m, 2.1 + .55 * Math.sin(time * 2.2 - i * .75)));
+        back.mats.forEach((m, i) => set(m, 3.9 + .9 * Math.sin(time * 2.2 - i * .75)));
     };
     app.on("update", update);
     return {

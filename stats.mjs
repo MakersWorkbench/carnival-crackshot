@@ -8,7 +8,7 @@
 
 import { prizes as footballPrizes } from "./football-pass.mjs";
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "frogbog", "duckpin", "broadside", "axemarks", "soccerpunch"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside"];
 export const TOP_SIZE = 10;
 // Games that exist in the OpenGame release preview (Midway 1, Too Tired and Target Darts). Boards and the Hall of Fame list only these there.
 export const PREVIEW_GAMES = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts"];
@@ -35,11 +35,15 @@ const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt })
 
 const dartRounds=[1,2,3,4,5];
 export const GAMES = {
+    backroad:{name:"Backroad Plinking",scoreMax:100000,ticketsMax:0,minSeconds:0,limits:{hits:2000,thrown:2000},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
     frogbog:{name:"Frog Bog",scoreMax:500,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,bulls:10,tipped:10},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
     duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:30,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
     broadside:{name:"Broadside",scoreMax:2700,ticketsMax:27,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
     axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:15,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
+    dinedash:{name:"Dine & Dash",scoreMax:6,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
+    bombsaway:{name:"Bombs Away",scoreMax:250,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
+    griddarts:{name:"Pick 'N' Pierce",scoreMax:2500,ticketsMax:10,minSeconds:0,limits:{hits:25,thrown:25},metrics:[m("hits","Most scoring darts","max","hits")],round:[["Scoring darts","hits","int"],["Darts thrown","thrown","int"]]},
     targetdarts:{name:"Dapper Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
         limits:{hits:15,thrown:15,bulls:15,...Object.fromEntries(dartRounds.flatMap(n=>[["round"+n,180],["dart"+n,60]]))},
         metrics:[m("hits","Most scoring darts","max","hits"),m("bulls","Most bullseyes","max","bulls"),...dartRounds.map(n=>m("round"+n,"Round "+n+" high score","max","round"+n))],
@@ -177,6 +181,9 @@ export const BOTTLE_PRIZES = [
 ];
 export const ringPrize = (game, score, hits) => game === "peg" ? PEG_PRIZES.find(p => score >= p.score) || null : BOTTLE_PRIZES.find(p => hits >= p.hits) || null;
 export const basketPrize = kept => BASKET_PRIZES.find(p => kept >= p.kept) || null;
+export const DART_LEVELS = { targetdarts: [100, 175, 250], griddarts: [250, 500, 800] };
+function dartTickets(score, [easy, medium, hard]) { return score>=hard?10:score>=medium?4:score>=easy?2:0; }
+
 export function ticketsFor(game, score, stats = {}) {
     const { win, near } = TICKETS;
     switch (game) {
@@ -193,7 +200,12 @@ export function ticketsFor(game, score, stats = {}) {
         case "duckpin": case "broadside": return Math.floor(score/100);
         case "axemarks": return score>=17?15:score>=12?10:score>=6?4:0;
         case "soccerpunch": return score>=5?10:score>=2?4:0;
-        case "targetdarts": return score>=24?10:score>=18?4:0;
+        case "dinedash": return score>=3?10:score>=2?4:0;
+        case "bombsaway": return score>=100?10:score>=50?4:0;
+        // Easy / Medium / Hard: 2 / 4 / 10 tickets. Dapper Darts is 15 darts on a pub board (up to 900);
+        // Pick 'N' Pierce is 25 darts on the number wall (up to 2,500).
+        case "targetdarts": return dartTickets(score, DART_LEVELS.targetdarts);
+        case "griddarts": return dartTickets(score, DART_LEVELS.griddarts);
         case "football": return score>=20?win:score>=17?near:0;
         case "hoops": return score>=800?10:score>=500?4:0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
@@ -218,6 +230,10 @@ function consistent(game, score, st) {
         case "duckpin": return Number.isInteger(st.bowling)&&score===10*st.bowling&&Number.isInteger(st.thrown)&&st.thrown>=12&&st.bowling<=300-10*(st.thrown-12);
         case "broadside": return st.thrown===18&&Number.isInteger(st.hits)&&Number.isInteger(st.ships)&&st.hits>=3*st.ships&&st.hits<=3*st.ships+12&&(score-50*st.hits)%100===0&&score>=50*st.hits+100*st.ships&&score<=50*st.hits+300*st.ships;
         case "axemarks": case "soccerpunch": return st.thrown===(game==="axemarks"?5:3)&&Number.isInteger(st.hits)&&st.hits<=st.thrown&&score>=st.hits&&score<=st.hits*st.thrown;
+        case "dinedash": return st.thrown===3 && Number.isInteger(st.hits) && score>=st.hits && score<=2*st.hits;
+        case "bombsaway": if(st.thrown!==5)return false;
+        case "backroad": return Number.isInteger(st.hits)&&Number.isInteger(st.thrown)&&st.hits<=st.thrown&&score%5===0&&score>=5*st.hits&&score<=50*st.hits;
+        case "griddarts": return Number.isInteger(st.thrown) && st.hits<=st.thrown && Number.isInteger(st.hits) && score%5===0 && score>=5*st.hits && score<=100*st.hits;
         case "football": return Number.isInteger(st.lane) && Number.isInteger(st.thrown) && st.hits===score && st.hits<=st.thrown;
         case "hoops": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===100*st.hits;
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;

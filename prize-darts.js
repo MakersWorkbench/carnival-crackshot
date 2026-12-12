@@ -1,9 +1,11 @@
+import {dressShop} from "./stadium-shops.js";
 import { Texture, Vec3 } from "playcanvas";
-import { STADIUM } from "./football-pass.mjs";
+import { STADIUM, PUB_X } from "./football-pass.mjs";
 
 import {diameter,width,height,pubPoints,gridCellAt,grid as cellValues,drawPub,drawGrid,tearCell} from "./dart-faces.mjs";
 import { SkiStroke } from "./ski-stroke.mjs";
 import { dressPub } from "./darts-pub.js";
+import { ticketsFor } from "./stats.mjs";
 
 const shellParts = /^(Striped stadium canopy|Side wall boards|Stadium rear wall|Stadium turf floor|Panelled counter body|Bartop unique|Bar moulded walnut edge|Turned entrance pillars|Too Tired marquee|Canopy edge bulbs)/;
 
@@ -11,8 +13,8 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
     // Speeds in canvas heights per second.
     const minControlled=grid?1.1125:.55, maxControlled=grid?2.2375:2.8, meterMax=6;
     const id = grid ? "griddarts" : "targetdarts";
-    const title = grid ? "Grid Darts" : "Dapper Darts";
-    const x = grid ? -30.2 : 17;
+    const title = grid ? "Pick 'N' Pierce" : "Dapper Darts";
+    const x = grid ? -30.2 : PUB_X;
     const root = group(world,title);
     root.setLocalPosition(x,0,STADIUM.z);
     const materials=[], textures=[];
@@ -24,10 +26,11 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
     const body=color("Wall finish",grid?"#613c35":"#1d5236");
     const trim=color("Counter trim",grid?"#485057":"#b8903f");
     const floor=color("Floor finish",grid?"#534f4b":"#4a2f1c");
-    // Patty's Pub: a polished mahogany bartop over a bottle-green counter.
+    // Paddy's Pub: a polished mahogany bartop over a bottle-green counter.
     const bartop=grid?floor:paint("Mahogany bartop","#3a1d12",.72);
     if(!grid)materials.push(bartop);
-    const loaded=football.loaded.then(()=>{
+    const shop=grid?dressShop(app,root,id,group,solid,paint,fetchModel):null;
+    const loaded=grid?shop.loaded:football.loaded.then(()=>{
         const model=football.shellModel();
         for(const node of model.find(e=>shellParts.test(e.name))){
             // The pub gets its own bulb-letter marquee in place of the stadium one.
@@ -54,14 +57,6 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         solid(parent,name,"box",mat,position,size);
         return {ctx,tex};
     }
-    const subtitle=grid?"BACK ALLEY":"PUBLIC HOUSE";
-    if(grid)panel("Hand-lettered marquee",1024,160,[0,5.68,4.35],[8.1,1.25,.045],ctx=>{
-        ctx.fillStyle=grid?"#272c31":"#12362e";ctx.fillRect(0,0,1024,160);
-        ctx.strokeStyle=ctx.fillStyle=grid?"#ffba67":"#f5d595";
-        ctx.lineWidth=4;ctx.strokeRect(8,8,1008,144);ctx.textAlign="center";
-        ctx.font=grid?"bold 84px monospace":"bold 84px Georgia";ctx.fillText(title.toUpperCase(),512,92);
-        ctx.font="bold 32px Georgia";ctx.fillText(subtitle,512,138);
-    });
     const stations=grid?[-3,0,3]:[-3.45,-1.15,1.15,3.45];
     const firstZ=grid?-4:STADIUM.counterZ-STADIUM.z-2.37;
     const distanceStep=1.0, roundCount=grid?1:5;
@@ -79,6 +74,14 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         if(grid)return;
         const end=3.7,railY=2.65;
         solid(root,"Overhead return rail "+(i+1),"box",trim,[at,railY,(end+lastZ)/2],[.065,.07,end-lastZ+.2]);
+        // Steel hangers tie each rail to the pub's oak crossbeams (darts-pub.js: beams at these z, ceiling 4.87 + (3.95 - z) * .08).
+        const steel=materials.find(m=>m.name==="Cable steel")||color("Cable steel","#4a4a4e");
+        for(const z of [3.3,1.1,-1.1]){
+            const top=4.87+(3.95-z)*.08-.185, low=railY+.035;
+            solid(root,"Rail hanger cable "+(i+1),"cylinder",steel,[at,(top+low)/2,z],[.02,top-low,.02]);
+            solid(root,"Rail hanger clamp "+(i+1),"box",steel,[at,low+.012,z],[.085,.024,.05]);
+            solid(root,"Rail hanger eye "+(i+1),"box",steel,[at,top-.01,z],[.06,.02,.06]);
+        }
         const carrier=group(root,"Carrier "+(i+1));carrier.setLocalPosition(at,0,boardZ);carriers.push(carrier);
         solid(carrier,"Roller housing","box",trim,[0,railY-.055,0],[.16,.13,.19]);
         solid(carrier,"Target hanger","box",trim,[0,2.32,0],[.025,.57,.025]);
@@ -117,7 +120,8 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         power=Math.min(1,speed/meterMax);
     }
     const timeLeft=()=>Math.max(0,(deadline-performance.now())/1000);
-    function finishGrid(){if(!timeLeft())audio.sfx("buzzer");state="results";charging=false;power=0;audio.sfx(score>=18?"winSmall":"lose");}
+    const tickets=()=>ticketsFor(id,score);
+    function finishGrid(){if(!timeLeft())audio.sfx("buzzer");state="results";charging=false;power=0;audio.sfx(tickets()?"winSmall":"lose");}
     const values=[];
     const flightColor=color("Dart flights",grid?"#de8c4a":"#ffbd38");
     const pins=Array.from({length:dartLimit},(_,i)=>{
@@ -222,7 +226,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
                 carriers[lane].setLocalPosition(stations[lane],0,boardZ+offset);
                 for(const pin of pins)if(pin.enabled){const p=pin.getLocalPosition();pin.setLocalPosition(p.x,p.y,boardZ+.13+offset);}
                 if(returnTime>=5){
-                    if(round===roundCount){state="results";audio.sfx(score>=18?"winSmall":"lose");}
+                    if(round===roundCount){state="results";audio.sfx(tickets()?"winSmall":"lose");}
                     else{
                         round++;boardZ=firstZ-distanceStep*(round-1);look.z=STADIUM.z+boardZ+.026;
                         pins.forEach(pin=>pin.enabled=false);values.length=0;message="";returnTime=0;
@@ -278,7 +282,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
                 return "Round "+round+"/5   |   "+score+" total   |   "+bulls+" bullseyes   |   "+status;
             }
             return score+" points   |   "+(dartLimit-thrown-(flight?1:0))+" darts left   |   "+Math.ceil(timeLeft())+"s   |   "+message;},
-        get result(){if(!grid)return score+" points · "+bulls+" bullseyes · Best round "+Math.max(0,...roundScores);return score+" points · "+thrown+(thrown===1?" dart thrown · ":" darts thrown · ")+(score>=24?"10 tickets":score>=18?"4 tickets":"No prize");},
+        get result(){const prize=tickets()?tickets()+" tickets":"No prize";if(!grid)return score+" points · "+bulls+" bullseyes · Best round "+Math.max(0,...roundScores)+" · "+prize;return score+" points · "+thrown+(thrown===1?" dart thrown · ":" darts thrown · ")+prize;},
         get stats(){
             const stats={hits,thrown};
             if(!grid){
@@ -287,6 +291,6 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
             }
             return {score,stats,extra:{prize:this.result}};
         },
-        destroy(){pub?.destroy();root.destroy();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
+        destroy(){pub?.destroy();shop?.destroy();root.destroy();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}
     };
 }

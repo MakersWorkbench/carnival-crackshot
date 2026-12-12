@@ -24,7 +24,7 @@
 // Booth-local coordinates throughout: the root is not rotated, x across, y up, z toward the player.
 import { Asset, BLEND_ADDITIVE, BLEND_NORMAL, Color, Entity, Quat, StandardMaterial, Texture, Vec3 } from "playcanvas";
 import url from "./models/frogbog.glb?url";
-import { STADIUM } from "./football-pass.mjs";
+import { STADIUM, FROG_X } from "./football-pass.mjs";
 import { ticketsFor } from "./stats.mjs";
 import { LEAN, MAX_SPEED, SPEEDUP, bumps, capacity, pointsAt, pull, tips } from "./frogbog-rules.mjs";
 import { batchStatic } from "./static-batch.js";
@@ -80,7 +80,7 @@ function rippleTexture(app) {
 }
 
 export function mountFrogBog(app, world, group, fetchModel, audio) {
-    const title = "Frog Bog", x = 5.7, z = STADIUM.z;
+    const title = "Frog Bog", x = FROG_X, z = STADIUM.z;
     const root = group(world, title);
     root.setPosition(x, 0, z);
     const asset = new Asset(title, "container", {url, filename:"frogbog.glb"});

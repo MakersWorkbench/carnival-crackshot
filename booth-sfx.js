@@ -241,6 +241,7 @@ const SOUNDS = {
     bottleFloor(v, t, o) { v.thud(t, 110 * o.p, .26 + .4 * o.vel, .17); v.partials(t, 640 * o.p, GLASS, .05 + .08 * o.vel, .1); },
     ballWood(v, t, o) { v.wood(t, 170 * o.p, .1 + .3 * o.vel, .09); },
     ballBounce(v, t, o) { v.thud(t, 130 * o.p, .08 + .3 * o.vel, .09); v.hiss(t, {type: "lowpass", f: 700, peak: .06 + .1 * o.vel, decay: .05}); },
+    bagLand(v,t,o) { v.thud(t,92*o.p,.23,.11); v.hiss(t,{type:"lowpass",f:520,peak:.083,decay:.09}); },
     ballFloor(v, t, o) {
         // Lands, bounces twice more, then rolls off.
         SOUNDS.ballBounce(v, t, o);

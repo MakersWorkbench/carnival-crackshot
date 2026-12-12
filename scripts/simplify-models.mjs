@@ -4,8 +4,9 @@
 //   SIMPLIFY_MM=0.6 node scripts/simplify-models.mjs ...  error budget in millimetres (default 0.6)
 //   SIMPLIFY_DRY=1 node scripts/simplify-models.mjs ...   report only, write nothing
 //
-// Run it last, after optimize-models.mjs and ktx2-models.mjs (and any patch scripts), on every
-// Blender re-export. The Blender builders tessellate curves evenly, so flat runs of a lathe profile,
+// Run it after optimize-models.mjs and ktx2-models.mjs (and any patch scripts), on every Blender
+// re-export, then run share-textures.mjs, which must always come last: this script re-embeds any
+// shared textures it reads back. The Blender builders tessellate curves evenly, so flat runs of a lathe profile,
 // straight lettering strokes and plush panels carry many more triangles than their shape needs.
 // meshoptimizer collapses those edges, but only while no surface moves more than SIMPLIFY_MM in
 // world space (about a fifth of a pixel at 4 m on a 1080p screen). Silhouettes, rims and lettering

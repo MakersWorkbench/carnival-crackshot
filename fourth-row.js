@@ -1,4 +1,6 @@
 import { Asset, Texture, Vec3 } from "playcanvas";
+import {dressBooth,BOOTHS} from "./midway-dress.js";
+import {midwayProps} from "./midway-props.js";
 import campUrl from "./models/camp.glb?url";
 import clubUrl from "./models/club.glb?url";
 import { SkiStroke } from "./ski-stroke.mjs";
@@ -10,6 +12,8 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     const root=group(world,title), resources=[];
     root.setLocalPosition(x,0,z);
     root.setLocalEulerAngles(0,180,0);
+    // Midway Two finishing: slats, inlays, posters, prize battens and bunting (midway-dress.js).
+    resources.push(dressBooth(app,root,BOOTHS[id],fetchModel));
     const url=camp?campUrl:clubUrl,filename=camp?"camp.glb":"club.glb";
     const asset=new Asset(title,"container",{url,filename});
     const loaded=fetchModel(url).then(blob=>new Promise((resolve,reject)=>{
@@ -18,11 +22,9 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         asset.once("load",()=>{
             const model=asset.resource.instantiateRenderEntity();
             root.addChild(model);
-            // Lift both shelves clear of the outside lanes and align marks with the playable ball spots.
-            for(const node of model.find(e=>/^(Camp plush|Stump plush|Prize shelf|Penalty mark)/.test(e.name))){
-                if(node.name.startsWith("Penalty mark"))node.translateLocal(0,0,-2.65);
-                else node.translateLocal(0,1.15,.55);
-            }
+            // Lift both shelves clear of the outside lanes. The penalty marks stay where the model has them
+            // (local z 2.0, the front of the pitch), which is where SPOT puts the balls.
+            for(const node of model.find(e=>/^(Camp plush|Stump plush|Prize shelf)/.test(e.name)))node.translateLocal(0,1.15,.55);
             // Fill under the canopy without adding lights to the entire avenue.
             const finishes=new Set(model.findComponents("render").flatMap(r=>r.meshInstances.map(mi=>mi.material)));
             for(const m of finishes){
@@ -52,7 +54,8 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     const orb=(p,m,pos,size)=>solid(p,m.name,"sphere",m,pos,size);
     const metal=coat("Rail steel","#384252"),white=coat("Ivory","#fff6dc"),gold=coat("Saffron","#ffae24");
     const offsets=camp?[-3.45,-1.15,1.15,3.45]:[-2.8,0,2.8];
-    const goals=[],pieces=[],count=camp?5:3;
+    // Soccer balls sit on the penalty marks at the front of the pitch, 7.85 m from the goal line.
+    const goals=[],pieces=[],count=camp?5:3,SPOT=2.0;
     const keeper=group(root,"Diving keeper"), carriage=group(keeper,"Number one");
     if(camp){
         const wood=coat("Hickory","#ad592e"),steel=coat("Satin steel","#becad0");
@@ -77,16 +80,16 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             solid(g,"Bark rim","cylinder",wood,[0,0,-.12],[1.29,.22,1.29]).setLocalEulerAngles(90,0,0);
             box(g,face,[0,0,0],[1.2,1.2,.01]);
         }
-        const axe=group(root,"Camp axe");
-        box(axe,wood,[0,-.19,.11],[.045,.51,.051]);
-        box(axe,metal,[0,0,.1],[.073,.118,.16]);
-        box(axe,steel,[0,0,.025],[.058,.168,.065]);
-        for(let i=0;i<4;i++)box(axe,metal,[0,-.32-i*.029,.11],[.049,.016,.055]);
+        // The felling axe is modelled (midway2-props.glb "Camp axe model": bit edge at the origin toward -z,
+        // handle down -y). Each spare and thrown piece is an empty holder that gets its copy once it loads.
+        const axes=midwayProps(app,fetchModel);resources.push({destroy:()=>axes.release()});
+        const holders=[];
         for(const a of offsets){
-            const spare=axe.clone();root.addChild(spare);spare.setLocalEulerAngles(0,0,90);spare.setLocalPosition(a-.2,.89,3.19);
+            const spare=group(root,"Spare camp axe");spare.setLocalEulerAngles(0,0,90);spare.setLocalPosition(a-.2,.89,3.19);holders.push(spare);
         }
-        for(let i=0;i<count;i++){const p=axe.clone();root.addChild(p);pieces.push(p);}
-        axe.destroy();
+        for(let i=0;i<count;i++){const p=group(root,"Camp axe");pieces.push(p);holders.push(p);}
+        for(const h of holders)axes.node("Camp axe model").then(n=>{if(n&&h.parent)h.addChild(n);else n?.destroy();})
+            .catch(err=>console.warn("Camp axe:",err));
     }else{
         const net=graphic("Painted net",1480,640,c=>{
             c.textAlign="center";c.textBaseline="middle";c.font="900 106px Georgia";
@@ -115,17 +118,31 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             for(let i=0;i<6;i++)box(root,crest,[s*4.49,2.98,2.7-i*1.41],[.71,.94,.025]).setLocalEulerAngles(0,-s*68,0);
         }
         box(keeper,metal,[0,.54,0],[.12,1,.1]);
-        box(carriage,gold,[0,0,0],[.84,1.03,.31]);
-        box(carriage,crest,[.215,.235,.164],[.22,.29,.012]);
-        for(const h of [-.24,-.33])box(carriage,white,[0,h,.16],[.84,.045,.012]);
-        orb(carriage,metal,[0,.78,0],[.55,.54,.48]);
-        box(carriage,white,[0,.8,.221],[.34,.077,.04]);
+        // The modelled keeper (midway2-props.glb "Soccer keeper model", built in the carriage's frame: flat cap,
+        // moustache, padded gloves) replaces this box stand-in once it loads. Saves are measured in tick() and
+        // do not depend on either.
+        const standIn=group(carriage,"Stand-in keeper");
+        box(standIn,gold,[0,0,0],[.84,1.03,.31]);
+        box(standIn,crest,[.215,.235,.164],[.22,.29,.012]);
+        for(const h of [-.24,-.33])box(standIn,white,[0,h,.16],[.84,.045,.012]);
+        orb(standIn,metal,[0,.78,0],[.55,.54,.48]);
+        box(standIn,white,[0,.8,.221],[.34,.077,.04]);
         for(const s of [-1,1]){
-            box(carriage,metal,[s*.24,-.79,0],[.25,.7,.25]);
-            box(carriage,gold,[s*.71,.33,0],[.66,.24,.23]);
-            orb(carriage,white,[s*1.08,.33,0],[.37,.43,.36]);
-            box(carriage,white,[s*.24,-1.12,.08],[.31,.18,.4]);
+            box(standIn,metal,[s*.24,-.79,0],[.25,.7,.25]);
+            box(standIn,gold,[s*.71,.33,0],[.66,.24,.23]);
+            orb(standIn,white,[s*1.08,.33,0],[.37,.43,.36]);
+            box(standIn,white,[s*.24,-1.12,.08],[.31,.18,.4]);
         }
+        const kit=midwayProps(app,fetchModel);resources.push({destroy:()=>kit.release()});
+        kit.node("Soccer keeper model").then(n=>{
+            if(!n||!carriage.parent){n?.destroy();return;}
+            // The same canopy fill as the pitch model, so the kit and face read under the goal lights.
+            for(const m of new Set(n.findComponents("render").flatMap(r=>r.meshInstances.map(mi=>mi.material)))){
+                if(m.emissive.r+m.emissive.g+m.emissive.b>0)continue;
+                m.emissive.copy(m.diffuse);m.emissiveIntensity=.42;m.update();
+            }
+            carriage.addChild(n);standIn.enabled=false;
+        }).catch(err=>console.warn("Soccer keeper:",err));
         const leather=graphic("Match ball",512,256,c=>{
             c.fillStyle="#fffbea";c.fillRect(0,0,512,256);c.fillStyle="#122137";
             for(let j=0;j<5;j++)for(let i=-1;i<6;i++){
@@ -136,23 +153,26 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         });
         for(const s of [-1,1])for(let j=0;j<4;j++)for(let i=0;i<4-j;i++)
             orb(root,leather,[s*3.94+(i-(3-j)/2)*.33,.2+j*.286,3.24],[.33,.33,.33]);
-        for(const a of offsets)pieces.push(orb(root,leather,[a,.2,-.65],[.32,.32,.32]));
+        for(const a of offsets)pieces.push(orb(root,leather,[a,.2,SPOT],[.32,.32,.32]));
     }
 
     const eye=new Vec3(),look=new Vec3(),stroke=new SkiStroke();
     let lane=1,state="idle",clock=0,score=0,thrown=0,hits=0,message="",flight=null,charging=false,power=0,start=0;
+    let standX=x;   // where the camera is heading; soccer walks it from mark to mark between kicks
     function pick(px){
         lane=offsets.reduce((best,a,i)=>Math.abs(x-a-px)<Math.abs(x-offsets[best]-px)?i:best,0);
-        eye.set(x-offsets[lane],1.68,counterZ);
+        eye.set(x-offsets[lane],1.68,counterZ);standX=eye.x;
         look.set(camp?eye.x:x,camp?1.92:1.1,z+6);
     }
     pick(x);
+    // Soccer Punch: one kick from each penalty mark, left to right.
+    function toMark(i){lane=i;standX=x-offsets[i];}
     function reset(){
         state="idle";flight=null;score=thrown=hits=power=0;message="";charging=false;
         pieces.forEach((p,i)=>{
             if(p.parent!==root)p.reparent(root);
             p.enabled=!camp;
-            if(!camp)p.setLocalPosition(offsets[i],.2,-.65);
+            if(!camp)p.setLocalPosition(offsets[i],.2,SPOT);
         });
     }
     reset();
@@ -167,6 +187,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         keeper.setLocalPosition(k,.04,-5.59);
         carriage.setLocalPosition(dive,1.29+.24*Math.abs(dive),0);
         carriage.setLocalEulerAngles(0,0,-42*dive);
+        if(!camp)eye.x+=(standX-eye.x)*Math.min(1,dt*5);
         if(charging)power=camp?stroke.power(performance.now()):1-Math.abs(1-(clock-start)*1.45%2);
         if(!f)return;
         const p=f.piece;
@@ -176,13 +197,14 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
                 p.setLocalPosition(f.x,.2+(f.y-.2)*(1-u),f.end+u*(f.saved?2:-.05));
             }
             if(f.age>=f.duration+.46){
-                if(!camp)p.setLocalPosition(offsets[lane],.2,-.65);
+                // The kicked ball stays where it came to rest; the next kick is from the next mark.
                 flight=null;if(thrown===count)state="results";
+                else if(!camp){toMark(thrown);message+="  ·  next mark";}
             }
             return;
         }
         const xx=offsets[lane]*(1-t)+f.x*t,yy=(camp?1.42:.2)*(1-t)+f.y*t+3*t*(1-t);
-        p.setLocalPosition(xx,yy,(camp?3.55:-.65)*(1-t)+f.end*t);
+        p.setLocalPosition(xx,yy,(camp?3.55:SPOT)*(1-t)+f.end*t);
         p.setLocalEulerAngles(-t*f.spin,0,0);
         if(t<1)return;
         f.done=true;
@@ -208,17 +230,17 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     }
     return {id,title,x,eye,look,counterZ,loaded,pick,tick,reach:4.96,fov:camp?27:48,
         get standX(){return eye.x;},get state(){return state;},
-        leave:reset,start(){reset();state="playing";audio.sfx("roundStart");},
+        leave:reset,start(){reset();if(!camp)toMark(0);state="playing";audio.sfx("roundStart");},
         stroke:camp,lockStrokeAim:camp,green:[.32,.79],
         charge(y,time,mx){
-            if(state!=="playing"||flight)return;
+            if(state!=="playing"||flight||Math.abs(eye.x-standX)>.06)return;
             charging=true;start=clock;power=0;message="";
             if(camp)stroke.begin(-y,time,mx);
         },
         moveStroke(y,time,mx){if(charging)stroke.move(-y,time,mx);},
         cancelCharge(){charging=false;power=0;},
         get charging(){return charging;},get power(){return power;},
-        get powerLabel(){return camp?"Aim · pull down into green · release":"Aim · hold for power · release to kick";},
+        get powerLabel(){return camp?"Aim · pull down into green · release":"Kick "+Math.min(count,thrown+1)+" of 3 · hold for power · release";},
         release(origin,aim,ads,time){
             if(!charging)return;
             charging=false;
@@ -233,7 +255,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             const off=camp&&Math.abs(spin-360)>43;
             const piece=pieces[camp?thrown:lane];piece.enabled=true;thrown++;
             flight={age:0,spin,off,piece,end,dive:clamp((sx-keeper.getLocalPosition().x)*.42,-.83,.83),
-                duration:camp?.62-.27*shot.power:.68-.36*shot.power,
+                duration:camp?.62-.27*shot.power:.92-.46*shot.power,
                 x:camp?offsets[lane]+clamp(dx,-1.14,1.14):clamp(sx,-4.5,4.5),
                 y:off?.75:clamp(sy+(shot.power-.56)*(camp?.6:1.42),camp?.55:.15,camp?3:4)};
             audio.sfx("throw");

@@ -1,4 +1,5 @@
 import { Asset, Vec3 } from "playcanvas";
+import {dressBooth,BOOTHS} from "./midway-dress.js";
 import duckUrl from "./models/duckpin.glb?url";
 import seaUrl from "./models/broadside.glb?url";
 import {card,rack,advance,HEAD} from "./duckpin.mjs";
@@ -10,6 +11,8 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     const root=group(world,title), resources=[];
     root.setLocalPosition(x,0,z);
     root.setLocalEulerAngles(0,180,0);
+    // Midway Two finishing: slats, inlays, posters, prize battens and bunting (midway-dress.js).
+    resources.push(dressBooth(app,root,BOOTHS[id],fetchModel));
     const url=duck?duckUrl:seaUrl,filename=duck?"duckpin.glb":"broadside.glb";
     const asset=new Asset(title,"container",{url,filename});
     const loaded=fetchModel(url).then(blob=>new Promise((resolve,reject)=>{
@@ -18,6 +21,8 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         asset.once("load",()=>{
             const model=asset.resource.instantiateRenderEntity();
             root.addChild(model);
+            // Broadside's plain life rings give way to the modelled rings and anchors on its counter front (midway2-props.glb).
+            if(!duck)for(const e of model.find(n=>n.name==="Life ring"))e.enabled=false;
             // Fill under the canopy without adding lights to the entire avenue.
             const finishes=new Set(model.findComponents("render").flatMap(r=>r.meshInstances.map(mi=>mi.material)));
             for(const m of finishes){
@@ -80,7 +85,8 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         // Collect each material group from the Blender export into one moving prop.
         function prop(prefix){
             const pivot=group(root,prefix+" pivot");
-            for(const node of model.find(e=>e.name.startsWith(prefix)&&e.render))node.reparent(pivot);
+            // Quantized exports keep the mesh on a child of the named transform.
+            for(const node of model.find(e=>e.name.startsWith(prefix)))node.reparent(pivot);
             if(!pivot.children.length)throw Error("Missing scenery "+prefix);
             return pivot;
         }

@@ -1,4 +1,10 @@
+import {mountDetails,signs,layDeck} from "./midway-details.js";
+import { FROG_X } from "./football-pass.mjs";
+import { mountPassage } from "./stadium-passage.js";
+import {mountWalkups} from "./walkup-art.js";
+import {mountMidwayPair} from "./midway-pair.js";
 import {mountBeaver} from "./beaver.js";
+import {mountFairGame} from "./fair-games.js";
 import {mountFrogBog} from "./frogbog.js";
 import {mountPrizeDarts} from "./prize-darts.js";
 import {mountTooTired} from "./too-tired.js";
@@ -18,7 +24,8 @@ import { mountDerby,derbyX } from "./lobster-derby.js";
 import { PaperTrigger, paperStroke } from "./paper-trigger.mjs";
 import { mountPaperStall, stallX, targetY, targetZ, sheetWidth } from "./paper-stall.js";
 import { gallerySound } from "./gallery-sound.js";
-import { shareTextures } from "./shared-textures.js";
+import { shareTextures, useSharedFetch, sharedTextureUrl } from "./shared-textures.js";
+import modelManifest from "./models/manifest.json";
 import { createScoreboard as createLocalScoreboard } from "./scoreboard.js";
 import { createScoreboard as createOgScoreboard } from "./og-scoreboard.js";
 const createScoreboard=import.meta.env.VITE_RELEASE_PREVIEW==="1"?createOgScoreboard:createLocalScoreboard;
@@ -415,10 +422,12 @@ export function mountBooth(app,controller) {
     const sun=group(world,"Last light from the midway");
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
-    // Carousel and balloon-cart lanterns, then a warm glow under the festoon strings down the avenue. The two at
+    // Carousel and booth lighting, then a warm glow under the festoon strings down the avenue. The two at
     // x 6.5 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
     // so they no longer wash out the score screens.
-    for(const [x,y,z,range,intensity] of [[0,3.05,63.8,6,2],[30.2,4.3,32.32,9,2.25],[30.2,4.2,41.42,8,1.65],[-36,4.8,50.3,11,1.5],[-18,4.8,50.3,11,1.5],[0,4.8,50.3,11,1.5],[18,4.8,50.3,11,1.5],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],[-26.5,3.05,13.55,6,2],
+    for(const [x,y,z,range,intensity] of [[0,3.05,63.8,6,2],[30.2,4.3,32.32,9,2.25],[30.2,4.2,41.42,8,1.65],[-36,4.8,50.3,11,1.5],[-18,4.8,50.3,11,1.5],[0,4.8,50.3,11,1.5],[18,4.8,50.3,11,1.5],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],
+        ...[-11.2,-6.9,-2.7,2.2,6.6,10.7].map(x=>[x,3.25,14.55,6.2,1.66]),
+        ...(import.meta.env.VITE_RELEASE_PREVIEW==="1"?[]:[-34,-30.2,-25.05,-19.9,-15.9].map(x=>[x,3.25,44,6.35,1.78])),
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -467,21 +476,19 @@ export function mountBooth(app,controller) {
         ["Too Tired right shelf wash", 34.0, 3.6, 35.2, 5.5, 2.4],
         ["Too Tired counter lamps", 30.2, 3.6, 39.8, 6, 2],
         ["Too Tired marquee glow", 30.2, 6.2, 42.8, 5.5, 3],
-        ["Too Tired stand wash left", 24.15, 2.9, 40, 3, 1.7],
-        ["Too Tired stand wash right", 36.25, 2.9, 40, 3, 1.7],
+        ["Too Tired stand wash left", 26.04, 2.9, 42.55, 3, 1.7],
+        ["Too Tired stand wash right", 34.36, 2.9, 42.55, 3, 1.7],
         ["Too Tired field wash", 30.2, 3.4, 36.2, 7, 1.8],
-        ["Too Tired poster wall left", 23.2, 3.2, 35.2, 6, 1.6],
         ["Too Tired poster wall right", 37.2, 3.2, 35.2, 6, 1.6],
-        // Frog Bog (origin 5.7, 37.52; Assets/Booth/Frog Bog/build.py): the swamp mural, the plush shelves down both walls,
-        // the three pools, the counter and launchers, the marquee and the prize stand outside the left wall.
-        ["Frog Bog mural wash", 5.7, 4.0, 33.3, 7, 2.4],
-        ["Frog Bog left shelf wash", 1.9, 3.4, 35.6, 5.5, 2.3],
-        ["Frog Bog right shelf wash", 9.5, 3.4, 35.6, 5.5, 2.3],
-        ["Frog Bog pool wash", 5.7, 3.7, 35.3, 7.5, 2.3],
-        ["Frog Bog counter lamps", 5.7, 3.4, 40.7, 6, 2],
-        ["Frog Bog marquee glow", 5.7, 6.3, 42.9, 5.5, 3],
-        ["Frog Bog prize stand wash", -.35, 2.9, 41.7, 3, 1.8],
-        ["Frog Bog walk fill", 5.7, 3.3, 44.6, 7, 1.6]
+        ["Frog Bog mural wash", FROG_X, 4.0, 33.3, 7, 2.4],
+        ["Frog Bog left shelf wash", FROG_X-3.8, 3.4, 35.6, 5.5, 2.3],
+        ["Frog Bog right shelf wash", FROG_X+3.8, 3.4, 35.6, 5.5, 2.3],
+        ["Frog Bog pool wash", FROG_X, 3.7, 35.3, 7.5, 2.3],
+        ["Frog Bog counter lamps", FROG_X, 3.4, 40.7, 6, 2],
+        ["Frog Bog marquee glow", FROG_X, 6.3, 42.9, 5.5, 3],
+        ["Frog Bog left prizes", FROG_X-4.24, 2.65, 42.7, 3, 1.5],
+        ["Frog Bog right prizes", FROG_X+4.24, 2.65, 42.7, 3, 1.5],
+        ["Frog Bog walk fill", FROG_X, 3.3, 44.6, 7, 1.6]
     ]) {
         const light = group(world, name);
         light.setLocalPosition(x,y,z);
@@ -500,43 +507,90 @@ export function mountBooth(app,controller) {
     let panYaw=-.215, panPitch=.055, dragging=false, aiming=false, ads=0;
     const gun=group(camera,"Held gallery BB gun");
     gun.setLocalScale(.75,.75,.75);
-    // All three models download at once behind the full-screen loading screen,
-    // which stays up until every booth is built and has drawn once.
-    const download=new AbortController(), files=[], blobUrls=[];
-    let loadFailed=false, allReady=false;
-    // Staged loading: only the midway, the counter props and the booths nearest the spawn (Ski Slopes and
-    // Paper Punch) hold the loading screen. Every other model waits for the screen to lift, then streams in
-    // three at a time, nearest the player first. A booth whose model has not arrived is simply not there yet.
-    const NEAR_MODELS=["midway","counter-props","ski-slopes","skee-alleys","skee-balls","paper-punch"];
-    const LATE_ORDER=["hoopin","hoopin-court","basketball","basket-case","too-tired","darts-pub","lobster-derby","udder-field","fishbowl","peg-rings","bottle-rings","critter","beaver","frogbog"];
-    let openLate;const lateGate=new Promise(resolve=>{openLate=resolve;});
-    const lateQueue=[];let lateActive=0;
-    const pumpLate=()=>{while(lateActive<3&&lateQueue.length){lateQueue.sort((a,b)=>a.rank-b.rank);const job=lateQueue.shift();lateActive++;job.run().finally(()=>{lateActive--;pumpLate();});}};
+    // Every model and every shared texture starts downloading the moment the midway mounts. The
+    // welcome card (handle and rules) is up over the loading art the whole time, and its OK button is
+    // the count: it opens the midway only once every booth is built and has drawn once, so the player
+    // never walks into a half-built carnival.
+    const download=new AbortController(), files=[], blobUrls=[], sharedDownloads=new Map();
+    let loadFailed=false, allReady=false, lastByteAt=performance.now();
+    const LOAD_TRIES=6, IDLE_MS=20000, SLOW_MS=8000, MAX_LOADS=6;
+    const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    // At most six files in flight, midway first, then each booth model followed by its textures in mount
+    // order. Booths then finish one after another and build while the rest download, and no request sits
+    // queued in the browser (HTTP/1.1 hosts allow six connections) where the idle deadline would cut it.
+    const slots={active:0,queue:[],seq:0};
+    const pumpSlots=()=>{
+        while(slots.active<MAX_LOADS&&slots.queue.length) {
+            slots.queue.sort((a,b)=>a.rank-b.rank||a.seq-b.seq);
+            slots.active++;slots.queue.shift().start();
+        }
+    };
+    // Ranked once the whole first wave has been asked for, so the midway goes out first.
+    const takeSlot=rank=>new Promise(start=>{slots.queue.push({rank,seq:slots.seq++,start});queueMicrotask(pumpSlots);});
+    const freeSlot=()=>{slots.active--;pumpSlots();};
+    // Streams one file with an idle deadline (reset by every chunk) and retries with backoff and jitter.
+    // The count for a file never goes back: a retry holds it until the new attempt passes the old mark.
+    async function downloadBytes(url,file,rank) {
+        for(let attempt=1;;attempt++) {
+            await takeSlot(rank);
+            if(download.signal.aborted){freeSlot();throw new Error("loading stopped");}
+            const attemptAbort=new AbortController(), stop=()=>attemptAbort.abort();
+            download.signal.addEventListener("abort",stop,{once:true});
+            let timer;
+            const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>attemptAbort.abort(),IDLE_MS);};
+            try {
+                arm();
+                const response=await fetch(url,{signal:attemptAbort.signal});
+                if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
+                // Content-Length is the compressed size when the server sends brotli/gzip,
+                // so prefer the decoded size our server reports.
+                const expected=Number(response.headers.get("X-Decoded-Length"))||
+                    (response.headers.get("Content-Encoding")?0:Number(response.headers.get("Content-Length")))||0;
+                if(!file.size&&expected){file.size=expected;}
+                const reader=response.body.getReader(), parts=[];let got=0;
+                for(;;) {
+                    const {done,value}=await reader.read();
+                    if(done) break;
+                    arm();parts.push(value);got+=value.length;lastByteAt=performance.now();
+                    if(got>file.loaded){file.loaded=Math.min(got,file.size||got);showLoading();}
+                }
+                if(expected&&got!==expected) throw new Error(`got ${got} of ${expected} bytes`);
+                file.loaded=file.size=got;showLoading();
+                return parts;
+            } catch(error) {
+                if(download.signal.aborted) throw error;
+                if(attempt>=LOAD_TRIES) {console.error(`Could not download ${file.name}:`,error);loadingFailed(file.name);throw error;}
+                console.warn(`Retrying ${file.name} (attempt ${attempt} failed):`,attemptAbort.signal.aborted?"no bytes for "+IDLE_MS/1000+" s":error.message);
+            } finally {clearTimeout(timer);download.signal.removeEventListener("abort",stop);freeSlot();}
+            await sleep(Math.min(8000,400*2**attempt)*(.75+Math.random()*.5));
+        }
+    }
+    const track=(name,size)=>{const file={name,loaded:0,size:size||0};files.push(file);return file;};
+    // Shared textures (models/shared) are fetched alongside the model that names them, once each,
+    // and handed to shared-textures.js when the model's parser asks for them.
+    function fetchShared(hash,rank=2) {
+        const url=sharedTextureUrl(hash);
+        if(!url||sharedDownloads.has(url)) return;
+        const file=track(hash,modelManifest.shared[hash]);
+        const bytes=downloadBytes(url,file,rank).then(parts=>new Blob(parts).arrayBuffer());
+        bytes.catch(()=>{});
+        sharedDownloads.set(url,bytes);
+    }
+    useSharedFetch(url=>{
+        if(!sharedDownloads.has(url)) {const hash=Object.keys(modelManifest.shared).find(h=>sharedTextureUrl(h)===url);if(hash)fetchShared(hash);}
+        return sharedDownloads.get(url)||Promise.reject(new Error(`Shared texture ${url} is not in the manifest`));
+    });
     function fetchModel(url) {
         const name=String(url).split("/").pop().replace(/(?:-[\w-]{8})?\.glb(?:\?.*)?$/,"");
-        if(NEAR_MODELS.includes(name)) return downloadModel(url,true);
-        const rank=LATE_ORDER.includes(name)?LATE_ORDER.indexOf(name):LATE_ORDER.length;
-        return lateGate.then(()=>new Promise((resolve,reject)=>{lateQueue.push({rank,run:()=>downloadModel(url,false).then(resolve,reject)});pumpLate();}));
-    }
-    function downloadModel(url,counted) {
-        const file={loaded:0,total:0};if(counted)files.push(file);
-        return (async()=>{
-            const response=await fetch(url,{signal:download.signal});
-            if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
-            // Content-Length is the compressed size when the server sends brotli/gzip,
-            // so prefer the decoded size our server reports.
-            file.total=Number(response.headers.get("X-Decoded-Length"))||
-                (response.headers.get("Content-Encoding")?0:Number(response.headers.get("Content-Length")))||0;
-            const reader=response.body.getReader(), parts=[];
-            for(;;) {
-                const {done,value}=await reader.read();
-                if(done) break;
-                parts.push(value);file.loaded+=value.length;showLoading();
-            }
+        const entry=modelManifest.models[name];
+        const file=track(name+".glb",entry?.size), rank=name==="midway"?0:name==="counter-props"?1:2;
+        const blob=downloadBytes(url,file,rank).then(parts=>{
             const blobUrl=URL.createObjectURL(new Blob(parts,{type:"model/gltf-binary"}));
-            if(counted)blobUrls.push(blobUrl);else setTimeout(()=>URL.revokeObjectURL(blobUrl),60000);
+            blobUrls.push(blobUrl);
             return blobUrl;
-        })().catch(error=>{if(!download.signal.aborted){console.error(error);if(counted)loadingFailed();}throw error;});
+        });
+        for(const hash of entry?.shared||[]) fetchShared(hash,rank);
+        return blob;
     }
     const dairyAsset=new Asset("Udder Field Blender prizes","container",{url:dairyPrizesUrl,filename:"udder-field.glb"});
     const dairyLoaded=fetchModel(dairyPrizesUrl).then(url=>new Promise((resolve,reject)=>{
@@ -567,6 +621,9 @@ export function mountBooth(app,controller) {
         });
         app.assets.add(counterAsset);app.assets.load(counterAsset);
     }));
+    const removeDetails=mountDetails(app,world,group,solid,finish);
+    const removePassage=mountPassage(app,world,group,solid,finish);
+    const removeWalkups=mountWalkups(app,world,group,solid,finish);
     const removeMilkField=dressMilkField(app,world,group,solid,finish);
     const milk=mountMilk(world,group,solid,finish,audio,app);
     const rings=["peg","bottle"].map(id=>mountRings(app,world,group,finish,fetchModel,id,audio));
@@ -575,14 +632,14 @@ export function mountBooth(app,controller) {
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
     const football=mountTooTired(app,world,group,solid,finish,fetchModel,audio);
     const RELEASE_PREVIEW=import.meta.env.VITE_RELEASE_PREVIEW==="1";  // jam preview: only Midway 1, Too Tired and Target Darts
-    const prizeDarts=[false].map(grid=>mountPrizeDarts(app,world,group,solid,finish,football,audio,grid,fetchModel));  // Grid Darts is still in polish
-    const [backroad,bombs]=[];  // Backroad Plinking and Bombs Away are still in polish
-    // Frog Bog has its own modelled booth and mallet game; Dine and Dash is still in polish.
-    const fairGames=RELEASE_PREVIEW?[]:[mountFrogBog(app,world,group,fetchModel,audio)];
+    const prizeDarts=(RELEASE_PREVIEW?[false]:[false,true]).map(grid=>mountPrizeDarts(app,world,group,solid,finish,football,audio,grid,fetchModel));
+    const [backroad,bombs]=RELEASE_PREVIEW?[]:[true,false].map(wheel=>mountMidwayPair(app,world,group,solid,finish,fetchModel,audio,wheel));
+    // Frog Bog has its own modelled booth and mallet game now; fair-games.js still builds Dine & Dash.
+    const fairGames=RELEASE_PREVIEW?[]:[mountFrogBog(app,world,group,fetchModel,audio),mountFairGame(app,world,group,solid,finish,audio,fetchModel)];
     const fourth=RELEASE_PREVIEW?[]:[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
     if(!RELEASE_PREVIEW)for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
     rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
-    const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>(b.id==="dinedash"?40.35:41.45) && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
+    const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -679,13 +736,16 @@ export function mountBooth(app,controller) {
             ["LMB","Fire an unlimited supply of BBs."],["RMB","Hold to aim down the sights."],["1 · 2 · 3","Choose semi, three-round burst or automatic fire."],
             ["Prizes","800 points earns 4 tickets. 1,500 earns 10 tickets and the woodland bear prize."]],fine:"Each critter scores once per appearance."},
         ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it. If every push rolls too soft or too hard, set Push speed at the top left."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
-        ...Object.fromEntries(prizeDarts.map(b=>[b.id,{title:b.title,tagline:b.id==="griddarts"?"Back Alley":"Public House",ok:b.id==="griddarts"?"Start 60 seconds":"Start five rounds",rules:[["Target",b.id==="griddarts"?"25 darts, 60 seconds. Release in green during a straight forward push. A sideways finish steers the dart; a pause or off-green release scores zero. Every hit tears its square. Adjust Dart sensitivity to suit your mouse.":"Throw three darts at each of five distances. Inspect your board between rounds. All 15 throws count. Inner bulls score 50 and count as bullseyes."],["Throw","Aim, hold LMB, push straight forward, then release in the green power band. Sideways drift steers the dart. Weak throws land low and hard throws fly high."],["Tickets","18 points earns 4 tickets. 24 earns 10."]],fine:b.id==="griddarts"?"Darts released before the buzzer count.":"Three darts per round."}])),
+        ...Object.fromEntries(prizeDarts.map(b=>[b.id,{title:b.title,tagline:b.id==="griddarts"?"Number Knockout":"Public House",ok:b.id==="griddarts"?"Start 60 seconds":"Start five rounds",rules:[["Target",b.id==="griddarts"?"25 darts, 60 seconds. Release in green during a straight forward push. A sideways finish steers the dart; a pause or off-green release scores zero. Every hit tears its square. Adjust Dart sensitivity to suit your mouse.":"Throw three darts at each of five distances. Inspect your board between rounds. All 15 throws count. Inner bulls score 50 and count as bullseyes."],["Throw","Aim, hold LMB, push straight forward, then release in the green power band. Sideways drift steers the dart. Weak throws land low and hard throws fly high."],["Tickets",b.id==="griddarts"?"250 points earns 2 tickets. 500 earns 4. 800 earns 10.":"100 points earns 2 tickets. 175 earns 4. 250 earns 10."]],fine:b.id==="griddarts"?"Darts released before the buzzer count.":"Three darts per round."}])),
         football:{title:"Too Tired",tagline:"BadYear Stadium",ok:"Take the snap",rules:[["60 seconds","Throw as many complete passes as you can through the swinging tire in your lane."],["Pass","Aim where the tire will be. Hold LMB for a faster spiral and release to throw."],["Prizes","17 completes earn a tire plush and 4 tickets. At 20, win a football plush and 10 tickets. At 30, add your lane’s helmet plush."]],fine:"Passes already in flight at the whistle count."},
+        backroad:{title:"Backroad Plinking",tagline:"County Route 08",ok:"Start 60 seconds",rules:[["Score","Eight moving targets. Outer ring 5, inner ring 20, bullseye 50. Each bull adds 15% wheel speed and 5% sign speed."],["Controls","LMB fires. 1 Semi / 2 Burst / 3 Automatic. R reloads. Empty magazines reload automatically."]],fine:"25 BBs per load. Highest 60-second score wins."},
         frogbog:{title:"Frog Bog",tagline:"Lily Pad Swamp",ok:"Take ten frogs",rules:[["Aim","Point at the water. The launcher turns to face the green ring."],["Mallet","Hold LMB to raise the mallet. Let go while the power bar is in the green to land on the ring. Too soft falls short, too hard sails long."],["Score","Dead centre of a pad 50, the inner ring 25, the rim 10, the water nothing. Frogs stay where they land."],["Bumping","Land on top of a frog and you knock it into the bog, points and all. Land close beside one and you shove it outward."],["Tipping","Frogs on one side tip a pad; balance them across it and it holds. Watch the lean. Big pads float 4 frogs, small ones 3."],["Speed","Every frog that lands speeds its pool's pads up a little."],["Prizes","100 points win a frog plush and 4 tickets. 200 win a snake and 10, and 300 the giant fly."]],fine:"Choose your pool by walking up to its launcher."},
+        dinedash:{title:"Dine & Dash",tagline:"Oscar's Diner",ok:"Take three balls",rules:[["Throw","Aim at a plate. Hold LMB and release. Weak throws land low."],["Score","Each plate scores one point. Earn 4 tickets at two points or 10 at three."]],fine:"Three throws per round."},
         duckpin:{title:"What The Duck?",tagline:"Tell Feather Lanes",ok:"Bowl ten frames",rules:[["Roll","Aim across the pin deck. Hold and release for speed. The center rolls faster than the edges."],["Three tries","Strike adds your next two rolls. Spare adds the next one. A third-ball clear is 10. Earn bonus balls in frame ten."],["Tickets","Each bowling point earns 10 arcade points. Every 100 arcade points pays a ticket."]],fine:"30 feet from foul line to head pin"},
         broadside:{title:"Broadside",tagline:"Jacob's Galleon",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
         axemarks:{title:"Axe Marks The Spot",tagline:"Sequoia Logging Camp",ok:"Take five axes",rules:[["Throw","Lead your moving round. Hold LMB and pull DOWN. Sideways movement steers. Release in green."],["Score","Outer ring 1 to bullseye 5. Bad rotation or a wall hit scores zero."],["Plush prizes","6 points for an axe · 12 for a stump · 17 for a blue ox"]],fine:"Five throws · 4 / 10 / 15 tickets"},
         soccerpunch:{title:"Soccer Punch",tagline:"Midway Athletic",ok:"Take three kicks",rules:[["Kick","Aim past the keeper. Hold LMB for power and release. Strong kicks rise."],["Goal","Center 1 · Sides 2 · Corners 3. Saves and misses score zero."]],fine:"2 points win 4 tickets · 5 win 10 tickets"},
+        bombsaway:{title:"Bombs Away",tagline:"U.S. Army Air Forces",ok:"Take five bags",rules:[["Toss","Aim, hold LMB for power, release to lob. Bags slide after touchdown."],["Prizes","Five bags. Score 50 for 4 tickets or 100 for 10 tickets."]],fine:"The hole the bag enters determines the score."},
         hoops:{title:"Hoopin'",tagline:"Geckos vs. Opossums, tip-off tonight",ok:"Take the court",rules:[["60 seconds","Make as many baskets as you can. Aim at either rim with the mouse, and aim higher on the board for a higher arc. Each ball rolls back down the net to the counter, ready to shoot again."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["Prize shelf","5 baskets wins 4 tickets and a basketball plush · 8 baskets wins 10 tickets and a Gecko or Opossum mascot."]],fine:"A higher arc gives you a wider green. Shots in the air at the buzzer still count."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
@@ -745,6 +805,7 @@ export function mountBooth(app,controller) {
         const rules=tapped?touchRules(kind,b.rules,verb):padded?padRules(kind,b.rules,pad.names):b.rules;
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
+        cardOk.classList.remove("loading");if(kind==="welcome"&&!allReady&&!loadFailed)showLoading();
         cardName.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
         if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle||scores.suggestedHandle||"";
             if(import.meta.env.VITE_RELEASE_PREVIEW==="1"){const l=ui.querySelector?.('label[for="handle"]')||document.querySelector('label[for="handle"]');if(l)l.textContent="Your OpenGame name";handleInput.placeholder="Your OpenGame name";
@@ -803,6 +864,7 @@ export function mountBooth(app,controller) {
         if(k<1) frame.style.zoom=String(Math.max(.5,k));
     }
     async function closeCard() {
+        if(loadFailed&&!allReady){location.reload();return;}
         const kind=briefing;if(!kind||cardOk.disabled)return;
         if(kind==="welcome") {
             cardOk.disabled=true;setNote("Checking your handle…");
@@ -946,49 +1008,61 @@ export function mountBooth(app,controller) {
     const player=new Vec3(3.1,1.92,14.1);
     const model=new Asset("Blender-built carnival midway","container",{url:midwayUrl,filename:"midway.glb"});
     const loader=ui.getElementById("loader"), loaderBar=ui.getElementById("loader-bar"), loaderText=ui.getElementById("loader-text");
-    // Downloading fills the bar to 90%; building and warming up the booths fills the rest.
-    function showLoading(stage) {
-        if(allReady) return;
-        if(loadFailed) {loaderText.textContent="The carnival could not load · Refresh to retry";return;}
-        const loaded=files.reduce((sum,f)=>sum+f.loaded,0), total=files.reduce((sum,f)=>sum+f.total,0);
-        const pct=stage?92:total&&files.every(f=>f.total)?Math.min(90,Math.floor(loaded/total*90)):Math.min(8,loaded?4:0);
-        loaderText.textContent=stage||(loaded>=total&&total?"Building the booths…":`Raising the tents… ${pct}%`);
-        loaderBar.firstElementChild.style.width=Math.max(4,pct)+"%";loaderBar.setAttribute("aria-valuenow",pct);
+    // The count: bytes downloaded (against models/manifest.json, so the total is known from the start)
+    // fill it to 85%, each booth built after its download takes it to 97%, and the first draw of the
+    // whole midway takes it to 100 at the moment OK opens the midway. The shown number never goes back.
+    let shownPct=0, stage="", builds=[], built=0;
+    function showLoading(nextStage) {
+        if(allReady||loadFailed) return;
+        if(nextStage) stage=nextStage;
+        let loaded=0, total=0;
+        for(const f of files){loaded+=f.loaded;total+=f.size||f.loaded;}
+        const bytes=total?Math.min(1,loaded/total):0;
+        shownPct=Math.max(shownPct,Math.min(99,Math.floor(85*bytes+12*(builds.length?built/builds.length:0)+(stage?2:0))));
+        const slow=!stage&&bytes<1&&performance.now()-lastByteAt>SLOW_MS;
+        const text=`${stage||(slow?"Slow connection":bytes>=1?"Building the booths":"Raising the tents")} ${shownPct}%`;
+        if(loaderText.textContent!==text) loaderText.textContent=text;
+        loaderBar.firstElementChild.style.width=Math.max(4,shownPct)+"%";loaderBar.setAttribute("aria-valuenow",shownPct);
+        if(briefing==="welcome") {
+            loader.classList.add("carded");cardOk.classList.add("loading");cardOk.disabled=true;
+            cardOk.style.setProperty("--load",shownPct+"%");
+            if(cardOk.textContent!==text) cardOk.textContent=text;
+        }
     }
-    function loadingFailed() {
-        loadFailed=true;showLoading();
+    // A failed download (after its retries) or a model that will not parse ends on a Retry button,
+    // never an automatic reload. Retry reloads the page; finished files come back from the cache.
+    function loadingFailed(name) {
+        if(loadFailed||allReady||download.signal.aborted) return;
+        loadFailed=true;clearInterval(slowWatch);
+        loaderText.textContent="The carnival could not load · Refresh to retry";
+        if(briefing==="welcome") {
+            cardOk.classList.remove("loading");cardOk.textContent="Retry";cardOk.disabled=false;
+            setNote(`${name?`Part of the carnival (${name}) did not download. `:"The carnival did not finish loading. "}Check your connection, then press Retry.`,true);
+        }
     }
-    showLoading();
+    // Repaints the count once a second so a stalled line shows "Slow connection" while retries run.
+    const slowWatch=setInterval(()=>showLoading(),1000);
+    app.assets.on("error",(error,asset)=>{if(!allReady)loadingFailed(asset?.file?.filename||asset?.name);});
     fitLetterBulbs(loader.querySelector("svg")).catch(()=>{});
     fetchModel(midwayUrl).then(url=>{model.file={url,filename:"midway.glb"};app.assets.add(model);app.assets.load(model);},()=>{});
     let midwayIn;
     const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
-    // Draw every booth once with culling off, so shaders compile and textures
-    // upload while the loading screen is still up, not when the player turns.
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    const skeeBooth=rings.find(b=>b.id==="ski");
-    const streaming=[...rings.filter(b=>b!==skeeBooth).map(b=>({x:b.x,loaded:b.loaded})),{x:basketX,loaded:barn.loaded},{x:derbyX,loaded:derby.loaded},{x:critterX,loaded:critters.loaded},{x:milkX,loaded:dairyLoaded}]
-        .map(e=>{const entry={x:e.x,ok:false};Promise.resolve(e.loaded).then(()=>{entry.ok=true;warmLate();},()=>{});return entry;});
-    const pendingNear=()=>streaming.some(e=>!e.ok&&Math.abs(player.x-e.x)<5.2);
-    let warming=false,warmAgain=false;
-    async function warmLate() {
-        if(!allReady) return;
-        if(warming){warmAgain=true;return;}
-        warming=true;
-        do {
-            warmAgain=false;
-            await new Promise(resolve=>setTimeout(resolve,400));
-            await nextFrame();
-            camera.camera.frustumCulling=false;
-            sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
-            for(let i=0;i<3;i++) await nextFrame();
-            camera.camera.frustumCulling=true;
-        } while(warmAgain);
-        warming=false;
-    }
-    Promise.all([midwayLoaded,paper.loaded,countersLoaded,skeeBooth.loaded]).then(async()=>{
-        if(download.signal.aborted) return;
-        showLoading("Lighting the bulbs…");
+    builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded)]
+        .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();}));
+    showLoading();
+    Promise.all(builds).then(async()=>{
+        if(download.signal.aborted||loadFailed) return;
+        // Draw every booth once with culling off, so shaders compile and textures upload
+        // while the loading screen is still up, not when the player turns.
+        for(const r of world.findComponents("render")){
+            if(!r.entity.name.startsWith("Grand marquee chase lamps")&&!r.entity.parent?.name.startsWith("Grand marquee chase lamps"))continue;
+            for(const {material} of r.meshInstances){
+                const phase=/^Marquee chase lamps (\d+)$/.exec(material.name);
+                if(phase)bulbs.set(material,Number(phase[1]));
+            }
+        }
+        showLoading("Lighting the bulbs");
         await nextFrame();
         camera.camera.frustumCulling=false;
         sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
@@ -996,12 +1070,16 @@ export function mountBooth(app,controller) {
         if(download.signal.aborted) return;
         camera.camera.frustumCulling=true;
         blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
-        allReady=true;openLate();
-        loaderBar.firstElementChild.style.width="100%";
+        allReady=true;clearInterval(slowWatch);
+        loaderBar.firstElementChild.style.width="100%";loaderBar.setAttribute("aria-valuenow",100);loaderText.textContent="Ready 100%";
         loader.classList.add("done");scores.ready?.();
         setTimeout(()=>{loader.hidden=true;},700);
-        if(briefing==="welcome") {cardOk.disabled=false;cardOk.focus({preventScroll:true});}
-    }).catch(()=>{if(!download.signal.aborted)loadingFailed();});
+        if(briefing==="welcome") {
+            cardOk.classList.remove("loading");cardOk.style.removeProperty("--load");
+            cardOk.textContent=briefings.welcome.ok;cardOk.disabled=false;
+            if(ui.activeElement!==handleInput) cardOk.focus({preventScroll:true});
+        }
+    }).catch(error=>{console.error(error);loadingFailed();});
     model.once("load",()=>{
         shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
@@ -1014,14 +1092,15 @@ export function mountBooth(app,controller) {
                 if(mi.material.name.startsWith("Bar top French-polished walnut")) darts.matchCounter(mi.material);
                 darts.restyle(mi);
                 const match=/^Marquee chase (\d+)$/.exec(mi.material.name);
-                if(match) bulbs.set(Number(match[1]),mi.material);
+                if(match) bulbs.set(mi.material,Number(match[1]));
             }
         }
+        layDeck(midway,solid);
         hangFestoons(app.graphicsDevice,world,midway);
         ready=true;
         midwayIn();
     });
-    model.once("error",loadingFailed);
+    model.once("error",()=>loadingFailed("midway.glb"));
     let critterSelected=false, basketSelected=false, milkSelected=false, dartsSelected=false, paperSelected=false, derbySelected=false;
     const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
@@ -1073,7 +1152,6 @@ export function mountBooth(app,controller) {
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
-        if(!atCounter && pendingNear()) return;
         if(!atCounter && player.z>=18.1 && !nearRing())return;
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
@@ -1310,12 +1388,12 @@ export function mountBooth(app,controller) {
     const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
-    // Circles: counter stools, carousel and balloon cart (the hay bales were removed 2026-12-07). The festoon masts
+    // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
     // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[-26.5,12.5,1.9],
+    const blockCircles=[...(RELEASE_PREVIEW?[signs[4]]:signs),[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],...(RELEASE_PREVIEW?[]:[[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62]]),
         [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-44.35,40.4,41.52],[-36.65,-1.9,40.4,41.52],[1.3,46,17.6,41.52],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],...(RELEASE_PREVIEW?[[-46,-44.35,40.4,41.86],[-36.65,-1.9,40.4,41.86]]:[[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86]]),[1.3,46,17.6,41.86],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));
@@ -1436,7 +1514,7 @@ export function mountBooth(app,controller) {
             camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+eyeLift+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
         }
         chaseTime=(chaseTime+dt)%1.55;
-        for(const [phase,mat] of bulbs) {
+        for(const [mat,phase] of bulbs) {
             const wave=.5+.5*Math.cos(2*Math.PI*(phase/6-chaseTime/1.55));
             mat.emissiveIntensity=steadyLights.matches ? 2.4 : .52+4.4*wave*wave;
             mat.update();
@@ -1513,8 +1591,7 @@ export function mountBooth(app,controller) {
         const nearBooth=nearCritters() || nearRing() || nearBarn() || player.z<5.3 && [dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
         const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
-        const waitingForBooth=!atCounter&&!approaching&&!briefing&&pendingNear();
-        const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing && !waitingForBooth;
+        const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing;
         set(walkupVerb,showHallUp?"to read":"to play");
         set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
@@ -1533,14 +1610,14 @@ export function mountBooth(app,controller) {
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
+            player.z>=18.1&&!nearRing()&&!nearHall()?"WASD to walk · Step closer to a booth to play":
             (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
-        if(waitingForBooth&&!showHallUp) set(prompt,"This booth is still being set up, one moment…");
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
-        player,critters,derby,paper,firePaper,milk,basket,rings,hall,
+        player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
         app,optics,sun,pacer,audio
     };
@@ -1548,7 +1625,7 @@ export function mountBooth(app,controller) {
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

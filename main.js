@@ -1,8 +1,10 @@
 import { Application, Entity, FILLMODE_FILL_WINDOW, RESOLUTION_AUTO } from "playcanvas";
 import { CarnivalCrackshot } from "./carnival-crackshot.mjs";
+import { installSharedTextures } from "./shared-textures.js";
 
 const canvas = document.querySelector("canvas");
 const app = new Application(canvas);
+installSharedTextures(app);
 app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(RESOLUTION_AUTO);
 const resize = () => app.resizeCanvas(window.innerWidth, window.innerHeight);
@@ -11,7 +13,12 @@ resize();
 const game = new Entity("Carnival Crackshot");
 game.addComponent("script");
 app.root.addChild(game);
+// Building the booths holds the main thread for a few seconds, so let the browser paint the
+// loading art (#boot in index.html) first; the booth loader takes over on top of it. A background
+// tab gets no animation frames, so a timer lets loading carry on there.
+await new Promise(resolve => { requestAnimationFrame(() => setTimeout(resolve, 0)); setTimeout(resolve, 250); });
 game.script.create(CarnivalCrackshot);
+document.getElementById("boot")?.remove();
 app.start();
 
 // Screenshot mode: H hides every overlay (HUD, prompts, touch controls, cursor) and leaves only the 3D view.

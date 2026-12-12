@@ -4,6 +4,7 @@ export const WALK_SHIFT = 2.2;
 // The walk's far deck (and the carousel, big top and trees behind it) moved this far out the same day, widening the
 // straw for a coin game in the middle (scripts/stadium-widen.mjs baked it into midway.glb).
 export const WALK_FAR = 4.8;
+export const FROG_X = 8.6, PUB_X = 19.55;
 export const STADIUM = { x:30.2, z:37.52, counterZ:42.07, targetZ:31.82, pivotY:3.9, length:1.95 };
 export const LANES = [-3,0,3].map(offset => STADIUM.x + offset);
 export const HELMETS = ["Cardinal", "Gold", "Sapphire"];
