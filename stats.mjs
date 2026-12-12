@@ -8,8 +8,11 @@
 
 import { prizes as footballPrizes } from "./football-pass.mjs";
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "frogbog", "duckpin", "broadside", "axemarks", "soccerpunch"];
 export const TOP_SIZE = 10;
+// Games that exist in the OpenGame release preview (Midway 1, Too Tired and Target Darts). Boards and the Hall of Fame list only these there.
+export const PREVIEW_GAMES = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts"];
+export const shownGames = () => import.meta.env?.VITE_RELEASE_PREVIEW === "1" ? PREVIEW_GAMES : Object.keys(GAMES);
 
 // Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
 // `small` (the squirrels) is optional so rounds saved before that tier still check out.
@@ -32,6 +35,11 @@ const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt })
 
 const dartRounds=[1,2,3,4,5];
 export const GAMES = {
+    frogbog:{name:"Frog Bog",scoreMax:500,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,bulls:10,tipped:10},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
+    duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:30,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
+    broadside:{name:"Broadside",scoreMax:2700,ticketsMax:27,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
+    axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:15,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
+    soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
     targetdarts:{name:"Target Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
         limits:{hits:15,thrown:15,bulls:15,...Object.fromEntries(dartRounds.flatMap(n=>[["round"+n,180],["dart"+n,60]]))},
         metrics:[m("hits","Most scoring darts","max","hits"),m("bulls","Most bullseyes","max","bulls"),...dartRounds.map(n=>m("round"+n,"Round "+n+" high score","max","round"+n))],
@@ -181,6 +189,10 @@ export function ticketsFor(game, score, stats = {}) {
         case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
         case "ski": return score>=360?10:score>=270?6:score>=200?4:0;
         case "beaver": return score>600?10:score>=450?4:0;   // 45 hits: 4 tickets; more than 60: 10
+        case "frogbog": return score>=200?10:score>=100?4:0;   // 10 frogs; centre 50, inner ring 25, edge 10
+        case "duckpin": case "broadside": return Math.floor(score/100);
+        case "axemarks": return score>=17?15:score>=12?10:score>=6?4:0;
+        case "soccerpunch": return score>=5?10:score>=2?4:0;
         case "football": return score>=20?win:score>=17?near:0;
         case "hoops": return score>=800?10:score>=500?4:0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
@@ -201,6 +213,10 @@ function consistent(game, score, st) {
                 && dartRounds.every(n=>Number.isInteger(st["round"+n]) && Number.isInteger(st["dart"+n])
                     && st["dart"+n]<=st["round"+n] && st["round"+n]<=3*st["dart"+n])
                 && score===dartRounds.reduce((sum,n)=>sum+st["round"+n],0);
+        case "frogbog": return st.thrown===10 && Number.isInteger(st.hits) && st.hits<=10 && Number.isInteger(st.bulls ?? 0) && (st.bulls ?? 0)<=st.hits && score%5===0 && score>=10*st.hits+40*(st.bulls ?? 0) && score<=50*st.hits;
+        case "duckpin": return Number.isInteger(st.bowling)&&score===10*st.bowling&&Number.isInteger(st.thrown)&&st.thrown>=12&&st.bowling<=300-10*(st.thrown-12);
+        case "broadside": return st.thrown===18&&Number.isInteger(st.hits)&&Number.isInteger(st.ships)&&st.hits>=3*st.ships&&st.hits<=3*st.ships+12&&(score-50*st.hits)%100===0&&score>=50*st.hits+100*st.ships&&score<=50*st.hits+300*st.ships;
+        case "axemarks": case "soccerpunch": return st.thrown===(game==="axemarks"?5:3)&&Number.isInteger(st.hits)&&st.hits<=st.thrown&&score>=st.hits&&score<=st.hits*st.thrown;
         case "football": return Number.isInteger(st.lane) && Number.isInteger(st.thrown) && st.hits===score && st.hits<=st.thrown;
         case "hoops": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===100*st.hits;
         case "fish": return has("hits","thrown") && st.hits<=st.thrown && score===100*st.hits;

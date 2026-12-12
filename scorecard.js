@@ -1,7 +1,7 @@
 // Turns records and leaderboard tables into rows for the end-of-round card and the
 // Hall of Fame board. No DOM here: every builder returns
 //   [{ type: "head", text } | { type: "row", label, value, tag?, me? }]
-import { GAMES, formats, personalRows, totals } from "./stats.mjs";
+import { GAMES, formats, personalRows, shownGames, totals } from "./stats.mjs";
 
 const head = text => ({ type: "head", text });
 const row = (label, value, extra = {}) => ({ type: "row", label, value: String(value), ...extra });
@@ -31,7 +31,7 @@ export function leaderboardRows(game, board, me, record) {
     if (list) {
         rows.push(head("Top scores · all players"));
         if (!list.top.length) rows.push(row("No scores yet", "Be the first!"));
-        list.top.slice(0, 10).forEach((e, i) => rows.push(row("#" + (i + 1) + "  " + e.handle, pts(e.score), { me: e.handle.toLowerCase() === me.toLowerCase(), note: ago(e.t) })));
+        list.top.slice(0, 10).forEach((e, i) => rows.push(row("#" + (i + 1) + "  " + e.handle, pts(e.score), { me: e.me || e.handle.toLowerCase() === me.toLowerCase(), note: ago(e.t) })));
         const leaders = def.metrics.filter(m => list.metrics[m.id]?.length);
         if (leaders.length) rows.push(head("Category leaders"));
         for (const m of leaders) {
@@ -67,14 +67,14 @@ export function recordRows(game, record) {
 export function hallRows(board, me, records) {
     const rows = [];
     if (board) {
-        rows.push(head("Overall · lifetime points"));
-        if (!board.overall.length) rows.push(row("No one has played yet", "Be the first!"));
+        if (!board.noOverall) rows.push(head("Overall · lifetime points"));
+        if (!board.noOverall && !board.overall.length) rows.push(row("No one has played yet", "Be the first!"));
         board.overall.slice(0, 10).forEach((p, i) => rows.push(row("#" + (i + 1) + "  " + p.handle, pts(p.points) + " pts · " + pts(p.tickets) + " 🎟", { me: p.handle.toLowerCase() === me.toLowerCase() })));
-        for (const game of Object.keys(GAMES)) {
+        for (const game of shownGames()) {
             rows.push(head(GAMES[game].name));
             const top = (board.games[game]?.top || []).slice(0, 3);
             if (!top.length) rows.push(row("—", "no scores yet", { dim: true }));
-            top.forEach((e, i) => rows.push(row("#" + (i + 1) + "  " + e.handle, pts(e.score), { me: e.handle.toLowerCase() === me.toLowerCase() })));
+            top.forEach((e, i) => rows.push(row("#" + (i + 1) + "  " + e.handle, pts(e.score), { me: e.me || e.handle.toLowerCase() === me.toLowerCase() })));
         }
     } else {
         const sum = totals(records);
@@ -87,7 +87,7 @@ export function hallRows(board, me, records) {
 
 /** Compact data for the 3D board texture: each game's top three. */
 export function boardPanels(board) {
-    return Object.keys(GAMES).map(id => ({
+    return shownGames().map(id => ({
         id, name: GAMES[id].name,
         top: (board?.games?.[id]?.top || []).slice(0, 3).map(e => ({ handle: e.handle, text: pts(e.score) }))
     }));

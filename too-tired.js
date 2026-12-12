@@ -65,6 +65,8 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         const walk=group(root,"Promenade lamps");
         for (let x=-44; x<38; x+=8) for (const [z,row] of [[39.2+WALK_SHIFT,"front"],[54.1+WALK_FAR,"far"]]) {
             if (row==="front" && x>23) continue;
+            if (row==="front" && Math.abs(x-5.7)<5.4) continue;   // Frog Bog's counter stands where this lamp was; its towers and floods light the walk there
+            if (row==="far" && x<=-4 && import.meta.env.VITE_RELEASE_PREVIEW!=="1") continue;
             const lamp=group(walk,"Promenade lamp "+row); lamp.setLocalPosition(x,0,z);
             solid(lamp,"Promenade lamp standard","box",iron,[0,2.15,0],[.1,4.3,.1]);
             solid(lamp,"Promenade brass footing","box",patina,[0,.18,0],[.25,.36,.25]);

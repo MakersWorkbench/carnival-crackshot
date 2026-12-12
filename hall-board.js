@@ -59,6 +59,11 @@ function paintBase(ctx, board, status) {
     ctx.fillText(status, W / 2, 214);
     // Overall points: a full-width banner with the top three side by side.
     const overall = (board?.overall || []).slice(0, 3), inner = W - left * 2 - 56;
+    if (import.meta.env.VITE_RELEASE_PREVIEW === "1") {   // preview: no lifetime-points board, just a caption over the per-game tops
+        panel(ctx, left, bannerY, W - left * 2, bannerH, "Midway leaders");
+        note(ctx, board ? "The three best scores in every game on the midway" : emptyNote(board), left + 28, bannerY + 138);
+        return;
+    }
     panel(ctx, left, bannerY, W - left * 2, bannerH, "Overall points");
     if (!overall.length) note(ctx, emptyNote(board), left + 28, bannerY + 138);
     const third = (inner - 2 * 70) / 3;

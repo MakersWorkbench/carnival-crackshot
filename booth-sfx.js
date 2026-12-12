@@ -103,6 +103,60 @@ function voice(c, out, buf) {
 // Each sound is (voice, t, o): t is the start time, o is {vel, pitch, ...}.
 // vel is already clamped; p is the random pitch spread so repeats never sound identical.
 const SOUNDS = {
+    duckRoll(v,t,{vel,dur=1}) {
+        v.thud(t,157,.23*vel,.16);
+        v.wood(t+.009,303,.095*vel);
+        v.roll(t+.018,dur,.23*vel,245*vel,1.1,25*vel);
+        v.roll(t+.03,dur,.045*vel,920,1.4,12*vel);
+    },
+    duckGutter(v,t,{dur=.65}) {
+        v.wood(t,192,.24,.13);
+        v.wood(t+.064,253,.12);
+        v.roll(t,Math.max(.15,dur),.19,510,3,19);
+    },
+    duckImpact(v,t,{vel,p}) {
+        v.thud(t,194,.22*vel,.11);
+        v.wood(t,493*p,.29*vel,.112);
+        v.partials(t,813*p,[[1,1,1],[2.12,.53,.62],[3.68,.28,.45]],.09*vel,.15);
+    },
+    duckClack(v,t,{vel,p}) {
+        v.wood(t,728*p,.19*vel,.086);
+        v.wood(t+.016,1124*p,.09*vel,.055);
+    },
+    duckFall(v,t,{vel,p}) {
+        v.settleTaps(t+.067,3,.094,.11*vel,(at,amp)=>v.wood(at,342*p,amp,.078));
+    },
+    duckPit(v,t) {
+        v.thud(t,97,.25,.25);
+        v.hiss(t,{f:320,peak:.14,decay:.25});
+    },
+    duckLift(v,t) {
+        v.osc(t,"triangle",86,195,.047,.45,.052);
+        v.hiss(t,{f:520,f1:1630,q:4,peak:.092,attack:.08,decay:.29});
+        for(let i=0;i<6;i++)v.wood(t+i*.045,705,.043,.04);
+        v.brass(t+.28,535,.047,.15);
+    },
+    duckSet(v,t) {
+        v.osc(t,"triangle",165,72,.044,.29,.028);
+        for(let i=0;i<5;i++)v.wood(t+.237+i*.009,280+i*39,.061,.086);
+    },
+    duckReturn(v,t) {
+        v.roll(t,.48,.16,318,2,15);
+        v.thud(t+.44,164,.17,.13);
+        v.wood(t+.48,392,.11);
+    },
+    fuse(v,t) {
+        for(let i=0;i<17;i++){
+            const at=t+i*.031;
+            v.hiss(at,{f:2300+i*160,q:.75,peak:.105,decay:.135,attack:.009});
+            v.hiss(at+rnd(0,.018),{f:rnd(3600,7300),peak:rnd(.07,.2),decay:.028});
+        }
+    },
+    broadsideBoom(v,t) {
+        v.thud(t,123,.62,.57);
+        v.hiss(t,{f:2400,f1:110,peak:.55,decay:.48});
+        v.hiss(t+.065,{type:"lowpass",f:480,f1:75,peak:.46,decay:1.1});
+    },
     // ---- Shared by every booth -------------------------------------------------------
     stepUp(v, t) { v.bell(t, 880, .2, .9); v.bell(t + .2, 659, .2, 1.3); },
     cardClick(v, t) { v.osc(t, "square", 1400, 900, .08, .025); v.hiss(t, {type: "highpass", f: 3000, peak: .12, decay: .012}); },
@@ -401,6 +455,43 @@ const SOUNDS = {
     },
     malletSwing(v, t, o) {
         v.hiss(t, {f: 700 * o.p, f1: 1800 * o.p, q: .7, peak: .12 + .1 * o.vel, decay: .09, attack: .03});
+    },
+    // ---- Frog Bog: mallet on the strike pad, the lever flinging a rubber frog, lily pads and bog water ----
+    frogLaunch(v, t, o) {
+        // Rubber mallet on the red strike pad, the lever slamming its spring, a springy boing as the frog goes up.
+        v.thud(t, 110 * o.p, .3 + .15 * o.vel, .12);
+        v.wood(t, 230 * o.p, .16 + .1 * o.vel, .06);
+        v.osc(t + .01, "triangle", 190 * o.p, 620 * o.p, .1 + .06 * o.vel, .22, .004);
+        v.osc(t + .015, "sine", 380 * o.p, 1240 * o.p, .05, .18, .004);
+        v.hiss(t + .02, {f: 900 * o.p, f1: 2400 * o.p, q: .8, peak: .05 + .04 * o.vel, decay: .14, attack: .02});
+    },
+    frogPad(v, t, o) {
+        // A rubber frog smacking down on a wet lily pad: a soft slap, a damp pat and a tiny water flick.
+        v.hiss(t, {type: "lowpass", f: 1400 * o.p, peak: .16 + .08 * o.vel, decay: .05});
+        v.thud(t, 140 * o.p, .12 + .06 * o.vel, .07);
+        v.hiss(t + .025, {f: 3200 * o.p, q: 1.2, peak: .04, decay: .06});
+    },
+    frogCroak(v, t, o) {
+        // Dead centre: a cartoon ribbit, two throaty pulses.
+        for (let i = 0; i < 2; i++) {
+            const s = t + i * .13;
+            v.osc(s, "square", 150 * o.p, 120 * o.p, .05 + .02 * o.vel, .08, .01);
+            v.osc(s, "sawtooth", 300 * o.p, 230 * o.p, .025, .07, .01);
+            v.hiss(s, {f: 600 * o.p, q: 3, peak: .05, decay: .07, attack: .01});
+        }
+    },
+    frogSplash(v, t, o) {
+        // Into the bog: a plunk, a spray of droplets and a gulp of water closing over it.
+        v.osc(t, "sine", 620 * o.p, 180 * o.p, .14 + .06 * o.vel, .1, .004);
+        v.hiss(t, {f: 1600 * o.p, f1: 700, q: .7, peak: .14 + .08 * o.vel, decay: .22, attack: .01});
+        v.hiss(t + .04, {type: "highpass", f: 4200, peak: .05, decay: .16});
+        v.osc(t + .12, "sine", 260 * o.p, 520 * o.p, .04, .08, .01);
+    },
+    padTip(v, t, o) {
+        // Too much frog on one pad: the leaf creaks over and both frogs slither off into the water.
+        v.osc(t, "sawtooth", 140 * o.p, 95 * o.p, .03, .3, .05);
+        v.hiss(t, {type: "lowpass", f: 500, peak: .05, decay: .3, attack: .06});
+        v.osc(t + .05, "sine", 900 * o.p, 300 * o.p, .05 + .02 * o.vel, .32, .02);
     },
     footstep(v, t, o) {
         const s = o.surface || "dirt", L = .5 + .5 * o.vel;

@@ -161,6 +161,7 @@ button:focus-visible{outline:3px solid white}
 <div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Play again</button></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
+<label id="dart-gain-option" hidden title="Adjust for your mouse. Lower the setting if your normal push overshoots green, or raise it if it falls short.">Dart sensitivity <input type="range" id="dart-gain" min="-2" max="2" step=".05" value="0"><output id="dart-gain-value">1.00×</output></label>
 <label id="push-option" hidden title="Match the roll to your mouse: lower if every push rolls too hard, higher if pushes roll too soft">Push speed <input type="range" id="push-gain" min="-1" max="1" step=".05" value="0"><output id="push-gain-value">1.00×</output></label>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>

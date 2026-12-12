@@ -1,0 +1,119 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Carnival Crackshot",
+  "kind": "game",
+  "build": {
+    "output": "."
+  },
+  "controls": [
+    "keyboard",
+    "mouse"
+  ],
+  "leaderboards": [
+    {
+      "key": "mallard",
+      "order": "desc",
+      "label": "Mallard Lake high score",
+      "min": 0,
+      "max": 4000
+    },
+    {
+      "key": "paper",
+      "order": "desc",
+      "label": "Paper Punch high score",
+      "min": 0,
+      "max": 1010
+    },
+    {
+      "key": "darts",
+      "order": "desc",
+      "label": "Sky Pop high score",
+      "min": 0,
+      "max": 60000
+    },
+    {
+      "key": "derby",
+      "order": "desc",
+      "label": "Splash & Dash high score",
+      "min": 0,
+      "max": 1500
+    },
+    {
+      "key": "milk",
+      "order": "desc",
+      "label": "Spilled Milk high score",
+      "min": 0,
+      "max": 20000
+    },
+    {
+      "key": "basket",
+      "order": "desc",
+      "label": "Basket Case high score",
+      "min": 0,
+      "max": 60000
+    },
+    {
+      "key": "peg",
+      "order": "desc",
+      "label": "Put A Ring On It high score",
+      "min": 0,
+      "max": 15000
+    },
+    {
+      "key": "bottle",
+      "order": "desc",
+      "label": "Bottle Wrangler high score",
+      "min": 0,
+      "max": 15000
+    },
+    {
+      "key": "fish",
+      "order": "desc",
+      "label": "Something's Fishy high score",
+      "min": 0,
+      "max": 10000
+    },
+    {
+      "key": "critter",
+      "order": "desc",
+      "label": "Critter Crack Shot high score",
+      "min": 0,
+      "max": 15000
+    },
+    {
+      "key": "ski",
+      "order": "desc",
+      "label": "Ski Slopes high score",
+      "min": 0,
+      "max": 900
+    },
+    {
+      "key": "hoops",
+      "order": "desc",
+      "label": "Hoopin' high score",
+      "min": 0,
+      "max": 6000
+    },
+    {
+      "key": "beaver",
+      "order": "desc",
+      "label": "Beat-A-Beaver high score",
+      "min": 0,
+      "max": 4000
+    },
+    {
+      "key": "football",
+      "order": "desc",
+      "label": "Too Tired high score",
+      "min": 0,
+      "max": 110
+    },
+    {
+      "key": "targetdarts",
+      "order": "desc",
+      "label": "Target Darts high score",
+      "min": 0,
+      "max": 900
+    }
+  ]
+}

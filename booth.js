@@ -1,4 +1,5 @@
 import {mountBeaver} from "./beaver.js";
+import {mountFrogBog} from "./frogbog.js";
 import {mountPrizeDarts} from "./prize-darts.js";
 import {mountTooTired} from "./too-tired.js";
 import {mountHoopin} from "./hoopin.js";
@@ -18,7 +19,9 @@ import { PaperTrigger, paperStroke } from "./paper-trigger.mjs";
 import { mountPaperStall, stallX, targetY, targetZ, sheetWidth } from "./paper-stall.js";
 import { gallerySound } from "./gallery-sound.js";
 import { shareTextures } from "./shared-textures.js";
-import { createScoreboard } from "./scoreboard.js";
+import { createScoreboard as createLocalScoreboard } from "./scoreboard.js";
+import { createScoreboard as createOgScoreboard } from "./og-scoreboard.js";
+const createScoreboard=import.meta.env.VITE_RELEASE_PREVIEW==="1"?createOgScoreboard:createLocalScoreboard;
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
 import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
 import { hangFestoons } from "./avenue-festoons.js";
@@ -39,6 +42,8 @@ basisInitialize({
     wasmUrl: new URL("basis/basis.wasm.wasm", document.baseURI).href,
     lazyInit: true
 });
+import {mountHarbor} from "./harbor.js";
+import {mountFourth} from "./fourth-row.js";
 import midwayUrl from "./models/midway.glb?url";
 import counterPropsUrl from "./models/counter-props.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -302,7 +307,7 @@ function twilight(app, world) {
     material.emissiveMap=texture;
     material.cull=CULLFACE_NONE;
     material.update();
-    const dome=solid(world,"Twilight sky","sphere",material,[0,0,0],[170,170,170]);
+    const dome=solid(world,"Twilight sky","sphere",material,[0,0,0],[210,210,210]);
     dome.render.castShadows=false;
     return () => { app.scene.envAtlas = previousAtlas; reflectionAtlas.destroy(); material.destroy(); texture.destroy(); };
 }
@@ -360,7 +365,7 @@ export function mountBooth(app,controller) {
         ink:"#291c22",coat:"#3a5f60",glove:"#ead6ad"
     }).map(([key,value])=>[key,finish(key,value)]));
     const camera=group(world,"Player camera");
-    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:160,clearColor:new Color(.25,.17,.24)});
+    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:200,clearColor:new Color(.25,.17,.24)});
     const optics = new CameraFrame(app, camera.camera);
     optics.rendering.toneMapping = TONEMAP_ACES2;
     optics.rendering.samples = 1;
@@ -466,7 +471,17 @@ export function mountBooth(app,controller) {
         ["Too Tired stand wash right", 36.25, 2.9, 40, 3, 1.7],
         ["Too Tired field wash", 30.2, 3.4, 36.2, 7, 1.8],
         ["Too Tired poster wall left", 23.2, 3.2, 35.2, 6, 1.6],
-        ["Too Tired poster wall right", 37.2, 3.2, 35.2, 6, 1.6]
+        ["Too Tired poster wall right", 37.2, 3.2, 35.2, 6, 1.6],
+        // Frog Bog (origin 5.7, 37.52; Assets/Booth/Frog Bog/build.py): the swamp mural, the plush shelves down both walls,
+        // the three pools, the counter and launchers, the marquee and the prize stand outside the left wall.
+        ["Frog Bog mural wash", 5.7, 4.0, 33.3, 7, 2.4],
+        ["Frog Bog left shelf wash", 1.9, 3.4, 35.6, 5.5, 2.3],
+        ["Frog Bog right shelf wash", 9.5, 3.4, 35.6, 5.5, 2.3],
+        ["Frog Bog pool wash", 5.7, 3.7, 35.3, 7.5, 2.3],
+        ["Frog Bog counter lamps", 5.7, 3.4, 40.7, 6, 2],
+        ["Frog Bog marquee glow", 5.7, 6.3, 42.9, 5.5, 3],
+        ["Frog Bog prize stand wash", -.35, 2.9, 41.7, 3, 1.8],
+        ["Frog Bog walk fill", 5.7, 3.3, 44.6, 7, 1.6]
     ]) {
         const light = group(world, name);
         light.setLocalPosition(x,y,z);
@@ -489,8 +504,22 @@ export function mountBooth(app,controller) {
     // which stays up until every booth is built and has drawn once.
     const download=new AbortController(), files=[], blobUrls=[];
     let loadFailed=false, allReady=false;
+    // Staged loading: only the midway, the counter props and the booths nearest the spawn (Ski Slopes and
+    // Paper Punch) hold the loading screen. Every other model waits for the screen to lift, then streams in
+    // three at a time, nearest the player first. A booth whose model has not arrived is simply not there yet.
+    const NEAR_MODELS=["midway","counter-props","ski-slopes","skee-alleys","skee-balls","paper-punch"];
+    const LATE_ORDER=["hoopin","hoopin-court","basketball","basket-case","too-tired","darts-pub","lobster-derby","udder-field","fishbowl","peg-rings","bottle-rings","critter","beaver","frogbog"];
+    let openLate;const lateGate=new Promise(resolve=>{openLate=resolve;});
+    const lateQueue=[];let lateActive=0;
+    const pumpLate=()=>{while(lateActive<3&&lateQueue.length){lateQueue.sort((a,b)=>a.rank-b.rank);const job=lateQueue.shift();lateActive++;job.run().finally(()=>{lateActive--;pumpLate();});}};
     function fetchModel(url) {
-        const file={loaded:0,total:0};files.push(file);
+        const name=String(url).split("/").pop().replace(/(?:-[\w-]{8})?\.glb(?:\?.*)?$/,"");
+        if(NEAR_MODELS.includes(name)) return downloadModel(url,true);
+        const rank=LATE_ORDER.includes(name)?LATE_ORDER.indexOf(name):LATE_ORDER.length;
+        return lateGate.then(()=>new Promise((resolve,reject)=>{lateQueue.push({rank,run:()=>downloadModel(url,false).then(resolve,reject)});pumpLate();}));
+    }
+    function downloadModel(url,counted) {
+        const file={loaded:0,total:0};if(counted)files.push(file);
         return (async()=>{
             const response=await fetch(url,{signal:download.signal});
             if(!response.ok||!response.body) throw new Error(`HTTP ${response.status}`);
@@ -505,9 +534,9 @@ export function mountBooth(app,controller) {
                 parts.push(value);file.loaded+=value.length;showLoading();
             }
             const blobUrl=URL.createObjectURL(new Blob(parts,{type:"model/gltf-binary"}));
-            blobUrls.push(blobUrl);
+            if(counted)blobUrls.push(blobUrl);else setTimeout(()=>URL.revokeObjectURL(blobUrl),60000);
             return blobUrl;
-        })().catch(error=>{if(!download.signal.aborted){console.error(error);loadingFailed();}throw error;});
+        })().catch(error=>{if(!download.signal.aborted){console.error(error);if(counted)loadingFailed();}throw error;});
     }
     const dairyAsset=new Asset("Udder Field Blender prizes","container",{url:dairyPrizesUrl,filename:"udder-field.glb"});
     const dairyLoaded=fetchModel(dairyPrizesUrl).then(url=>new Promise((resolve,reject)=>{
@@ -545,9 +574,15 @@ export function mountBooth(app,controller) {
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
     const football=mountTooTired(app,world,group,solid,finish,fetchModel,audio);
+    const RELEASE_PREVIEW=import.meta.env.VITE_RELEASE_PREVIEW==="1";  // jam preview: only Midway 1, Too Tired and Target Darts
     const prizeDarts=[mountPrizeDarts(app,world,group,solid,finish,football,audio,false)];
-    rings.push(football,...prizeDarts);
-    const nearRing=()=>rings.find(b=>((b===football || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
+    const [backroad,bombs]=[];  // Backroad Plinking and Bombs Away are still in polish
+    // Frog Bog has its own modelled booth and mallet game; Dine and Dash is still in polish.
+    const fairGames=RELEASE_PREVIEW?[]:[mountFrogBog(app,world,group,fetchModel,audio)];
+    const fourth=RELEASE_PREVIEW?[]:[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
+    if(!RELEASE_PREVIEW)for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
+    rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
+    const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>(b.id==="dinedash"?40.35:41.45) && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -623,7 +658,7 @@ export function mountBooth(app,controller) {
         welcome:{title:"Carnival Crackshot",tagline:"Games of skill on the midway. Win yourself a prize!",ok:"OK · Open the midway",
             rules:[["Mouse","Look around. Click the midway to grab the mouse, Esc to let go"],["W A S D","Walk where you look. Hold Shift to hurry"],
                    ["E","Play the booth you are nearest"],["M","Music on or off"]],
-            fine:"Your handle goes on the leaderboards. Each booth explains its own game when you step up."},
+            fine:import.meta.env.VITE_RELEASE_PREVIEW==="1"?"Your OpenGame name goes on the leaderboards. Each booth explains its own game when you step up.":"Your handle goes on the leaderboards. Each booth explains its own game when you step up."},
         mallard:{title:"Mallard Lake",tagline:"Knock the tin ducks off their rails before the bell.",ok:"OK · Let's play!",
             rules:[["LMB","Fire the BB gun at a passing duck"],["RMB","Hold to aim down the sights"],["R","Reload: six BBs a load, 24 in all"],
                    ["Score","Bottom row 10, then 20, 30 and 40 up top. 45 seconds on the clock"],
@@ -646,6 +681,11 @@ export function mountBooth(app,controller) {
         ski:{title:"Ski Slopes",tagline:"Alpine bowling club",ok:"Hit the slopes",rules:[["Nine balls","Move the mouse to line the ball up on the deck. Hold LMB, push the ball up the lane and let go. A faster push rolls harder, and the angle of the push steers it. If every push rolls too soft or too hard, set Push speed at the top left."],["Scoring","The gutter pays 10 and the hole inside the big ring 20. The cups pay 30, 40 and 50, and the two corner cups pay 100. A ball that doesn't clear the hop rolls back to you to roll again."],["Prize shelf","200 wins 4 tickets and a snowy mountain plush · 270 wins 6 and a snowman · 360 wins 10 and the abominable snowman."]],fine:"Too soft drops short into the 10. Too hard flies past the 50 into the backstop."},
         targetdarts:{title:"Target Darts",tagline:"Public House",ok:"Start five rounds",rules:[["Target","Throw three darts at each of five distances. The board returns for inspection."],["Throw","Aim, hold LMB, push forward and release in the green. Sideways drift steers the dart."],["Tickets","18 points earns 4 tickets. 24 earns 10."]],fine:"Three darts per round."},
         football:{title:"Too Tired",tagline:"BadYear Stadium",ok:"Take the snap",rules:[["60 seconds","Throw as many complete passes as you can through the swinging tire in your lane."],["Pass","Aim where the tire will be. Hold LMB for a faster spiral and release to throw."],["Prizes","17 completes earn a tire plush and 4 tickets. At 20, win a football plush and 10 tickets. At 30, add your lane’s helmet plush."]],fine:"Passes already in flight at the whistle count."},
+        frogbog:{title:"Frog Bog",tagline:"Lily Pad Swamp",ok:"Take ten frogs",rules:[["Aim","Point at the water. The launcher turns to face the green ring."],["Mallet","Hold LMB to raise the mallet. Let go while the power bar is in the green to land on the ring. Too soft falls short, too hard sails long."],["Score","Dead centre of a pad 50, the inner ring 25, the rim 10, the water nothing. Frogs stay where they land."],["Bumping","Land on top of a frog and you knock it into the bog, points and all. Land close beside one and you shove it outward."],["Tipping","Frogs on one side tip a pad; balance them across it and it holds. Watch the lean. Big pads float 4 frogs, small ones 3."],["Speed","Every frog that lands speeds its pool's pads up a little."],["Prizes","100 points win a frog plush and 4 tickets. 200 win a snake and 10, and 300 the giant fly."]],fine:"Choose your pool by walking up to its launcher."},
+        duckpin:{title:"What The Duck?",tagline:"Tell Feather Lanes",ok:"Bowl ten frames",rules:[["Roll","Aim across the pin deck. Hold and release for speed. The center rolls faster than the edges."],["Three tries","Strike adds your next two rolls. Spare adds the next one. A third-ball clear is 10. Earn bonus balls in frame ten."],["Tickets","Each bowling point earns 10 arcade points. Every 100 arcade points pays a ticket."]],fine:"30 feet from foul line to head pin"},
+        broadside:{title:"Broadside",tagline:"Jacob's Galleon",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
+        axemarks:{title:"Axe Marks The Spot",tagline:"Sequoia Logging Camp",ok:"Take five axes",rules:[["Throw","Lead your moving round. Hold LMB and pull DOWN. Sideways movement steers. Release in green."],["Score","Outer ring 1 to bullseye 5. Bad rotation or a wall hit scores zero."],["Plush prizes","6 points for an axe · 12 for a stump · 17 for a blue ox"]],fine:"Five throws · 4 / 10 / 15 tickets"},
+        soccerpunch:{title:"Soccer Punch",tagline:"Midway Athletic",ok:"Take three kicks",rules:[["Kick","Aim past the keeper. Hold LMB for power and release. Strong kicks rise."],["Goal","Center 1 · Sides 2 · Corners 3. Saves and misses score zero."]],fine:"2 points win 4 tickets · 5 win 10 tickets"},
         hoops:{title:"Hoopin'",tagline:"Geckos vs. Opossums, tip-off tonight",ok:"Take the court",rules:[["60 seconds","Make as many baskets as you can. Aim at either rim with the mouse, and aim higher on the board for a higher arc. Each ball rolls back down the net to the counter, ready to shoot again."],["Hold and let go","Hold LMB. The meter fills, then runs back. Let go in the green: early drops short, late flies long. Hard shots can bank in."],["Prize shelf","5 baskets wins 4 tickets and a basketball plush · 8 baskets wins 10 tickets and a Gecko or Opossum mascot."]],fine:"A higher arc gives you a wider green. Shots in the air at the buzzer still count."},
         fish:{title:"Something's Fishy",tagline:"Goldfish Gulch",ok:"Step up",rules:[["60 seconds","Land a ping pong ball in an empty bowl for 100 points. Each bowl counts once."],["Throw","Aim at a bowl, hold for power and let go in the middle of the meter."],["Prizes","800 points wins 4 tickets. 1,000 wins 10 tickets and a goldfish plush."]],fine:"Balls released before the bell count."},
         basket:{title:"Basket Case",tagline:"Make the softball stay in the bushel",ok:"OK · Play ball",rules:[["60 seconds","Land as many softballs in the center bushel as you can. Each one that stays in earns 100 points."],["Underhand toss","Aim with the mouse. Hold LMB for power, then release. A gentle lob just inside the near rim sticks best."],["Prizes","3 kept: chick plush + 4 tickets · 6 kept: sheep plush + 10 · 10 kept: grand prize corn cob + 15"]],fine:"Balls that ring the rim and hop out do not count. Esc steps away."},
@@ -706,7 +746,10 @@ export function mountBooth(app,controller) {
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
         cardName.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
-        if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle;setNote(scores.handle?"Welcome back! Not you? Type a new handle.":"3 to 20 letters, numbers, spaces, - _ . or '. This name goes on the leaderboards.");}
+        if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle||scores.suggestedHandle||"";
+            if(import.meta.env.VITE_RELEASE_PREVIEW==="1"){const l=ui.querySelector?.('label[for="handle"]')||document.querySelector('label[for="handle"]');if(l)l.textContent="Your OpenGame name";handleInput.placeholder="Your OpenGame name";
+                setNote(scores.suggestedHandle?"Signed in to OpenGame as "+scores.suggestedHandle+". Your scores post under your OpenGame account.":scores.handle?"Welcome back! Not you? Type your OpenGame name.":"Type the name on your OpenGame profile (3 to 20 letters, numbers, - or _). Scores post under your OpenGame account.");}
+            else setNote(scores.handle?"Welcome back! Not you? Type a new handle.":"3 to 20 letters, numbers, spaces, - _ . or '. This name goes on the leaderboards.");}
         cardRules.replaceChildren(...rules.map(([key,text])=>{const li=document.createElement("li"),k=document.createElement("b");k.textContent=key;li.append(k,text);return li;}));
         card.hidden=false;keys.clear();fitCard();
         if(document.pointerLockElement)document.exitPointerLock();
@@ -807,8 +850,8 @@ export function mountBooth(app,controller) {
     // and pointerMove() as real mouse events, so every booth's own handling works unchanged.
     const vp={x:.5,y:.5};
     let touchFiring=false;
-    const verbFor=kind=>kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
-    const currentVerb=()=>basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
+    const verbFor=kind=>kind==="duckpin"?"ROLL":kind==="broadside"?"FIRE":kind==="soccerpunch"?"KICK":kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="backroad"||kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
+    const currentVerb=()=>basketSelected&&["duckpin","broadside"].includes(basket.id)?verbFor(basket.id):basketSelected&&basket.id==="soccerpunch"?"KICK":basketSelected&&basket===backroad?"FIRE":basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
         return {buttons:bits,clientX:b.left+vp.x*b.width,clientY:b.top+vp.y*b.height,timeStamp:performance.now(),pointerId:-1,pointerType:"touch",isTrusted:false,movementX:0,movementY:0};
@@ -835,8 +878,8 @@ export function mountBooth(app,controller) {
         },
         confirm:()=>{if(briefing)closeCard();},
         zoom:on=>{if(isPlaying()||!on)touchButtons(on?held|2:held&~2);},
-        reload:()=>{if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
-        mode:()=>{if((critterSelected||paperSelected)&&isPlaying()){const gun=selectedGun();gun.setMode((gun.mode+1)%3);trigger.cancel();}},
+        reload:()=>{if(atWheel())backroad.reload();else if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
+        mode:()=>{if((critterSelected||paperSelected||atWheel())&&isPlaying()){const gun=selectedGun();gun.setMode((gun.mode+1)%3);trigger.cancel();}},
         back:()=>stepAway(),
         tab:dir=>{
             if(!panel||panel.tabs.length<2) return;
@@ -855,8 +898,8 @@ export function mountBooth(app,controller) {
         gesture:()=>audio.unlock(),
         action:touchAction,
         zoom:on=>{if(isPlaying())touchButtons(on?held|2:held&~2);else touch.setZoom(false);},
-        reload:()=>{if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
-        mode:i=>{if((critterSelected||paperSelected)&&isPlaying()){selectedGun().setMode(i);trigger.cancel();}},
+        reload:()=>{if(atWheel())backroad.reload();else if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
+        mode:i=>{if((critterSelected||paperSelected||atWheel())&&isPlaying()){selectedGun().setMode(i);trigger.cancel();}},
         music:()=>audio.toggleMusic(),
         change:active=>{
             host.classList.toggle("touch",active);touchFiring=false;
@@ -923,7 +966,27 @@ export function mountBooth(app,controller) {
     // Draw every booth once with culling off, so shaders compile and textures
     // upload while the loading screen is still up, not when the player turns.
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    Promise.all([midwayLoaded,...rings.map(b=>b.loaded),barn.loaded,derby.loaded,paper.loaded,critters.loaded,dairyLoaded,countersLoaded]).then(async()=>{
+    const skeeBooth=rings.find(b=>b.id==="ski");
+    const streaming=[...rings.filter(b=>b!==skeeBooth).map(b=>({x:b.x,loaded:b.loaded})),{x:basketX,loaded:barn.loaded},{x:derbyX,loaded:derby.loaded},{x:critterX,loaded:critters.loaded},{x:milkX,loaded:dairyLoaded}]
+        .map(e=>{const entry={x:e.x,ok:false};Promise.resolve(e.loaded).then(()=>{entry.ok=true;warmLate();},()=>{});return entry;});
+    const pendingNear=()=>streaming.some(e=>!e.ok&&Math.abs(player.x-e.x)<5.2);
+    let warming=false,warmAgain=false;
+    async function warmLate() {
+        if(!allReady) return;
+        if(warming){warmAgain=true;return;}
+        warming=true;
+        do {
+            warmAgain=false;
+            await new Promise(resolve=>setTimeout(resolve,400));
+            await nextFrame();
+            camera.camera.frustumCulling=false;
+            sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
+            for(let i=0;i<3;i++) await nextFrame();
+            camera.camera.frustumCulling=true;
+        } while(warmAgain);
+        warming=false;
+    }
+    Promise.all([midwayLoaded,paper.loaded,countersLoaded,skeeBooth.loaded]).then(async()=>{
         if(download.signal.aborted) return;
         showLoading("Lighting the bulbs…");
         await nextFrame();
@@ -933,9 +996,9 @@ export function mountBooth(app,controller) {
         if(download.signal.aborted) return;
         camera.camera.frustumCulling=true;
         blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
-        allReady=true;
+        allReady=true;openLate();
         loaderBar.firstElementChild.style.width="100%";
-        loader.classList.add("done");
+        loader.classList.add("done");scores.ready?.();
         setTimeout(()=>{loader.hidden=true;},700);
         if(briefing==="welcome") {cardOk.disabled=false;cardOk.focus({preventScroll:true});}
     }).catch(()=>{if(!download.signal.aborted)loadingFailed();});
@@ -977,13 +1040,24 @@ export function mountBooth(app,controller) {
     try {const v=localStorage.getItem(pushPreference);if(v!==null&&Number.isFinite(+v))pushGain.value=v;} catch {}
     on(pushGain,"input",()=>{applyPushGain();try {localStorage.setItem(pushPreference,pushGain.value);} catch {}});
     applyPushGain();
-    const trigger=new PaperTrigger((x,y)=>critterSelected?fireCritter(x,y):firePaper(x,y),
-        (...points)=>critterSelected?null:paperSweep(...points));
+    const dartOption=ui.getElementById("dart-gain-option"),dartGain=ui.getElementById("dart-gain");
+    const gridBooth=prizeDarts.find(b=>b.id==="griddarts");
+    const dartPref="carnival-crackshot.grid.pushSpeed";
+    function setDartGain(){
+        const g=2**Number(dartGain.value);if(gridBooth)gridBooth.pushGain=g;
+        ui.getElementById("dart-gain-value").textContent=g.toFixed(2)+"×";
+    }
+    try{const saved=localStorage.getItem(dartPref);if(saved!==null)dartGain.value=saved;}catch{}
+    setDartGain();
+    on(dartGain,"input",()=>{setDartGain();try{localStorage.setItem(dartPref,dartGain.value);}catch{}});
+    const trigger=new PaperTrigger((x,y)=>critterSelected||atWheel()?fireCritter(x,y):firePaper(x,y),
+        (...points)=>critterSelected||atWheel()?null:paperSweep(...points));
     // Critter Crack Shot holds the north row's west end, so anything north of the avenue's middle and west of
     // halfway to Sky Pop picks it. Basket Case sits in a south-row bay like the ring booths.
     const nearCritters=()=>player.z<10.5 && player.x<(critterX+dartX)/2;
     const nearBarn=()=>player.z>11 && player.z<18.1 && Math.abs(player.x-basketX)<4.7;
-    const selectedGun=()=>critterSelected?critters:paper;
+    const atWheel=()=>basketSelected&&basket===backroad;
+    const selectedGun=()=>atWheel()?backroad:critterSelected?critters:paper;
     const nearHall=()=>Math.abs(player.x-hallX)<6.5 && Math.abs(player.z-hallZ)<5.5;
     // The board on the midway is redrawn from the shared tables now and then, and after every round.
     let hallAt=-Infinity;
@@ -999,6 +1073,7 @@ export function mountBooth(app,controller) {
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<derbyX/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
+        if(!atCounter && pendingNear()) return;
         if(!atCounter && player.z>=18.1 && !nearRing())return;
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
@@ -1045,8 +1120,8 @@ export function mountBooth(app,controller) {
         if(briefing) {if(e.code==="Escape")stepAway();return;}
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
-        if((critterSelected||paperSelected) && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {selectedGun().setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
-        if(!critterSelected && !paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
+        if((critterSelected||paperSelected||atWheel()) && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {selectedGun().setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
+        if(atWheel()&&e.code==="KeyR")backroad.reload();else if(!critterSelected && !paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
         if(e.code==="KeyM" && !e.repeat) audio.toggleMusic();
         if(e.code==="Escape") stepAway();
     });
@@ -1074,7 +1149,7 @@ export function mountBooth(app,controller) {
     function buttons(e) {
         if(realTouch(e)) return;
         const now=e.buttons??0, pressed=now&~held;
-        if((held&1) && !(now&1) && (milkSelected||basketSelected)){
+        if((held&1) && !(now&1) && (milkSelected||basketSelected&&!atWheel())){
             if(!pull.active)aim(e);
             if(basketSelected && basket.stroke)basket.moveStroke(cursor.y,e.timeStamp,cursor.x*canvas.clientWidth/canvas.clientHeight);
             pull.active=false;
@@ -1085,7 +1160,7 @@ export function mountBooth(app,controller) {
         if((held&1) && !(now&1) && dartsSelected) {
             aim(e);darts.release(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8),ads);
         }
-        if((held&1) && !(now&1) && (critterSelected||paperSelected)) {
+        if((held&1) && !(now&1) && (critterSelected||paperSelected||atWheel())) {
             aim(e);trigger.move(e.timeStamp,cursor.x,cursor.y);trigger.release();
         }
         held=now;
@@ -1095,7 +1170,7 @@ export function mountBooth(app,controller) {
     }
     function pointerMove(e) {
         if(realTouch(e)) return;
-        if((critterSelected||paperSelected) && isPlaying()) {
+        if((critterSelected||paperSelected||atWheel()) && isPlaying()) {
             const bounds=canvas.getBoundingClientRect();
             const samples=e.getCoalescedEvents?.() ?? [];
             for(const sample of samples) trigger.move(sample.timeStamp,(sample.clientX-bounds.left)/bounds.width,(sample.clientY-bounds.top)/bounds.height);
@@ -1137,7 +1212,7 @@ export function mountBooth(app,controller) {
         if(!isPlaying()) return;
         audio.unlock();
         aim(e);
-        if(milkSelected||basketSelected){
+        if(milkSelected||basketSelected&&!atWheel()){
             const g=pullGame(), a=basketSelected?basket:milk;
             if(basketSelected && basket.stroke){
                 a.charge(cursor.y,e.timeStamp,cursor.x*canvas.clientWidth/canvas.clientHeight);
@@ -1152,7 +1227,7 @@ export function mountBooth(app,controller) {
             return;
         }
         if(derbySelected)return;
-        if(critterSelected||paperSelected) {
+        if(critterSelected||paperSelected||atWheel()) {
             if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
             trigger.press(selectedGun().mode,e.timeStamp,cursor.x,cursor.y);
             return;
@@ -1183,6 +1258,7 @@ export function mountBooth(app,controller) {
         const origin=camera.getPosition();
         const dir=camera.camera.screenToWorld(x*canvas.clientWidth,y*canvas.clientHeight,10).sub(origin).normalize();
         const impact=selectedGun().fire(origin,dir);
+        if(impact===undefined&&atWheel())return;
         targetHit=!!impact; recoil=1; flash=.14; audio.fire(false);
         if(impact) sparkBurst(impact,dir); else audio.sfx("bbMiss",{delay:.04});
         gun.getWorldTransform().transformPoint(new Vec3(0,0,-.69),shotFrom);
@@ -1277,7 +1353,7 @@ export function mountBooth(app,controller) {
         } else {roundLogged=resultShown=false;resultWait=0;}
         const r=controller.round, playing=isPlaying();
         if(touch.active||pad.active) steerTouch(dt,playing);
-        if((paperSelected||critterSelected) && playing) trigger.move(performance.now(),cursor.x,cursor.y);
+        if((paperSelected||critterSelected||atWheel()) && playing) trigger.move(performance.now(),cursor.x,cursor.y);
         const focusX=critterSelected?critterX:basketSelected?(basket.standX??basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?0:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
@@ -1392,8 +1468,9 @@ export function mountBooth(app,controller) {
         }
         const clearAds=paperSelected && !adsGun.checked;
         adsOption.hidden=!ready || ((atCounter || approaching) && !paperSelected);
+        dartOption.hidden=!(ready && atCounter && basketSelected && basket===gridBooth);
         pushOption.hidden=!(ready && atCounter && basketSelected && basket.id==="ski");
-        gun.enabled=playing && (!basketSelected) && !milkSelected && !dartsSelected && !derbySelected && !(clearAds && ads>.82);
+        gun.enabled=playing && (!basketSelected||atWheel()) && !milkSelected && !dartsSelected && !derbySelected && !(clearAds && ads>.82);
         const gunScale=paperSelected ? .75-.675*ads : .75;
         gun.setLocalScale(gunScale,gunScale,gunScale);
         if(playing) {
@@ -1404,7 +1481,7 @@ export function mountBooth(app,controller) {
             const ray=aimPoint.sub(origin);
             aimPoint.mulScalar(((critterSelected ? -8 : paperSelected ? targetZ : -2.9)-origin.z)/ray.z).add(origin);
             walkingTime+=dt*1.7;
-            if((!basketSelected) && !milkSelected && !dartsSelected && !derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
+            if((!basketSelected||atWheel()) && !milkSelected && !dartsSelected && !derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
             sight.style.opacity=String(clearAds || basketSelected || milkSelected || dartsSelected ? 1 : 1-ads);
             scope.style.opacity=String(ads);
@@ -1417,13 +1494,13 @@ export function mountBooth(app,controller) {
         if(bead.enabled) bead.setPosition(new Vec3().lerp(shotFrom,shotTo,shotAge/.085));
         canvas.style.cursor=playing?(derbySelected?waterCursor:"none"):dragging?"grabbing":"grab";
         sight.hidden=!playing||derbySelected;scope.hidden=!playing||basketSelected||milkSelected||derbySelected||dartsSelected;hud.hidden=!playing&&!(basketSelected&&basket.inspecting);
-        power.hidden=!(playing && (basketSelected&&basket.id!=="beaver"||dartsSelected||milkSelected));
+        power.hidden=!(playing && (basketSelected&&!atWheel()&&basket.id!=="beaver"||dartsSelected||milkSelected));
         if(!power.hidden) {
             const pitcher=basketSelected?basket:milkSelected?milk:darts;
             powerRest.style.width=(100-pitcher.power*100).toFixed(1)+"%";
             // Hoopin' paints the live green window for the aimed shot instead of a fixed sweet spot.
-            const hoop=basketSelected&&basket.id==="hoops", g=(hoop||pitcher.lockStrokeAim)&&pitcher.green;
-            power.classList.toggle("hoop",hoop||!!pitcher.lockStrokeAim);
+            const hoop=basketSelected&&basket.id==="hoops", g=(hoop||pitcher.lockStrokeAim||pitcher.showGreen)&&pitcher.green;
+            power.classList.toggle("hoop",hoop||!!pitcher.lockStrokeAim||!!pitcher.showGreen);
             powerGreen.hidden=!g;
             if(g){powerGreen.style.left=(g[0]*100).toFixed(1)+"%";powerGreen.style.width=((g[1]-g[0])*100).toFixed(1)+"%";}
             const p=pitcher.power;
@@ -1436,7 +1513,8 @@ export function mountBooth(app,controller) {
         const nearBooth=nearCritters() || nearRing() || nearBarn() || player.z<5.3 && [dartX,derbyX,0,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
         const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
-        const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing;
+        const waitingForBooth=!atCounter&&!approaching&&!briefing&&pendingNear();
+        const showWalkup=ready && (nearBooth||showHallUp) && !atCounter && !approaching && !briefing && !waitingForBooth;
         set(walkupVerb,showHallUp?"to read":"to play");
         set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
@@ -1447,8 +1525,8 @@ export function mountBooth(app,controller) {
         set(hud,critterSelected&&playing?critters.hud:basketSelected&&(playing||basket.inspecting)?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
         // ACTION reads PLAY (or READ) at a booth's walk-up and after a round, FIRE / SPRAY / THROW in play.
         const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":null;
-        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing&&!(basketSelected&&basket.noZoom),reload:playing&&!critterSelected&&!paperSelected&&(!basketSelected)&&!milkSelected&&!dartsSelected&&!derbySelected,
-            mode:(paperSelected||critterSelected)&&playing?selectedGun().mode:null,music:audio.musicOn});
+        touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing&&!(basketSelected&&basket.noZoom),reload:playing&&!critterSelected&&!paperSelected&&(!basketSelected||atWheel())&&!milkSelected&&!dartsSelected&&!derbySelected,
+            mode:(paperSelected||critterSelected||atWheel())&&playing?selectedGun().mode:null,music:audio.musicOn});
         if(!ready)return;
         set(prompt,critterSelected&&critters.state==="results"?"Time up · E to play again":basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
             (paper.won?"Winner! "+paper.targetName+" punched clean":paper.paid?"Nice shooting":"No prize this time")+" · "+paper.score+" pts · "+paper.percent+"% red punched"+(paper.lostPercent?" · "+paper.lostPercent+"% fell away":"")+" · "+paper.tickets+" tickets"+(paper.bonus?" (incl. +5 BB bonus)":"")+" · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
@@ -1456,6 +1534,7 @@ export function mountBooth(app,controller) {
             pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
             (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
+        if(waitingForBooth&&!showHallUp) set(prompt,"This booth is still being set up, one moment…");
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
