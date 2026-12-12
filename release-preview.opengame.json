@@ -177,6 +177,8 @@
       "label": "Broadside high score",
       "min": 0,
       "max": 2700
-    }
+    },
+    {"key":"luckyducks","order":"desc","label":"Lucky Ducks high score","min":0,"max":9},
+    {"key":"onpoint","order":"desc","label":"On Point high score","min":0,"max":115}
   ]
 }

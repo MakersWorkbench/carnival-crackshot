@@ -152,6 +152,47 @@ const SOUNDS = {
             v.hiss(at+rnd(0,.018),{f:rnd(3600,7300),peak:rnd(.07,.2),decay:.028});
         }
     },
+    bowLoose(v,t,o) {
+        v.hiss(t,{f:2900,f1:540,peak:.34,decay:.28,attack:.01});
+        v.osc(t,"triangle",375*o.p,121,.156,.24);
+        v.osc(t+.008,"sine",685*o.p,233,.085,.19);
+    },
+    strawStrike(v,t,o) {
+        v.thud(t,168*o.p,.253*o.vel,.26);
+        v.wood(t,326*o.p,.11,.098);
+        v.hiss(t,{f:2100,f1:590,peak:.15,decay:.17});
+        const ring=v.osc(t+.014,"triangle",270*o.p,140,.14,.76);
+        for(let j=1;j<32;j++){
+            const u=j*.019;
+            ring.frequency.setValueAtTime((204+81*Math.cos(73*u)*Math.exp(-5*u))*o.p,t+.014+u);
+        }
+    },
+    rangeMiss(v,t){v.hiss(t,{f:870,f1:225,peak:.16,decay:.31});v.thud(t+.065,103,.18,.15);},
+    winch(v,t,o){
+        v.hiss(t,{f:420,f1:185,peak:.11,attack:.068,decay:.59});
+        for(let j=0;j<6;j++)v.wood(t+j*.066,255*o.p,.05,.055);
+        v.wood(t+.49,143,.18,.14);
+    },
+    pondLapping(v,t,o){
+        v.hiss(t,{f:630*o.p,f1:350,q:.65,peak:.059,attack:.34,decay:1.27});
+        for(let i=0;i<5;i++)v.osc(t+rnd(0,.8),"sine",rnd(330,610),rnd(775,1190),.013,rnd(.06,.14),.015);
+    },
+    pondCricket(v,t,o){
+        for(let j=0;j<2;j++)for(let i=0;i<4;i++)
+            v.osc(t+j*.28+i*.036,"sine",3380*o.p,3750*o.p,.018,.035,.008);
+    },
+    pondSplash(v,t,o){
+        v.hiss(t,{f:1250,f1:410,peak:.26*o.vel,decay:.39});
+        for(let j=0;j<8;j++)v.osc(t+j*.023,"sine",rnd(245,600),rnd(680,1420),.067*o.vel,.115);
+    },
+    duckQuack(v,t,o){
+        for(const [mul,level] of [[1,.12],[2,.09],[3,.054],[5,.027]]){
+            const q=v.osc(t,"triangle",318*mul*o.p,216*mul*o.p,level,.29,.025);
+            q.frequency.linearRampToValueAtTime(455*mul*o.p,t+.052);
+            q.frequency.exponentialRampToValueAtTime(234*mul*o.p,t+.202);
+        }
+        v.hiss(t,{f:1280,q:2.6,peak:.1,decay:.22});
+    },
     broadsideBoom(v,t) {
         v.thud(t,123,.62,.57);
         v.hiss(t,{f:2400,f1:110,peak:.55,decay:.48});

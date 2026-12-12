@@ -14,10 +14,12 @@ const games=[
     ["AXE MARKS THE SPOT",-39.9,"#154936","SEQUOIA LOGGING CAMP"],
     ["SOCCER PUNCH",-29.6,"#124166","BEAT THE KEEPER"],
     ["WHAT THE DUCK?",-19.3,"#922139","ROLL A STRIKE"],
-    ["BROADSIDE",-9,"#133953","RULE THE WAVES"]
+    ["BROADSIDE",-9,"#133953","RULE THE WAVES"],
+    ["LUCKY DUCKS",32.2,"#146056","FLYNN FARMS POND"],
+    ["ON POINT",16.75,"#742137","TUCK’S TARGET RANGE"]
 ];
 const hasBoard=i=>i!==4&&i!==6;
-const boardX=i=>games[i][1]+(i>=7?4.02:-4.02);
+const boardX=i=>games[i][1]+(i===12?8.95:i>=7?4.02:-4.02);
 export const signs=games.flatMap((_,i)=>hasBoard(i)?[[boardX(i),i>=7?56.72:43.32,.57]]:[]);
 
 function badge(c,i){
@@ -92,6 +94,11 @@ function badge(c,i){
         oval(gold,0,58,164,98);circle(gold,55,-61,91);circle(ink,87,-76,15);
         patch("#f17726",122,-55,194,-27,114,-6);oval("#ee8425",-46,55,85,41);
         for(let j=-1;j<=1;j++)line(cream,14,j*84-41,126,j*84,145,j*84+41,126);
+    }else if(i===11){
+        oval(gold,-14,49,135,84);circle(gold,58,-57,71);circle(ink,78,-74,14);
+        patch("#f37231",117,-68,176,-40,107,-23);oval("#f88b27",-31,48,67,32);
+    }else if(i===12){
+        [cream,ink,"#4098bc",red,gold].forEach((col,j)=>circle(col,0,0,179-34*j));
     }else if(i===10){
         line(cream,24,0,-83,0,154);line(cream,24,-102,-48,102,-48);
         circle(cream,0,-123,53);circle(ink,0,-123,27);
@@ -139,7 +146,7 @@ export function mountDetails(app,world,group,solid,finish){
         if(far)shop.setLocalEulerAngles(0,180,0);
         if(i!==5&&i!==6){
             const mark=paint(name+" enamel",512,512,c=>{c.translate(256,256);badge(c,i);},.85,true);
-            const [dx,y,z,size]=far?[4.31,5.61,4.48,1.02]:i===4?[4.1,5.33,4.94,1.06]:[4.52,5.49,4.99,i===2?.77:.94];
+            const [dx,y,z,size]=far?[i===12?8.85:4.31,5.61,4.48,1.02]:i===4?[4.1,5.33,4.94,1.06]:[4.52,5.49,4.99,i===2?.77:.94];
             for(const s of [-1,1])solid(shop,"Marquee emblem","plane",mark,[s*dx,y,z],[size,1,size]).setLocalEulerAngles(90,0,0);
         }
         if(far){
@@ -148,7 +155,7 @@ export function mountDetails(app,world,group,solid,finish){
         }
         if(hasBoard(i)){
             const board=group(shop,"A-frame");
-            board.setLocalPosition(-4.02,0,far?5.83:5.8);board.setLocalEulerAngles(0,18,0);
+            board.setLocalPosition(i===12?-8.95:-4.02,0,far?5.83:5.8);board.setLocalEulerAngles(0,18,0);
             const art=paint(name+" sandwich board",512,768,c=>print(c,i,true),.61);
             for(const s of [-1,1]){
                 const leaf=group(board,"Hinged frame");
@@ -165,7 +172,7 @@ export function mountDetails(app,world,group,solid,finish){
             const other=(i+(side<0?3:7))%games.length;
             const paper=paint(games[other][0]+" lithograph",512,768,c=>print(c,other,false),.53);
             const frame=group(shop,"Visiting game");
-            frame.setLocalPosition(side*(i===7?4.54:4.61),i===5?2.16:2.32,side<0?1.43:-.84);
+            frame.setLocalPosition(side*(i===12?9.54:i===7?4.54:4.61),i===5?2.16:2.32,side<0?1.43:-.84);
             frame.setLocalEulerAngles(0,-90*side,0);
             solid(frame,"Frame","box",oak,[0,0,0],[1.06,1.55,.065]);
             solid(frame,"Broadside print","plane",paper,[0,0,.039],[.98,1,1.47]).setLocalEulerAngles(90,0,0);

@@ -8,7 +8,7 @@
 
 import { prizes as footballPrizes } from "./football-pass.mjs";
 
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside","luckyducks","onpoint"];
 export const TOP_SIZE = 10;
 // Every booth is on show in both builds; the OpenGame jam build has a leaderboard for each (release-preview.opengame.json).
 export const shownGames = () => Object.keys(GAMES);
@@ -38,6 +38,8 @@ export const GAMES = {
     frogbog:{name:"Frog Bog",scoreMax:500,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,bulls:10,tipped:10},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
     duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:30,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
     broadside:{name:"Broadside",scoreMax:2700,ticketsMax:27,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
+    luckyducks:{name:"Lucky Ducks",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{first:3,second:3,third:3},metrics:[],round:[["First duck","first","int"],["Second duck","second","int"],["Third duck","third","int"],["Prize","prize","text"]]},
+    onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
     axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:15,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
     dinedash:{name:"Dine & Dash",scoreMax:6,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
@@ -197,6 +199,8 @@ export function ticketsFor(game, score, stats = {}) {
         case "beaver": return score>600?10:score>=450?4:0;   // 45 hits: 4 tickets; more than 60: 10
         case "frogbog": return score>=200?10:score>=100?4:0;   // 10 frogs; centre 50, inner ring 25, edge 10
         case "duckpin": case "broadside": return Math.floor(score/100);
+        case "luckyducks": return score>=7?10:score>=5?4:score>=3?2:0;
+        case "onpoint": return score>=75?10:score>=45?4:score>=20?2:0;
         case "axemarks": return score>=17?15:score>=12?10:score>=6?4:0;
         case "soccerpunch": return score>=5?10:score>=2?4:0;
         case "dinedash": return score>=3?10:score>=2?4:0;
@@ -217,6 +221,8 @@ export function ticketsFor(game, score, stats = {}) {
 function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
+        case "luckyducks": return [st.first,st.second,st.third].every(n=>Number.isInteger(n)&&n>=1)&&score===st.first+st.second+st.third;
+        case "onpoint": return st.pop>=3&&[st.still,st.swing,st.cross,st.retreat,st.pop].every(Number.isInteger)&&score===st.still+st.swing+st.cross+st.retreat+st.pop;
         case "ski": return st.thrown===9 && Number.isInteger(st.hits) && score%10===0 && score>=10*st.hits && score<=100*st.hits;
         case "beaver": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===10*st.hits;
         case "targetdarts":
@@ -261,6 +267,11 @@ function consistent(game, score, st) {
     }
 }
 
+export function fieldPrize(game,score){
+    const tier=[2,4,10].indexOf(ticketsFor(game,score));
+    return (game==="onpoint"?["Crossed Arrows","Honey Pot Beaver","Woodland Fox"]:["Rubber Duck","Pond Fish","Hay Bale"])[tier];
+}
+
 export function emptyRecord() {
     return { rounds: 0, tickets: 0, points: 0, top: [], m: {} };
 }
@@ -284,6 +295,11 @@ export function applyRound(previous, game, round, now = Date.now()) {
         for (const name of footballPrizes(round.score,round.stats.lane)) {
             record.plush[name] = (record.plush[name] || 0) + 1;
         }
+    }
+    if(game==="onpoint"||game==="luckyducks"){
+        record.lastStages={...round.stats};
+        const prize=fieldPrize(game,round.score);
+        if(prize){record.plush??={};record.plush[prize]=(record.plush[prize]||0)+1;}
     }
     const stamp = Math.floor(now / 1000);
     const bestBefore = record.top.length ? record.top[0].s : -1;

@@ -50,6 +50,7 @@ basisInitialize({
     lazyInit: true
 });
 import {mountHarbor} from "./harbor.js";
+import {mountFields,clearRange} from "./fields.js";
 import {mountFourth} from "./fourth-row.js";
 import {midwayProps} from "./midway-props.js";
 import {batchStatic} from "./static-batch.js";
@@ -420,10 +421,25 @@ export function mountBooth(app,controller) {
     const pacer = paceFrames(app, optics, lowPower ? {minScale: .5} : undefined);
     const clearSky=twilight(app,world);
     const previousAmbient=app.scene.ambientLight.clone();
-    app.scene.ambientLight.set(.48,.44,.52);
+    app.scene.ambientLight.set(.56,.535,.565);
     const sun=group(world,"Last light from the midway");
     sun.addComponent("light",{type:"directional",color:new Color(1,.81,.65),intensity:1.42,castShadows:true,shadowDistance:32,shadowResolution:2048,normalOffsetBias:.03,shadowType:4});
     sun.setEulerAngles(43,-28,-28);
+    sun.light.shadowIntensity=.58;
+    const bounce=group(world,"Warm canvas bounce");
+    bounce.addComponent("light",{type:"directional",color:new Color(1,.87,.71),intensity:.45,castShadows:false});
+    bounce.setEulerAngles(-32,128,22);
+    // Pools of light along each deck and inside the two deeper fourth-row stalls.
+    for(const [x,y,z,range,intensity] of [
+        ...[-41,-28,-14,0,14,28,36].flatMap(x=>[5,16,43,56].map(z=>[x,4.5,z,9.5,.92])),
+        [-37,5.15,10.6,9,2.85],[37,5.15,10.6,9,2.85],[34,4.8,50,12,1.65],[32.2,4.1,67.6,4.7,2.6],[32.2,3.7,62.1,5.8,1.35],
+        ...[11.55,16.75,21.95].flatMap(x=>[[x,5.72,56.6,4.5,1.62],[x,4.2,82.4,5.4,2.62],
+            [x,3.8,65,6.4,1.33],[x,3.8,74.2,7.5,1.52]]),
+        ...[8.45,25.05].flatMap(x=>[61,68,76,82].map(z=>[x,3.3,z,5.4,1.74]))
+    ]){
+        const fill=group(world,"Carnival lantern wash");
+        fill.setPosition(x,y,z);fill.addComponent("light",{type:"omni",color:new Color(1,.855,.67),range,intensity});
+    }
     // Carousel and booth lighting, then a warm glow under the festoon strings down the avenue. The two at
     // x 6.5 and -7.10 light Ski Slopes and Hoopin' from high under the front of the roof, not at cabinet height,
     // so they no longer wash out the score screens.
@@ -639,6 +655,7 @@ export function mountBooth(app,controller) {
     const fairGames=[mountFrogBog(app,world,group,fetchModel,audio),mountFairGame(app,world,group,solid,finish,audio,fetchModel)];
     const fourth=[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
     for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
+    for(const pond of [true,false])fourth.push(mountFields(app,world,group,solid,finish,fetchModel,audio,pond));
     rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
     const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
@@ -744,6 +761,8 @@ export function mountBooth(app,controller) {
         dinedash:{title:"Dine & Dash",tagline:"Oscar's Diner",ok:"Take three balls",rules:[["Throw","Aim at a plate. Hold LMB and release. Weak throws land low."],["Score","Each plate scores one point. Earn 4 tickets at two points or 10 at three."]],fine:"Three throws per round."},
         duckpin:{title:"What The Duck?",tagline:"Tell Feather Lanes",ok:"Bowl ten frames",rules:[["Roll","Aim across the pin deck. Hold and release for speed. The center rolls faster than the edges."],["Three tries","Strike adds your next two rolls. Spare adds the next one. A third-ball clear is 10. Earn bonus balls in frame ten."],["Tickets","Each bowling point earns 10 arcade points. Every 100 arcade points pays a ticket."]],fine:"30 feet from foul line to head pin"},
         broadside:{title:"Broadside",tagline:"Jacob's Armada",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
+        luckyducks:{title:"Lucky Ducks",tagline:"Flynn Farms Pond",ok:"Go fishing",rules:[["Hook three","Hold the button to lower the hook. Follow a duck and release over its loop. Misses are free."],["Flip to reveal","Each duck hides 1, 2 or 3 points. Add all three catches."],["Prizes","3 for a duck · 5 for a fish · 7 for a hay bale"]],fine:"Three catches · 2 / 4 / 10 tickets"},
+        onpoint:{title:"On Point",tagline:"Tuck's Target Range",ok:"Enter the range",rules:[["Draw","Hold for power and release in green. Watch the wind and the moving target."],["Five rounds","Five shots each at still, swinging, crossing and retreating targets. Finish with three hits on the pop-up. Only the faces score."],["Score","Inner bull 5 · Outer bull 4 · Other rings 1–3. Earn crossed arrows at 20, the honey beaver at 45 and the woodland fox at 75."]],fine:"Cumulative points · 2 / 4 / 10 tickets"},
         axemarks:{title:"Axe Marks The Spot",tagline:"Sequoia Logging Camp",ok:"Take five axes",rules:[["Throw","Lead your moving round. Hold LMB and pull DOWN. Sideways movement steers. Release in green."],["Score","Outer ring 1 to bullseye 5. Bad rotation or a wall hit scores zero."],["Plush prizes","6 points for an axe · 12 for a stump · 17 for a blue ox"]],fine:"Five throws · 4 / 10 / 15 tickets"},
         soccerpunch:{title:"Soccer Punch",tagline:"Midway Athletic",ok:"Take three kicks",rules:[["Kick","Aim past the keeper. Hold LMB for power and release. Strong kicks rise."],["Goal","Center 1 · Sides 2 · Corners 3. Saves and misses score zero."]],fine:"2 points win 4 tickets · 5 win 10 tickets"},
         bombsaway:{title:"Bombs Away",tagline:"U.S. Army Air Forces",ok:"Take five bags",rules:[["Toss","Aim, hold LMB for power, release to lob. Bags slide after touchdown."],["Prizes","Five bags. Score 50 for 4 tickets or 100 for 10 tickets."]],fine:"The hole the bag enters determines the score."},
@@ -913,8 +932,8 @@ export function mountBooth(app,controller) {
     // and pointerMove() as real mouse events, so every booth's own handling works unchanged.
     const vp={x:.5,y:.5};
     let touchFiring=false;
-    const verbFor=kind=>kind==="duckpin"?"ROLL":kind==="broadside"?"FIRE":kind==="soccerpunch"?"KICK":kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="backroad"||kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
-    const currentVerb=()=>basketSelected&&["duckpin","broadside"].includes(basket.id)?verbFor(basket.id):basketSelected&&basket.id==="soccerpunch"?"KICK":basketSelected&&basket===backroad?"FIRE":basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
+    const verbFor=kind=>kind==="luckyducks"?"HOOK":kind==="onpoint"?"DRAW":kind==="duckpin"?"ROLL":kind==="broadside"?"FIRE":kind==="soccerpunch"?"KICK":kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="backroad"||kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
+    const currentVerb=()=>basketSelected&&["duckpin","broadside","onpoint","luckyducks"].includes(basket.id)?verbFor(basket.id):basketSelected&&basket.id==="soccerpunch"?"KICK":basketSelected&&basket===backroad?"FIRE":basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
         return {buttons:bits,clientX:b.left+vp.x*b.width,clientY:b.top+vp.y*b.height,timeStamp:performance.now(),pointerId:-1,pointerType:"touch",isTrusted:false,movementX:0,movementY:0};
@@ -1094,6 +1113,7 @@ export function mountBooth(app,controller) {
         shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
+        clearRange(midway);
         const prop = midway.findByName("Handheld gallery BB gun");
         prop.reparent(gun);
         prop.setLocalPosition(0,-.058,0);
@@ -1607,7 +1627,7 @@ export function mountBooth(app,controller) {
         set(walkupVerb,showHallUp?"to read":"to play");
         set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
-        else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
+        else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?(nearRing().stationName?.(player.x)??nearRing().title):nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<derbyX/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
         walkup.hidden=!showWalkup;
         // After a round, Play again sits under the results at the counter.
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");

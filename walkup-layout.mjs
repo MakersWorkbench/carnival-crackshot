@@ -21,6 +21,8 @@ export const entrances={
     frogbog:mat(FROG_X,43.02,0,"#315931","#ecd16e","#153936"),
     targetdarts:mat(PUB_X,43.02,0,"#104638","#f3cc82","#78242b"),
     football:mat(30.2,43.02,0,"#1d365b","#eeb950","#683021",5.34),
+    luckyducks:mat(32.2,56.81,180,"#10605b","#ffe4a0","#98381c"),
+    onpoint:mat(16.75,56.81,180,"#752238","#fcd886","#123b28",5.06),
     axemarks:mat(-39.9,56.81,180,"#8e3226","#f5cc84","#1f392e"),
     soccerpunch:mat(-29.6,56.81,180,"#216342","#ffeabd","#182e45"),
     duckpin:mat(-19.3,56.81,180,"#156275","#f9df9b","#962b36"),

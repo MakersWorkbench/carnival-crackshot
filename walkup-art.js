@@ -99,6 +99,11 @@ function badge(id,c,thread,ink){
                 patch(ink,0,-31,30,-9,18,25,-18,25,-30,-9);
                 stroke([[0,-28],[0,-56]],5,ink);patch(ink,-22,-75,22,-75,13,-53,-13,-53);
             }break;
+        case "luckyducks":
+            oval(thread,-6,23,66,40);dot(35,-26,32);dot(42,-32,6,ink);
+            patch(thread,60,-29,89,-17,57,-10);oval(ink,-16,25,32,13);break;
+        case "onpoint":
+            ring(0,0,74,12);ring(0,0,45,11);dot(0,0,16);stroke([[0,0],[70,-70]],9);break;
         case "duckpin":
             for(let x of [-42,42,0]){
                 c.save();c.translate(x,x?3:-14);c.scale(x?.75:1,x?.75:1);
@@ -149,9 +154,9 @@ export function mountWalkups(app,world,group,solid,finish){
     for(const id of shownGames()){
         if(entrances[id]){
             const {x,z,width,depth,yaw,colors}=entrances[id];
-            panel(id+" runner",768,360,c=>{
+            for(const shift of id==="onpoint"?[-5.2,0,5.2]:[0])panel(id+" runner",768,360,c=>{
                 c.scale(.75,.75);runner(id,c,1024,480,colors,badge);
-            },[x,.001,z],[width,depth,.024],-90,yaw);
+            },[x+shift,.001,z],[width,depth,.024],-90,yaw);
         }else if(stairs[id]){
             const {steps,rise,tread,front,landingDepth,width,x}=stairs[id];
             for(let row=0;row<steps;row++){
