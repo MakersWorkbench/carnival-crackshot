@@ -134,7 +134,6 @@ export function mountDetails(app,world,group,solid,finish){
         m.update();resources.push(m,tex);return m;
     }
     for(const [i,[name,x]] of games.entries()){
-        if(import.meta.env.VITE_RELEASE_PREVIEW==="1"&&i!==5&&i!==6)continue;
         const far=i>=7,shop=group(root,name+" signs");
         shop.setLocalPosition(x,0,far?62.55:37.52);
         if(far)shop.setLocalEulerAngles(0,180,0);

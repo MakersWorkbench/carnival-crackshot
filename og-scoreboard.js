@@ -3,15 +3,15 @@
 // Personal records stay in localStorage exactly as before. Nothing here may block play: every
 // OpenGame call resolves to { ok, ... } and a failure just means the board shows as offline.
 import { og } from "@opengamehq/sdk";
-import { GAMES, PREVIEW_GAMES, applyRound, checkHandle, cleanHandle, emptyRecord, ticketsFor, totals } from "./stats.mjs";
+import { GAMES, GAME_IDS, applyRound, checkHandle, cleanHandle, emptyRecord, ticketsFor, totals } from "./stats.mjs";
 
 const playerKey = "carnival-crackshot.player.v1";
 const recordsKey = handle => "carnival-crackshot.stats.v1." + handle.toLowerCase();
 const read = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be disabled */ } };
 
-// The games that exist in this build. Must match "leaderboards" in opengame.json.
-export const OG_BOARDS = PREVIEW_GAMES;
+// Every booth has a board. Must match "leaderboards" in opengame.json.
+export const OG_BOARDS = GAME_IDS;
 
 const started = og.init();   // never rejects; outside OpenGame it resolves at once with the local stand-in
 

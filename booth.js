@@ -427,7 +427,7 @@ export function mountBooth(app,controller) {
     // so they no longer wash out the score screens.
     for(const [x,y,z,range,intensity] of [[0,3.05,63.8,6,2],[30.2,4.3,32.32,9,2.25],[30.2,4.2,41.42,8,1.65],[-36,4.8,50.3,11,1.5],[-18,4.8,50.3,11,1.5],[0,4.8,50.3,11,1.5],[18,4.8,50.3,11,1.5],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],
         ...[-11.2,-6.9,-2.7,2.2,6.6,10.7].map(x=>[x,3.25,14.55,6.2,1.66]),
-        ...(import.meta.env.VITE_RELEASE_PREVIEW==="1"?[]:[-34,-30.2,-25.05,-19.9,-15.9].map(x=>[x,3.25,44,6.35,1.78])),
+        ...[-34,-30.2,-25.05,-19.9,-15.9].map(x=>[x,3.25,44,6.35,1.78]),
         [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
@@ -631,13 +631,12 @@ export function mountBooth(app,controller) {
     rings.push(mountFishbowl(app,world,group,fetchModel,audio));
     rings.push(mountSkiSlopes(app,world,group,solid,finish,fetchModel,audio),mountHoopin(app,world,group,solid,finish,fetchModel,audio));
     const football=mountTooTired(app,world,group,solid,finish,fetchModel,audio);
-    const RELEASE_PREVIEW=import.meta.env.VITE_RELEASE_PREVIEW==="1";  // jam preview: only Midway 1, Too Tired and Target Darts
-    const prizeDarts=(RELEASE_PREVIEW?[false]:[false,true]).map(grid=>mountPrizeDarts(app,world,group,solid,finish,football,audio,grid,fetchModel));
-    const [backroad,bombs]=RELEASE_PREVIEW?[]:[true,false].map(wheel=>mountMidwayPair(app,world,group,solid,finish,fetchModel,audio,wheel));
+    const prizeDarts=[false,true].map(grid=>mountPrizeDarts(app,world,group,solid,finish,football,audio,grid,fetchModel));
+    const [backroad,bombs]=[true,false].map(wheel=>mountMidwayPair(app,world,group,solid,finish,fetchModel,audio,wheel));
     // Frog Bog has its own modelled booth and mallet game now; fair-games.js still builds Dine & Dash.
-    const fairGames=RELEASE_PREVIEW?[]:[mountFrogBog(app,world,group,fetchModel,audio),mountFairGame(app,world,group,solid,finish,audio,fetchModel)];
-    const fourth=RELEASE_PREVIEW?[]:[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
-    if(!RELEASE_PREVIEW)for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
+    const fairGames=[mountFrogBog(app,world,group,fetchModel,audio),mountFairGame(app,world,group,solid,finish,audio,fetchModel)];
+    const fourth=[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
+    for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
     rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
     const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
@@ -1390,10 +1389,10 @@ export function mountBooth(app,controller) {
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
     // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[...(RELEASE_PREVIEW?[signs[4]]:signs),[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],...(RELEASE_PREVIEW?[]:[[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62]]),
+    const blockCircles=[...signs,[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62],
         [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],...(RELEASE_PREVIEW?[[-46,-44.35,40.4,41.86],[-36.65,-1.9,40.4,41.86]]:[[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86]]),[1.3,46,17.6,41.86],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
     let eyeLift=0;
     function collideWalker(p) {
         p.x=Math.max(-45,Math.min(38,p.x));

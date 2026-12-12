@@ -111,9 +111,72 @@
     {
       "key": "targetdarts",
       "order": "desc",
-      "label": "Target Darts high score",
+      "label": "Dapper Darts high score",
       "min": 0,
       "max": 900
+    },
+    {
+      "key": "griddarts",
+      "order": "desc",
+      "label": "Pick 'N' Pierce high score",
+      "min": 0,
+      "max": 2500
+    },
+    {
+      "key": "backroad",
+      "order": "desc",
+      "label": "Backroad Plinking high score",
+      "min": 0,
+      "max": 100000
+    },
+    {
+      "key": "bombsaway",
+      "order": "desc",
+      "label": "Bombs Away high score",
+      "min": 0,
+      "max": 250
+    },
+    {
+      "key": "frogbog",
+      "order": "desc",
+      "label": "Frog Bog high score",
+      "min": 0,
+      "max": 500
+    },
+    {
+      "key": "dinedash",
+      "order": "desc",
+      "label": "Dine & Dash high score",
+      "min": 0,
+      "max": 6
+    },
+    {
+      "key": "axemarks",
+      "order": "desc",
+      "label": "Axe Marks The Spot high score",
+      "min": 0,
+      "max": 25
+    },
+    {
+      "key": "soccerpunch",
+      "order": "desc",
+      "label": "Soccer Punch high score",
+      "min": 0,
+      "max": 9
+    },
+    {
+      "key": "duckpin",
+      "order": "desc",
+      "label": "What The Duck? high score",
+      "min": 0,
+      "max": 3000
+    },
+    {
+      "key": "broadside",
+      "order": "desc",
+      "label": "Broadside high score",
+      "min": 0,
+      "max": 2700
     }
   ]
 }

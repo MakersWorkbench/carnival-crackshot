@@ -10,9 +10,8 @@ import { prizes as footballPrizes } from "./football-pass.mjs";
 
 export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside"];
 export const TOP_SIZE = 10;
-// Games that exist in the OpenGame release preview (Midway 1, Too Tired and Target Darts). Boards and the Hall of Fame list only these there.
-export const PREVIEW_GAMES = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts"];
-export const shownGames = () => import.meta.env?.VITE_RELEASE_PREVIEW === "1" ? PREVIEW_GAMES : Object.keys(GAMES);
+// Every booth is on show in both builds; the OpenGame jam build has a leaderboard for each (release-preview.opengame.json).
+export const shownGames = () => Object.keys(GAMES);
 
 // Critter Crack Shot: burrows 50, rocks and the log 100, tree peeks, birds and leaping fish 150, the little squirrels 200.
 // `small` (the squirrels) is optional so rounds saved before that tier still check out.
