@@ -1,12 +1,15 @@
-// Patty's Pub: the Target Darts booth dressed as an old-world public house in green and white.
+// Patty's Pub: the Dapper Darts booth (id targetdarts) dressed as an old-world public house in green and white.
 // Everything here is parented to the booth root (booth-local metres: +z toward the walk, counter top y .88,
 // rear wall inner face z -7.205, side wall inner faces x ±4.785). Small parts are merged per material,
 // so the hundreds of prizes, bottles and bulbs cost a few dozen draw calls.
 import {
     Entity, Mesh, MeshInstance, Mat4, Quat, Vec3, Color, StandardMaterial, Texture,
     BoxGeometry, SphereGeometry, CylinderGeometry, BLEND_NORMAL, CULLFACE_NONE,
-    ADDRESS_REPEAT, ADDRESS_CLAMP_TO_EDGE
+    ADDRESS_REPEAT, ADDRESS_CLAMP_TO_EDGE, Asset
 } from "playcanvas";
+// The Blender half of the dressing (Assets/Booth/Target Darts/build.py): the walnut bartop with its
+// marquetry dartboard inlays, glass pints, dart holders, wall cabinets, tables, stools, barrels and the plush prizes.
+import pubModelUrl from "./models/darts-pub.glb?url";
 
 const W = 4.735, BACK = -7.205, FRONT = 3.95, COUNTER_BACK = 2.94, TOP = .88;
 const ceil = z => 4.87 + (FRONT - z) * .08;
@@ -131,7 +134,7 @@ function lampSpots(alpha, cw, ch, s, lampR, spacing) {
     return keep;
 }
 
-export function dressPub(app, root, { flight }) {
+export function dressPub(app, root, { flight, fetchModel }) {
     const device = app.graphicsDevice, mats = [], texs = [], meshes = [], kit = new Kit(), glow = new Kit();
     const pub = new Entity("Patty's Pub dressing"); root.addChild(pub);
     const rng = mulberry(1891);
@@ -349,7 +352,7 @@ export function dressPub(app, root, { flight }) {
     }
     const circle = (ctx, x, y, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); };
     const L = 90, R = -90, py = 1.82;
-    framed("Poster Frog Bog", [-W + .03, py, 1.7], L, .52, .7, poster("FROG BOG", "Scammy Swamp", "#2f5b2c", "#f4e7b8", (ctx, w) => {
+    framed("Poster Frog Bog", [-W + .03, py, 1.7], L, .52, .7, poster("FROG BOG", "Lily Pad Swamp", "#2f5b2c", "#f4e7b8", (ctx, w) => {
         circle(ctx, w/2, 330, 120, "#6fb64a"); circle(ctx, w/2 - 55, 240, 38, "#6fb64a"); circle(ctx, w/2 + 55, 240, 38, "#6fb64a");
         circle(ctx, w/2 - 55, 240, 18, "#111"); circle(ctx, w/2 + 55, 240, 18, "#111");
     }));
@@ -365,6 +368,18 @@ export function dressPub(app, root, { flight }) {
         ctx.strokeStyle = "#7a4f1f"; ctx.lineWidth = 6; for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(w/2 - 120 + i * 6, 230 + i * 38); ctx.lineTo(w/2 + 120 - i * 6, 230 + i * 38); ctx.stroke(); }
         circle(ctx, w/2 + 40, 190, 34, "#f2efe0");
     }));
+    framed("Poster Paper Punch", [-W + .03, py, 2.55], L, .52, .7, poster("PAPER PUNCH", "Shoot out the red star", "#efe6cf", "#2a2a2a", (ctx, w) => {
+        ctx.fillStyle = "#c8312a"; ctx.beginPath();
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 46 : 112; ctx.lineTo(w/2 + r * Math.cos(a), 315 + r * Math.sin(a)); }
+        ctx.fill(); circle(ctx, w/2 + 20, 300, 14, "#efe6cf"); circle(ctx, w/2 - 30, 330, 10, "#efe6cf");
+    }));
+    framed("Poster Mallard Lake", [-W + .03, py, .4], L, .52, .7, poster("MALLARD LAKE", "Knock down the ducks", "#2c5d6e", "#f5e6b4", (ctx, w) => {
+        for (const [x, y] of [[150, 300], [w/2, 260], [w - 150, 300]]) {
+            circle(ctx, x, y, 48, "#f0c23a"); circle(ctx, x + 34, y - 46, 26, "#f0c23a");
+            ctx.fillStyle = "#e57a2a"; ctx.fillRect(x + 54, y - 50, 22, 10); circle(ctx, x + 40, y - 52, 5, "#111");
+        }
+        ctx.fillStyle = "#5c93a3"; ctx.fillRect(40, 345, w - 80, 26);
+    }));
     framed("Mirror Patty's", [-W + .03, py, -6.0], L, .62, .7, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#8d9a9c"); g.addColorStop(.5, "#c9d2d2"); g.addColorStop(1, "#7b8789"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         ctx.fillStyle = "#d9b25a"; ctx.textAlign = "center"; ctx.font = "italic bold 92px Georgia"; ctx.fillText("Patty's", w/2, h * .42);
@@ -372,6 +387,16 @@ export function dressPub(app, root, { flight }) {
     }, true);
     framed("Poster Too Tired", [W - .03, py, 1.7], R, .52, .7, poster("TOO TIRED", "BadYear Stadium", "#1d3557", "#f1e2b0", (ctx, w) => {
         circle(ctx, w/2, 320, 130, "#111"); circle(ctx, w/2, 320, 70, "#555"); circle(ctx, w/2, 320, 40, "#1d3557");
+    }));
+    framed("Poster Spilled Milk", [W - .03, py, 2.55], R, .52, .7, poster("SPILLED MILK", "Knock 'em all off the shelf", "#7d1f22", "#f7ecd2", (ctx, w) => {
+        for (const [x, y] of [[w/2 - 60, 330], [w/2 + 60, 330], [w/2, 230]]) {
+            ctx.fillStyle = "#f4f1e8"; ctx.fillRect(x - 40, y - 60, 80, 110); ctx.fillStyle = "#4a78b8"; ctx.fillRect(x - 40, y - 20, 80, 30);
+            ctx.fillStyle = "#d8d3c4"; ctx.fillRect(x - 22, y - 78, 44, 20);
+        }
+    }));
+    framed("Poster Critter Crack Shot", [W - .03, py, .4], R, .52, .7, poster("CRITTER", "Crack Shot", "#3b4a24", "#f2e3b0", (ctx, w) => {
+        circle(ctx, w/2, 310, 96, "#8a5a33"); circle(ctx, w/2 - 66, 228, 32, "#8a5a33"); circle(ctx, w/2 + 66, 228, 32, "#8a5a33");
+        circle(ctx, w/2, 330, 44, "#d9b88e"); circle(ctx, w/2 - 34, 284, 13, "#111"); circle(ctx, w/2 + 34, 284, 13, "#111"); circle(ctx, w/2, 318, 12, "#2a1a12");
     }));
     framed("Poster Sky Pop", [W - .03, py, -3.5], R, .52, .7, poster("SKY POP", "Pop every balloon", "#26415e", "#fbe7a1", ctx => {
         for (const [x, y, c] of [[170, 260, "#e04848"], [270, 220, "#f2c14e"], [360, 290, "#5bb36a"], [250, 360, "#4a8fe0"]]) circle(ctx, x, y, 58, c);
@@ -466,40 +491,35 @@ export function dressPub(app, root, { flight }) {
         const r = mulberry(42); for (let i = 0; i < 6; i++) { ctx.fillText(String(Math.floor(r() * 140 + 20)), w * .25, 95 + i * 32); ctx.fillText(String(Math.floor(r() * 140 + 20)), w * .75, 95 + i * 32); }
     });
     const cardMat = mat("scorecard", "#ffffff", { map: card.tex, gloss: .2 });
-    const coaster = canvas("Patty's beer mat", 256, 256, (ctx, w) => {
-        circle(ctx, w/2, w/2, 127, "#1d5236"); ctx.strokeStyle = "#f3ead2"; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(w/2, w/2, 112, 0, Math.PI * 2); ctx.stroke();
-        for (const [dx, dy] of [[-18, -4], [18, -4], [0, -34]]) circle(ctx, w/2 + dx, w/2 + dy, 20, "#f3ead2");
-        ctx.fillStyle = "#f3ead2"; ctx.fillRect(w/2 - 3, w/2 + 6, 6, 30);
-        ctx.textAlign = "center"; ctx.font = "bold 28px Georgia"; ctx.fillText("PATTY'S", w/2, w/2 + 72);
-    });
-    const coasterMat = mat("beer mat", "#ffffff", { map: coaster.tex, alpha: coaster.tex, gloss: .2 });
-    function pint(x, z, full = 1) {
-        kit.quad(coasterMat, [[x - .055, TOP + .004, z + .055], [x + .055, TOP + .004, z + .055], [x + .055, TOP + .004, z - .055], [x - .055, TOP + .004, z - .055]]);
-        const b = TOP + .006, lh = .135 * full;
-        kit.add(C.beer, "cylinder", [x, b + lh / 2, z], [.08, lh, .08]);
-        kit.add(C.foam, "cylinder", [x, b + lh + .013, z], [.082, .026, .082]);
-        kit.add(C.glass, "cylinder", [x, b + .085, z], [.09, .17, .09]);
-        kit.add(C.glass, "cylinder", [x, b + .14, z], [.097, .025, .097]);
-    }
     stations.forEach((at, i) => {
-        // Dart holder: a turned oak block with three darts standing in it.
-        const hx = at + .42, hz = 3.6;
-        kit.add(C.mahogany, "box", [hx, TOP + .035, hz], [.17, .07, .09]);
-        kit.add(C.brass, "box", [hx, TOP + .071, hz], [.15, .004, .07]);
-        for (const dx of [-.048, 0, .048]) {
-            const x = hx + dx, lean = dx * 120;
-            kit.add(C.brass, "cylinder", [x, TOP + .115, hz], [.014, .09, .014], [0, 0, lean]);
-            kit.add(C.iron, "cylinder", [x - dx * .5, TOP + .19, hz], [.005, .06, .005], [0, 0, lean]);
-            for (const r of [0, 90]) kit.add(flight, "box", [x - dx * .8, TOP + .235, hz], [.04, .05, .002], [0, r + 45, lean]);
-        }
         // Scorecard and pencil.
-        kit.place([at - .45, TOP + .003, 3.42], 8 - i * 5, 1, () => {
+        kit.place([at - .45, TOP + .0048, 3.42], 8 - i * 5, 1, () => {
             kit.quad(cardMat, [[-.085, 0, .115], [.085, 0, .115], [.085, 0, -.115], [-.085, 0, -.115]]);
             kit.add(C.gold, "cylinder", [.11, .005, .02], [.009, .16, .009], [90, 0, 20]);
             kit.add(C.iron, "cylinder", [.11 + .027, .005, .02 - .075], [.004, .012, .004], [90, 0, 20]);
         });
     });
-    for (const [x, z, f] of [[-2.3, 3.35, 1], [-2.15, 3.55, .55], [0, 3.4, 1], [2.3, 3.32, .8], [4.38, 3.45, 1], [-4.38, 3.5, .3]]) pint(x, z, f);
+
+    // ---- The Blender model ----
+    const pubAsset = new Asset("Patty's Pub Blender dressing", "container", { url: pubModelUrl, filename: "darts-pub.glb" });
+    let pubModel = null;
+    const loaded = fetchModel ? fetchModel(pubModelUrl).then(url => new Promise((resolve, reject) => {
+        pubAsset.file = { url, filename: "darts-pub.glb" };
+        pubAsset.once("error", reject);
+        pubAsset.once("load", () => {
+            pubModel = pubAsset.resource.instantiateRenderEntity();
+            pub.addChild(pubModel);
+            // The pint glasses export opaque; make them clear glass that the beer shows through.
+            for (const m of pubAsset.resource.materials ?? []) {
+                const mt = m.resource ?? m;
+                if (!/^Pint glass/.test(mt.name)) continue;
+                mt.blendType = BLEND_NORMAL; mt.opacity = .12; mt.depthWrite = false; mt.cull = CULLFACE_NONE;
+                mt.useMetalness = true; mt.metalness = 0; mt.gloss = .95; mt.update();
+            }
+            resolve();
+        });
+        app.assets.add(pubAsset); app.assets.load(pubAsset);
+    })) : Promise.resolve();
 
     // ---- Hanging lanterns ----
     function lantern(x, y, z) {
@@ -566,7 +586,7 @@ export function dressPub(app, root, { flight }) {
     const mw = 10.3, mh = 2.32, mcy = 6.21, mz = 4.27;
     kit.add(C.deep, "box", [0, mcy, mz], [mw, mh, .12]);
     giltFrame(0, mcy, mz + .04, mw, mh);
-    const board = canvas("Target Darts marquee board", 2048, 462, (ctx, w, h) => {
+    const board = canvas("Dapper Darts marquee board", 2048, 462, (ctx, w, h) => {
         ctx.fillStyle = "#143a27"; ctx.fillRect(0, 0, w, h);
         const g = ctx.createRadialGradient(w/2, h * .45, 40, w/2, h * .45, w * .55); g.addColorStop(0, "rgba(60,130,90,.35)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         ctx.strokeStyle = "#d4a84f"; ctx.lineWidth = 5; ctx.strokeRect(60, 58, w - 120, h - 116); ctx.lineWidth = 2; ctx.strokeRect(74, 72, w - 148, h - 144);
@@ -576,7 +596,7 @@ export function dressPub(app, root, { flight }) {
     });
     const boardMat = mat("marquee board face", "#ffffff", { map: board.tex, emap: board.tex, emapLevel: .45, gloss: .5 });
     kit.quad(boardMat, [[-mw/2, mcy - mh/2, mz + .061], [mw/2, mcy - mh/2, mz + .061], [mw/2, mcy + mh/2, mz + .061], [-mw/2, mcy + mh/2, mz + .061]]);
-    const front = channelWord("TARGET DARTS", { cx: 0, cy: mcy + .22, z: mz + .062, width: 8.7, height: 1.18, depth: .15, lampR: .037, spacing: .14 });
+    const front = channelWord("DAPPER DARTS", { cx: 0, cy: mcy + .22, z: mz + .062, width: 8.7, height: 1.18, depth: .15, lampR: .037, spacing: .14 });
     chaseBorder(-mw/2 + .17, mw/2 - .17, mcy - mh/2 + .17, mcy + mh/2 - .17, mz + .062, .21, .036);
     // Crest with finials.
     kit.add(C.deep, "box", [0, mcy + mh/2 + .2, mz], [2.6, .4, .1]);
@@ -657,9 +677,11 @@ export function dressPub(app, root, { flight }) {
     };
     app.on("update", update);
     return {
-        prizes: prizeCount,
+        prizes: prizeCount + 43,          // plus the Blender model's 40 mobile plushies and 3 giant ones
+        loaded,
         destroy() {
             app.off("update", update);
+            pubModel?.destroy(); app.assets.remove(pubAsset); pubAsset.unload();
             meshes.forEach(m => m.destroy()); mats.forEach(m => m.destroy()); texs.forEach(t => t.destroy());
         }
     };

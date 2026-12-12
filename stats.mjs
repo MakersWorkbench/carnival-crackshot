@@ -40,7 +40,7 @@ export const GAMES = {
     broadside:{name:"Broadside",scoreMax:2700,ticketsMax:27,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
     axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:15,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
-    targetdarts:{name:"Target Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
+    targetdarts:{name:"Dapper Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
         limits:{hits:15,thrown:15,bulls:15,...Object.fromEntries(dartRounds.flatMap(n=>[["round"+n,180],["dart"+n,60]]))},
         metrics:[m("hits","Most scoring darts","max","hits"),m("bulls","Most bullseyes","max","bulls"),...dartRounds.map(n=>m("round"+n,"Round "+n+" high score","max","round"+n))],
         round:[["Bullseyes","bulls","int"],["Scoring darts","hits","int"],...dartRounds.flatMap(n=>[["Round "+n,"round"+n,"int"],["Best dart, round "+n,"dart"+n,"int"]])]},
@@ -193,6 +193,7 @@ export function ticketsFor(game, score, stats = {}) {
         case "duckpin": case "broadside": return Math.floor(score/100);
         case "axemarks": return score>=17?15:score>=12?10:score>=6?4:0;
         case "soccerpunch": return score>=5?10:score>=2?4:0;
+        case "targetdarts": return score>=24?10:score>=18?4:0;
         case "football": return score>=20?win:score>=17?near:0;
         case "hoops": return score>=800?10:score>=500?4:0;
         case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
