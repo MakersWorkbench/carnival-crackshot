@@ -429,7 +429,9 @@ export const BOOTHS = {
     },
     broadside: {
         name: "Broadside", seed: 51, fill: .27,
-        drops: drops(4.55, 4.85, [2.4, .6, -1.2], 14, [["fish", "#2d8fb5"], ["parrot"], ["kraken", "#7b3f8f"], ["star", "#e9874a"], ["fish", "#e3b04b"], ["bear", "#5a3a1f", "#c8302a"]], "#3a2414", 1.3),
+        drops: drops(4.55, 4.85, [2.4, .6, -1.2], 14, [["fish", "#2d8fb5"], ["parrot"], ["kraken", "#7b3f8f"], ["star", "#e9874a"], ["fish", "#e3b04b"], ["bear", "#5a3a1f", "#c8302a"]], "#3a2414", 1.3)
+            // The back pole hangs in front of the JACOB'S ARMADA sign, so it carries only the short fish and starfish: bears, parrots and krakens hang low enough to hide a letter.
+            .map((d, i) => i === 2 ? { ...d, lineup: d.lineup.filter(p => p[0] === "fish" || p[0] === "star") } : d),
         counter: { set: "broadside", x0: -4.88, x1: 4.83, z0: 2.88, z1: 3.81, y: 1.078 },
         props: [{ node: "Props broadside front", pos: [0, 0, 0] }],   // life rings, anchors and rope swag on the counter's front panels
         battens: [-1, 1].map(d => ({ x: d * 4.55, z0: -6.4, z1: 3.0, ys: [3.62, 4.25], wood: "#3a2414",
