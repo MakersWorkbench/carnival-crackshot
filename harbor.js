@@ -1,5 +1,6 @@
 import { Asset, Vec3 } from "playcanvas";
 import { batchStatic } from "./static-batch.js";
+import { instanceRenders } from "./instance-draw.js";
 import {dressBooth,BOOTHS} from "./midway-dress.js";
 import duckUrl from "./models/duckpin.glb?url";
 import seaUrl from "./models/broadside.glb?url";
@@ -303,6 +304,9 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         const moving=new Set([ball,cannon,...views.flat().flatMap(p=>[p.g,p.cord]),...fleet.map(s=>s.g)]);
         batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
         for(const {g} of views.flat())batchStatic(app,"Duckpin static",[...g.children]);
+        // Fifty pins of one shape and their cords: drawn as copies, two calls for the pins and one for the
+        // cords, while drawPins() still moves and hides each pin and cord on its own.
+        if(duck)instanceRenders(app,"Duckpins",root,views.flat().flatMap(({g,cord})=>[...g.children,cord]),{sameShape:true});
         // Each ship's hull and rigging merge under the ship; the impact holes stay apart since hits show them one by one.
         for(const {g,holes} of fleet){const shown=new Set(holes);batchStatic(app,"Ship static",[...g.children],e=>shown.has(e));}
     }

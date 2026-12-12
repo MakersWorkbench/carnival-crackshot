@@ -1,6 +1,7 @@
 import {flock,drift,rings,faceScore} from "./field-motion.mjs";
 import { Asset,Vec3,Texture,VertexIterator } from "playcanvas";
 import {batchStatic} from "./static-batch.js";
+import {instanceRenders} from "./instance-draw.js";
 import {fieldPrize,ticketsFor} from "./stats.mjs";
 import pondURL from "./models/luckyducks.glb?url";
 import rangeURL from "./models/onpoint.glb?url";
@@ -423,7 +424,12 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
     }
     const total=()=>values.reduce((a,b)=>a+b,0);
     return {id,x,title,eye,look,counterZ,loaded,tick,point,pick,stationName:px=>title+" · "+(pond?"Pond ":"Lane ")+(nearest(px)+1),get standX(){return eye.x;},fov:pond?49:36,reach:pond?4.94:9.94,
-        still(){batchStatic(app,title+" static",[...root.children],e=>e===live||waiting.includes(e));},
+        still(){
+            batchStatic(app,title+" static",[...root.children],e=>e===live||waiting.includes(e));
+            // 132 ducks, one mesh: drawn as copies in one call, still moved and hidden one by one.
+            // Prize stamps stay apart: reset() repaints each one.
+            if(pond)instanceRenders(app,"Pond ducks",live,ducks.flatMap(item=>item.d.children.filter(c=>c!==item.mark).flatMap(c=>c.find(e=>e.render))));
+        },
         start(){reset();state="playing";if(pond)hook.enabled=true;else bow.enabled=arrow.enabled=true;audio.sfx("roundStart");},
         leave:reset,get state(){return state;},get charging(){return charging;},get power(){return power;},
         green:pond?[.81,1]:[.78,1],get powerLabel(){return pond?"Lower hook · release on a loop":"Draw · release in green";},
