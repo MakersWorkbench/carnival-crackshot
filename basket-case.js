@@ -2,6 +2,7 @@ import { Asset, Mat4, Vec3 } from "playcanvas";
 import barnUrl from "./models/basket-case.glb?url";
 import {basketPhysics,basketX} from "./basket-toss.mjs";
 import {mountFlipClock} from "./balloon-clock.js";
+import { batchStatic } from "./static-batch.js";
 import {basketPrize,BASKET_PRIZES} from "./stats.mjs";
 export {basketX};
 export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
@@ -16,6 +17,8 @@ export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
             const barn=asset.resource.instantiateRenderEntity();root.addChild(barn);
             // The three prize plushes wait under the counter until a round earns one.
             for(const key of ["chick","sheep","corn"]){const e=barn.findByName("Prize award "+key);if(e){awards[key]=e;e.enabled=false;}}
+            // The barn never moves; only the prize plushes do (shown and scaled in), so they stay apart.
+            const prizes=new Set(Object.values(awards));batchStatic(app,"Basket Case static",[barn],e=>prizes.has(e));
             resolve();
         });
         app.assets.add(asset);app.assets.load(asset);

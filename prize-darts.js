@@ -1,5 +1,6 @@
 import {dressShop} from "./stadium-shops.js";
 import { Texture, Vec3 } from "playcanvas";
+import { batchStatic } from "./static-batch.js";
 import { STADIUM, PUB_X } from "./football-pass.mjs";
 
 import {diameter,width,height,pubPoints,gridCellAt,grid as cellValues,drawPub,drawGrid,tearCell} from "./dart-faces.mjs";
@@ -26,7 +27,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
     const body=color("Wall finish",grid?"#613c35":"#1d5236");
     const trim=color("Counter trim",grid?"#485057":"#b8903f");
     const floor=color("Floor finish",grid?"#534f4b":"#4a2f1c");
-    // Paddy's Pub: a polished mahogany bartop over a bottle-green counter.
+    // Will J's Brew Pub: a polished mahogany bartop over a bottle-green counter.
     const bartop=grid?floor:paint("Mahogany bartop","#3a1d12",.72);
     if(!grid)materials.push(bartop);
     const shop=grid?dressShop(app,root,id,group,solid,paint,fetchModel):null;
@@ -146,7 +147,9 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         look.z=STADIUM.z+boardZ+.026;
         pins.forEach(p=>p.enabled=false);values.length=0;returnTime=0;carriers.forEach((c,i)=>c.setLocalPosition(stations[i],0,boardZ));
     }
-    return {id,title,x,counterZ:STADIUM.counterZ,reach:4.88,loaded:pub?Promise.all([loaded,pub.loaded]):loaded,fov:38,
+    // Once every model and prop is in: one draw per material (the pub dressing included), leaving the board carriers and darts.
+    const still=()=>{const moving=new Set([...carriers,...pins]);batchStatic(app,title+" static",[...root.children],e=>moving.has(e));};
+    return {id,title,x,counterZ:STADIUM.counterZ,reach:4.88,still,loaded:pub?Promise.all([loaded,pub.loaded]):loaded,fov:38,
         eye,look,pick,get standX(){return eye.x;},
         leave,start(){leave();deadline=performance.now()+60000;state="playing";audio.sfx("roundStart");},
         stroke:true, lockStrokeAim:true,

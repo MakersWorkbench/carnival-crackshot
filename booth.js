@@ -51,6 +51,8 @@ basisInitialize({
 });
 import {mountHarbor} from "./harbor.js";
 import {mountFourth} from "./fourth-row.js";
+import {midwayProps} from "./midway-props.js";
+import {batchStatic} from "./static-batch.js";
 import midwayUrl from "./models/midway.glb?url";
 import counterPropsUrl from "./models/counter-props.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -1061,6 +1063,15 @@ export function mountBooth(app,controller) {
                 if(phase)bulbs.set(material,Number(phase[1]));
             }
         }
+        // Midway 2 booths: merge each booth's still parts into one draw per material (moving targets stay separate).
+        // The shared prop pack's last pieces land a frame after it is ready, so wait for both first.
+        const pack=midwayProps(app,fetchModel);await pack.ready.catch(()=>{});pack.release();
+        await nextFrame();
+        if(download.signal.aborted) return;
+        for(const b of rings)b.still?.();
+        for(const name of ["Midway 2 sign shop","Stadium Walk • painted passage"]){
+            const r=world.findByName(name);if(r)batchStatic(app,name+" static",[...r.children]);
+        }
         showLoading("Lighting the bulbs");
         await nextFrame();
         camera.camera.frustumCulling=false;
@@ -1095,6 +1106,8 @@ export function mountBooth(app,controller) {
             }
         }
         layDeck(midway,solid);
+        // The 80 deck planks share five walnut materials: five draws instead of eighty.
+        batchStatic(app,"Passage planks static",midway.children.filter(e=>e.name==="Passage plank"));
         hangFestoons(app.graphicsDevice,world,midway);
         ready=true;
         midwayIn();

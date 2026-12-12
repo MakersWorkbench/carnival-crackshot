@@ -1,6 +1,7 @@
 import { Asset, Texture, Vec3 } from "playcanvas";
 import {dressBooth,BOOTHS} from "./midway-dress.js";
 import {midwayProps} from "./midway-props.js";
+import { batchStatic } from "./static-batch.js";
 import campUrl from "./models/camp.glb?url";
 import clubUrl from "./models/club.glb?url";
 import { SkiStroke } from "./ski-stroke.mjs";
@@ -228,7 +229,12 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         score+=points;if(points)hits++;
         audio.sfx(points===(camp?5:3)?"goldBell":points?"scorePop":"rimTock");
     }
-    return {id,title,x,eye,look,counterZ,loaded,pick,tick,reach:4.96,fov:camp?27:48,
+    // Once every model and prop is in: one draw per material, leaving the rounds, axes, balls and keeper that tick() moves.
+    function still(){
+        const moving=new Set([...goals,...pieces,keeper,...(root.children.filter(e=>e.name==="Spare camp axe"))]);
+        batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
+    }
+    return {id,title,x,eye,look,counterZ,loaded,pick,tick,still,reach:4.96,fov:camp?27:48,
         get standX(){return eye.x;},get state(){return state;},
         leave:reset,start(){reset();if(!camp)toMark(0);state="playing";audio.sfx("roundStart");},
         stroke:camp,lockStrokeAim:camp,green:[.32,.79],

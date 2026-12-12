@@ -1,6 +1,7 @@
 import { punchPoints, paperTickets, looseCells, WIN_FRACTION, PAY_FRACTION, BONUS_BBS } from "./paper-score.mjs";
 import { Asset, StandardMaterial, Texture } from "playcanvas";
 import { shareTextures } from "./shared-textures.js";
+import { batchStatic } from "./static-batch.js";
 import { prints, drawPrint, shuffledPrints } from "./paper-prints.js";
 import boothUrl from "./models/paper-punch.glb?url";
 
@@ -41,6 +42,9 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
         dial.reparent(gun);
         dial.setLocalPosition(.028,.009,.008);
         dial.enabled = active;
+        // The stall never moves except the return trolley, which merges its own parts under itself.
+        batchStatic(app, "Paper Punch static", [shell], e => e === trolley);
+        if (trolley) batchStatic(app, "Trolley static", [...trolley.children]);
         markLoaded();
     });
     let destroyed = false;

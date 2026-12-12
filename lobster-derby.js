@@ -2,6 +2,7 @@ import {waterJet} from "./water-jet.js";
 import {createWander,createRival,hitRadius,raceSpeed,separate} from "./derby-motion.mjs";
 import { Asset, StandardMaterial, Vec3 } from "playcanvas";
 import { shareTextures } from "./shared-textures.js";
+import { batchStatic } from "./static-batch.js";
 import modelUrl from "./models/lobster-derby.glb?url";
 
 export const derbyX=-12;
@@ -79,6 +80,11 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
             lane.gun=model.findByName("Water cannon "+(i+1));
         });
         prize=model.findByName("Won lobster plush");prize.enabled=false;
+        // The tank, board and counter never move: one draw per material. The racers, targets and cannons
+        // move as whole pieces, so each merges its own parts under itself. The prize plush stays apart.
+        const moving=new Set([prize,...lanes.flatMap(l=>[l.racer,l.target,l.gun])].filter(Boolean));
+        batchStatic(app,"Lobster Derby static",[model],e=>moving.has(e));
+        for(const e of moving)if(e!==prize)batchStatic(app,e.name+" static",[...e.children]);
         ready=true;markLoaded();
     });
     let destroyed=false;

@@ -1,4 +1,5 @@
 import {Vec3} from "playcanvas";
+import { batchStatic } from "./static-batch.js";
 import {STADIUM} from "./football-pass.mjs";
 import {dressShop} from "./stadium-shops.js";
 import {tilt,slope,run,deckY,patterns,slide} from "./drop-zone.mjs";
@@ -84,7 +85,13 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
     pick(x);
     function leave(){state="idle";score=hits=thrown=bulls=spin=angle=reloadEnd=0;ammo=25;charging=false;power=0;flight=null;message="";bags.forEach(b=>b.enabled=false);}
     function reload(){if(state==="playing"&&ammo<25&&!reloadEnd)reloadEnd=performance.now()+1100;}
-    const game={id,title,x,eye,look,pick,loaded:shop.loaded,reach:4.95,fov:wheel?35:28,counterZ:STADIUM.counterZ,
+    // Once every model and prop is in: one draw per material, leaving the turning wheels and the beanbags.
+    const still=()=>{const moving=new Set([...wheels,...bags]);batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
+        // Each wheel's arms merge under the wheel, and each spinning target's sign faces under the target.
+        const spinning=new Set(plates.flat());
+        for(const hub of wheels)batchStatic(app,"Wheel static",[...hub.children],e=>spinning.has(e));
+        for(const plate of spinning)batchStatic(app,"Target static",[...plate.children]);};
+    const game={id,title,x,eye,look,pick,still,loaded:shop.loaded,reach:4.95,fov:wheel?35:28,counterZ:STADIUM.counterZ,
         get standX(){return eye.x;},get state(){return state;},get mode(){return mode;},setMode(m){mode=m;},reload,
         leave,start(){leave();state="playing";deadline=performance.now()+60000;audio.sfx("roundStart");},
         fire(origin,dir){

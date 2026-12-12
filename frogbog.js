@@ -228,6 +228,10 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
             if (proto) moving.add(proto);
             if (mallet) moving.add(mallet);
             batchStatic(app, "Frog Bog static", [model], e => moving.has(e));
+            // Each launcher turns as one piece (its lever swings on its own) and each pad tilts as one,
+            // so their parts merge under them.
+            for (const {yaw, lever} of launchers) batchStatic(app, "Launcher static", [...yaw.children], e => e === lever);
+            for (const {e} of [...pools.flat(), ...decor]) batchStatic(app, "Pad static", [...e.children]);
             if (proto) for (let k = 0; k < 16; k++) {
                 const e = proto.clone();
                 e.name = "Rubber frog " + k;

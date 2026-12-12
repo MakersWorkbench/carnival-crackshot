@@ -1,4 +1,5 @@
 import {Vec3} from "playcanvas";
+import { batchStatic } from "./static-batch.js";
 import {STADIUM} from "./football-pass.mjs";
 import {dressShop} from "./stadium-shops.js";
 
@@ -58,7 +59,11 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
         plates.forEach(p=>p.plate.enabled=true);shards.forEach(s=>s.enabled=false);ball.enabled=false;
     }
     reset();
-    return {id,title,x,eye,look,pick(){},standX:x,reach:4.94,counterZ,loaded:shop.loaded,fov:39,
+    // Once every model and prop is in: one draw per material, leaving the plates, shards and ball the game hides and throws.
+    const still=()=>{const moving=new Set([...plates.map(p=>p.plate),...shards,ball]);batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
+        // Each coffee cup (cup and nine handle beads in cream, one ink band) becomes two draws that still break as one.
+        for(const {plate} of plates)if(plate.name==="Coffee cup")batchStatic(app,"Coffee cup static",[...plate.children]);};
+    return {id,title,x,eye,look,pick(){},still,standX:x,reach:4.94,counterZ,loaded:shop.loaded,fov:39,
         get state(){return state;},get power(){return power;},get charging(){return charging;},
         get powerLabel(){return charging?"Release to throw":"Hold LMB for power";},
         start(){reset();state="playing";audio.sfx("roundStart");},leave:reset,

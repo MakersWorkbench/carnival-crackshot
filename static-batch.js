@@ -18,6 +18,7 @@ const mergeable = mi => mi.material.blendType === BLEND_NONE && !mi.skinInstance
     mi.mesh.primitive[0].type === PRIMITIVE_TRIANGLES && Object.keys(mi.parameters).length === 0;
 
 export function batchStatic(app, name, roots, keep = () => false) {
+    if (!roots.length) return {parts: 0, draws: 0};
     const host = roots[0].parent;
     const toHost = new Mat4().copy(host.getWorldTransform()).invert();
     const parts = [];

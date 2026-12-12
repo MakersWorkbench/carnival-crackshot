@@ -1,4 +1,5 @@
 import { Asset, Vec3 } from "playcanvas";
+import { batchStatic } from "./static-batch.js";
 import modelUrl from "./models/too-tired.glb?url";
 import { STADIUM as S, WALK_SHIFT, WALK_FAR, LANES, swing, advance, launch, reward } from "./football-pass.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
@@ -86,7 +87,13 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         for(const e of pool)e.enabled=false;
         clock.show(60);
     }
-    return {id:"football",shellModel:()=>shellModel,title:"Too Tired",x:S.x,counterZ:S.counterZ,reach:4.88,loaded,eye,look,fov:39,pick,
+    // Once every model is in (Dapper Darts copies shell parts first): one draw per material, leaving the swinging tires,
+    // the footballs and the flip clock.
+    function still(){
+        const moving=new Set([...rigs.map(r=>r.pivot),...pool,clockMount]);
+        batchStatic(app,"Too Tired static",[...root.children],e=>moving.has(e));
+    }
+    return {id:"football",shellModel:()=>shellModel,still,title:"Too Tired",x:S.x,counterZ:S.counterZ,reach:4.88,loaded,eye,look,fov:39,pick,
         get standX(){return LANES[lane];},leave,
         start(){leave();state="playing";audio.sfx("roundStart");},
         charge(){if(state==="playing"&&left>0&&reload<=0){charging=true;power=0;}},

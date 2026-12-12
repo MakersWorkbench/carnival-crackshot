@@ -1,4 +1,4 @@
-// Paddy's Pub: the Dapper Darts booth (id targetdarts) dressed as an old-world public house in green and white.
+// Will J's Brew Pub: the Dapper Darts booth (id targetdarts) dressed as an old-world public house in green and white.
 // Everything here is parented to the booth root (booth-local metres: +z toward the walk, counter top y .88,
 // rear wall inner face z -7.205, side wall inner faces x ±4.785). Small parts are merged per material,
 // so the hundreds of prizes, bottles and bulbs cost a few dozen draw calls.
@@ -136,7 +136,7 @@ function lampSpots(alpha, cw, ch, s, lampR, spacing) {
 
 export function dressPub(app, root, { flight, fetchModel }) {
     const device = app.graphicsDevice, mats = [], texs = [], meshes = [], kit = new Kit(), glow = new Kit();
-    const pub = new Entity("Paddy's Pub dressing"); root.addChild(pub);
+    const pub = new Entity("Will J's Brew Pub dressing"); root.addChild(pub);
     const rng = mulberry(1891);
     function mat(name, hex, o = {}) {
         const m = new StandardMaterial(); m.name = "Pub " + name; m.diffuse.fromString(hex); m.gloss = o.gloss ?? .35;
@@ -381,9 +381,9 @@ export function dressPub(app, root, { flight, fetchModel }) {
         }
         ctx.fillStyle = "#5c93a3"; ctx.fillRect(40, 345, w - 80, 26);
     }));
-    framed("Mirror Paddy's", [-W + .03, py, -6.0], L, .62, .7, (ctx, w, h) => {
+    framed("Mirror Will J's", [-W + .03, py, -6.0], L, .62, .7, (ctx, w, h) => {
         const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#8d9a9c"); g.addColorStop(.5, "#c9d2d2"); g.addColorStop(1, "#7b8789"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#d9b25a"; ctx.textAlign = "center"; ctx.font = "italic bold 92px Georgia"; ctx.fillText("Paddy's", w/2, h * .42);
+        ctx.fillStyle = "#d9b25a"; ctx.textAlign = "center"; ctx.font = "italic bold 92px Georgia"; ctx.fillText("Will J's", w/2, h * .42);
         ctx.font = "bold 34px Georgia"; ctx.fillText("FINE ALES · STOUT", w/2, h * .58); ctx.fillText("& GOOD COMPANY", w/2, h * .68);
     }, true);
     framed("Poster Too Tired", [W - .03, py, 1.7], R, .52, .7, poster("TOO TIRED", "BadYear Stadium", "#1d3557", "#f1e2b0", (ctx, w) => {
@@ -415,7 +415,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
             ["XII","I","II","III","IIII","V","VI","VII","VIII","IX","X","XI"].forEach((t, i) => { const a = i * Math.PI / 6; ctx.fillText(t, w/2 + Math.sin(a) * 94, w/2 - Math.cos(a) * 94); });
             ctx.lineCap = "round"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(w/2, w/2); ctx.lineTo(w/2 + 40, w/2 - 30); ctx.stroke();
             ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w/2, w/2); ctx.lineTo(w/2 - 10, w/2 - 80); ctx.stroke();
-            ctx.font = "italic 16px Georgia"; ctx.fillText("Paddy's", w/2, w/2 + 46);
+            ctx.font = "italic 16px Georgia"; ctx.fillText("Will J's", w/2, w/2 + 46);
         });
         const m = mat("clock face", "#ffffff", { map: face.tex, alpha: face.tex, gloss: .6 });
         kit.place([W - .03, py, -.9], R, 1, () => {
@@ -437,7 +437,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     {
         const etch = canvas("Back-bar mirror lettering", 1024, 640, (ctx, w, h) => {
             ctx.fillStyle = "#e3bf68"; ctx.textAlign = "center";
-            ctx.font = "italic bold 150px Georgia"; ctx.fillText("Paddy's", w/2, 250);
+            ctx.font = "italic bold 150px Georgia"; ctx.fillText("Will J's", w/2, 250);
             ctx.font = "bold 58px Georgia"; ctx.fillText("ALES · STOUTS · SPIRITS", w/2, 360);
             ctx.lineWidth = 6; ctx.strokeStyle = "#e3bf68"; ctx.strokeRect(30, 30, w - 60, h - 60);
             ctx.font = "italic 44px Georgia"; ctx.fillText("Darts league every night", w/2, 470);
@@ -484,7 +484,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     const stations = [-3.45, -1.15, 1.15, 3.45];
     const card = canvas("Darts scorecard", 256, 340, (ctx, w, h) => {
         ctx.fillStyle = "#f7f2e2"; ctx.fillRect(0, 0, w, h); ctx.fillStyle = "#1d5236"; ctx.fillRect(0, 0, w, 54);
-        ctx.fillStyle = "#f7f2e2"; ctx.textAlign = "center"; ctx.font = "bold 22px Georgia"; ctx.fillText("PADDY'S PUB", w/2, 24); ctx.font = "15px Georgia"; ctx.fillText("DARTS LEAGUE", w/2, 45);
+        ctx.fillStyle = "#f7f2e2"; ctx.textAlign = "center"; ctx.font = "bold 18px Georgia"; ctx.fillText("WILL J'S BREW PUB", w/2, 24); ctx.font = "15px Georgia"; ctx.fillText("DARTS LEAGUE", w/2, 45);
         ctx.strokeStyle = "#7a8f80"; ctx.lineWidth = 2;
         for (let i = 0; i <= 8; i++) { ctx.beginPath(); ctx.moveTo(14, 70 + i * 32); ctx.lineTo(w - 14, 70 + i * 32); ctx.stroke(); }
         ctx.beginPath(); ctx.moveTo(w/2, 70); ctx.lineTo(w/2, 326); ctx.stroke();
@@ -502,7 +502,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     });
 
     // ---- The Blender model ----
-    const pubAsset = new Asset("Paddy's Pub Blender dressing", "container", { url: pubModelUrl, filename: "darts-pub.glb" });
+    const pubAsset = new Asset("Will J's Brew Pub Blender dressing", "container", { url: pubModelUrl, filename: "darts-pub.glb" });
     let pubModel = null;
     const loaded = fetchModel ? fetchModel(pubModelUrl).then(url => new Promise((resolve, reject) => {
         pubAsset.file = { url, filename: "darts-pub.glb" };
@@ -592,7 +592,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
         const g = ctx.createRadialGradient(w/2, h * .45, 40, w/2, h * .45, w * .55); g.addColorStop(0, "rgba(110,190,130,.45)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
         ctx.strokeStyle = "#d4a84f"; ctx.lineWidth = 5; ctx.strokeRect(60, 58, w - 120, h - 116); ctx.lineWidth = 2; ctx.strokeRect(74, 72, w - 148, h - 144);
         ctx.fillStyle = "#f6dc94"; ctx.textAlign = "center"; ctx.font = "bold italic 54px Georgia";
-        ctx.fillText("~  Paddy's Public House  ·  Est. 1891  ~", w/2, h - 96);
+        ctx.fillText("~  Will J's Brew Pub  ·  Est. 1891  ~", w/2, h - 96);
         for (const sx of [130, w - 130]) { for (const [dx, dy] of [[-14, 0], [14, 0], [0, -22]]) circle(ctx, sx + dx, h/2 + dy, 16, "#3b9a5c"); ctx.fillStyle = "#3b9a5c"; ctx.fillRect(sx - 3, h/2 + 8, 6, 26); }
     });
     const boardMat = mat("marquee board face", "#ffffff", { map: board.tex, emap: board.tex, emapLevel: .75, gloss: .5 });
@@ -605,11 +605,11 @@ export function dressPub(app, root, { flight, fetchModel }) {
     for (const x of [-mw/2, mw/2, -1.3, 1.3]) kit.add(C.brass, "sphere", [x, mcy + mh/2 + (Math.abs(x) > 2 ? .1 : .48), mz], [.16, .16, .16]);
     chaseBorder(-1.15, 1.15, mcy + mh/2 + .1, mcy + mh/2 + .32, mz + .052, .19, .028);
 
-    // Paddy's Pub sign high on the back wall.
+    // Will J's Brew Pub sign high on the back wall.
     const sw2 = 5.6, sh2 = 1.5, scy = 3.98, sz = BACK + .06;
     kit.add(C.deep, "box", [0, scy, sz], [sw2, sh2, .1]);
     giltFrame(0, scy, sz + .03, sw2, sh2, .07);
-    const back = channelWord("PADDY’S PUB", { cx: 0, cy: scy + .02, z: sz + .051, width: 4.75, height: .86, depth: .12, lampR: .03, spacing: .115 });
+    const back = channelWord("WILL J’S BREW PUB", { cx: 0, cy: scy + .02, z: sz + .051, width: 4.75, height: .86, depth: .12, lampR: .03, spacing: .115 });
     chaseBorder(-sw2/2 + .13, sw2/2 - .13, scy - sh2/2 + .13, scy + sh2/2 - .13, sz + .051, .18, .028);
 
     // Oak prize cases above the bar ends, clear of the four dart lanes.
@@ -638,7 +638,7 @@ export function dressPub(app, root, { flight, fetchModel }) {
     light("Back bar wash right", [3.1, 2.0, -5.6], 4.2, 1.1);
     light("Floor wash", [0, 2.2, -1.6], 7.5, 1.15);
     light("Floor wash front", [0, 2.2, 1.8], 5.5, .8);
-    light("Paddy's sign glow", [0, 4.0, -6.2], 4.2, 1.7, [1, .86, .62]);
+    light("Will J's sign glow", [0, 4.0, -6.2], 4.2, 1.7, [1, .86, .62]);
 
     kit.build(device, pub, "Pub", meshes);
     glow.build(device, pub, "Pub bulbs", meshes);
