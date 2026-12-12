@@ -1,6 +1,7 @@
 import {mountDetails,signs,layDeck} from "./midway-details.js";
 import { FROG_X } from "./football-pass.mjs";
 import { mountPassage } from "./stadium-passage.js";
+import { trimMemory } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
 import {mountBeaver} from "./beaver.js";
@@ -760,7 +761,7 @@ export function mountBooth(app,controller) {
         frogbog:{title:"Frog Bog",tagline:"Lily Pad Swamp",ok:"Take ten frogs",rules:[["Aim","Point at the water. The launcher turns to face the green ring."],["Mallet","Hold LMB to raise the mallet. Let go while the power bar is in the green to land on the ring. Too soft falls short, too hard sails long."],["Score","Dead centre of a pad 50, the inner ring 25, the rim 10, the water nothing. Frogs stay where they land."],["Bumping","Land on top of a frog and you knock it into the bog, points and all. Land close beside one and you shove it outward."],["Tipping","Frogs on one side tip a pad; balance them across it and it holds. Watch the lean. Big pads float 4 frogs, small ones 3."],["Speed","Every frog that lands speeds its pool's pads up a little."],["Prizes","100 points win a frog plush and 4 tickets. 200 win a snake and 10, and 300 the giant fly."]],fine:"Choose your pool by walking up to its launcher."},
         dinedash:{title:"Dine & Dash",tagline:"Oscar's Diner",ok:"Take three balls",rules:[["Throw","Aim at a plate. Hold LMB and release. Weak throws land low."],["Score","Each plate scores one point. Earn 4 tickets at two points or 10 at three."]],fine:"Three throws per round."},
         duckpin:{title:"What The Duck?",tagline:"Tell Feather Lanes",ok:"Bowl ten frames",rules:[["Roll","Aim across the pin deck. Hold and release for speed. The center rolls faster than the edges."],["Three tries","Strike adds your next two rolls. Spare adds the next one. A third-ball clear is 10. Earn bonus balls in frame ten."],["Tickets","Each bowling point earns 10 arcade points. Every 100 arcade points pays a ticket."]],fine:"30 feet from foul line to head pin"},
-        broadside:{title:"Broadside",tagline:"Jacob's Armada",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
+        broadside:{title:"Broadside",tagline:"Jacob's Armada",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. The aim circle swells and shrinks: the ball lands anywhere inside it, so fire when it is tight. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
         luckyducks:{title:"Lucky Ducks",tagline:"Flynn Farms Pond",ok:"Go fishing",rules:[["Hook three","Hold the button to lower the hook. Follow a duck and release over its loop. Misses are free."],["Flip to reveal","Each duck hides 1, 2 or 3 points. Add all three catches."],["Prizes","3 for a duck · 5 for a fish · 7 for a hay bale"]],fine:"Three catches · 2 / 4 / 10 tickets"},
         onpoint:{title:"On Point",tagline:"Tuck's Target Range",ok:"Enter the range",rules:[["Draw","Hold for power and release in green. Watch the wind and the moving target."],["Five rounds","Five shots each at still, swinging, crossing and retreating targets. Finish with three hits on the pop-up. Only the faces score."],["Score","Inner bull 5 · Outer bull 4 · Other rings 1–3. Earn crossed arrows at 20, the honey beaver at 45 and the woodland fox at 75."]],fine:"Cumulative points · 2 / 4 / 10 tickets"},
         axemarks:{title:"Axe Marks The Spot",tagline:"Sequoia Logging Camp",ok:"Take five axes",rules:[["Throw","Lead your moving round. Hold LMB and pull DOWN. Sideways movement steers. Release in green."],["Score","Outer ring 1 to bullseye 5. Bad rotation or a wall hit scores zero."],["Plush prizes","6 points for an axe · 12 for a stump · 17 for a blue ox"]],fine:"Five throws · 4 / 10 / 15 tickets"},
@@ -1100,6 +1101,8 @@ export function mountBooth(app,controller) {
         camera.camera.frustumCulling=true;
         blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
         allReady=true;clearInterval(slowWatch);
+        // Everything is merged and on the GPU: let go of the copies nothing reads again.
+        const trimmed=new URLSearchParams(location.search).has("notrim")?null:trimMemory(app);if(window.__crackshot)window.__crackshot.trimmed=trimmed;
         loaderBar.firstElementChild.style.width="100%";loaderBar.setAttribute("aria-valuenow",100);loaderText.textContent="Ready 100%";
         loader.classList.add("done");scores.ready?.();
         setTimeout(()=>{loader.hidden=true;},700);
@@ -1593,6 +1596,9 @@ export function mountBooth(app,controller) {
             walkingTime+=dt*1.7;
             if((!basketSelected||atWheel()) && !milkSelected && !dartsSelected && !derbySelected) poseGun(origin,aimPoint,r.reloadLeft?1:0);
             sight.style.left=cursor.x*100+"%";sight.style.top=cursor.y*100+"%";
+            // A booth with shot spread (Broadside) sizes the circle to cover where the shot can land.
+            const spread=basketSelected&&basket.spread||0;
+            sight.style.width=sight.style.height=(spread?Math.max(10,2*spread/Math.tan(camera.camera.fov*Math.PI/360)*canvas.clientHeight/2):10)+"px";
             sight.style.opacity=String(clearAds || basketSelected || milkSelected || dartsSelected ? 1 : 1-ads);
             scope.style.opacity=String(ads);
             scope.style.setProperty("--x",cursor.x*100+"%");scope.style.setProperty("--y",cursor.y*100+"%");

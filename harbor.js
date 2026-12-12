@@ -48,6 +48,11 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     const eye=new Vec3(),look=new Vec3(),views=[],fleet=[];
     const ball=orb(root,duck?red:ink,0,0,0,.125,.125,.125);
     let lane=0,state,projectile,score,hits,ships,rolls,thrown,charging,power,pins,cycle,clock=0,message;
+    // Broadside's aim circle swells and shrinks at random. Its radius is how far the shot can stray, as a slope
+    // (metres off per metre out), so the circle on screen covers exactly where the ball can go.
+    const SPREAD_MIN=.004,SPREAD_MAX=.03;
+    let wobble=.5,wobbleGoal=.5,wobbleWait=0;
+    const spread=()=>duck?0:SPREAD_MIN+(SPREAD_MAX-SPREAD_MIN)*wobble;
     function pick(px){
         lane=duck?clamp(Math.round((x-px)/1.85),-2,2)*1.85:0;
         eye.set(x-lane,duck?1.24:2.57,counterZ);
@@ -262,7 +267,12 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     function tick(dt){
         clock+=dt;
         if(charging)power=Math.min(1,power+dt*1.12);
-        if(!duck){sail(dt);animateCannon(dt);return;}
+        if(!duck){
+            wobbleWait-=dt;
+            if(wobbleWait<=0){wobbleGoal=Math.random();wobbleWait=.22+Math.random()*.4;}
+            wobble+=(wobbleGoal-wobble)*Math.min(1,dt*7);
+            sail(dt);animateCannon(dt);return;
+        }
         if(projectile){
             const steps=Math.ceil(dt*240);
             for(let j=0;j<steps&&projectile;j++)roll(dt/steps);
@@ -301,7 +311,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         leave(){reset();pick(x-lane);},start(){reset();state="playing";audio.sfx("roundStart");},
         charge(){if(state==="playing"&&!projectile&&!cycle){charging=true;power=0;message="";}},
         cancelCharge(){charging=false;power=0;},
-        get charging(){return charging;},get power(){return power;},
+        get charging(){return charging;},get power(){return power;},get spread(){return spread();},
         get powerLabel(){return duck?"Aim left or right · release to roll":"Lead the hull · hold for speed";},
         point(origin,aim){
             if(duck||projectile)return;
@@ -310,7 +320,12 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         },
         release(origin,aim){
             if(!charging)return;
-            const dx=(origin.x-aim.x)/(aim.z-origin.z),dy=(aim.y-origin.y)/(aim.z-origin.z);
+            let dx=(origin.x-aim.x)/(aim.z-origin.z),dy=(aim.y-origin.y)/(aim.z-origin.z);
+            if(!duck){
+                // Anywhere inside the aim circle, evenly over its area.
+                const r=spread()*Math.sqrt(Math.random()),a=Math.random()*Math.PI*2;
+                dx+=r*Math.cos(a);dy+=r*Math.sin(a);
+            }
             thrown++;charging=false;ball.enabled=true;
             if(duck){
                 const speed=6+6*power;

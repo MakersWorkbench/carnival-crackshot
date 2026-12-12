@@ -15,7 +15,8 @@ import { BLEND_NONE, Entity, Mat3, Mat4, Mesh, MeshInstance, PRIMITIVE_TRIANGLES
 // drawing. Material changes (emissive flashes) still show, since the merged mesh shares them.
 const NORM = {[TYPE_INT8]: 127, [TYPE_UINT8]: 255, [TYPE_INT16]: 32767, [TYPE_UINT16]: 65535};
 const mergeable = mi => mi.material.blendType === BLEND_NONE && !mi.skinInstance && !mi.morphInstance &&
-    mi.mesh.primitive[0].type === PRIMITIVE_TRIANGLES && Object.keys(mi.parameters).length === 0;
+    mi.mesh.primitive[0].type === PRIMITIVE_TRIANGLES && Object.keys(mi.parameters).length === 0 &&
+    mi.mesh.vertexBuffer.storage.byteLength > 0;   // memory-trim.js drops the CPU copy once loading ends
 
 export function batchStatic(app, name, roots, keep = () => false) {
     if (!roots.length) return {parts: 0, draws: 0};
