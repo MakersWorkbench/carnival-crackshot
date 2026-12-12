@@ -10,8 +10,9 @@ const recordsKey = handle => "carnival-crackshot.stats.v1." + handle.toLowerCase
 const read = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be disabled */ } };
 
-// Every booth has a board. Must match "leaderboards" in opengame.json.
-export const OG_BOARDS = GAME_IDS;
+// One board per booth, up to OpenGame's limit of 25. Must match "leaderboards" in opengame.json.
+// On Point is the 26th booth, so its scores stay on the player's own scorecard.
+export const OG_BOARDS = GAME_IDS.filter(id => id !== "onpoint");
 
 const started = og.init();   // never rejects; outside OpenGame it resolves at once with the local stand-in
 
