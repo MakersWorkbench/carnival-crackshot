@@ -26,6 +26,7 @@ export const entrances={
     axemarks:mat(-39.9,56.81,180,"#8e3226","#f5cc84","#1f392e"),
     soccerpunch:mat(-29.6,56.81,180,"#216342","#ffeabd","#182e45"),
     duckpin:mat(-19.3,56.81,180,"#156275","#f9df9b","#962b36"),
+    bingo:mat(1.3,56.81,180,"#642244","#ffe58b","#167575",8.6),
     broadside:mat(-9,56.81,180,"#182f4a","#ecc17c","#792e2b")
 };
 export const stairs={

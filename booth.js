@@ -50,6 +50,7 @@ basisInitialize({
     wasmUrl: new URL("basis/basis.wasm.wasm", document.baseURI).href,
     lazyInit: true
 });
+import {mountBingo,clearCarousel} from "./bingo.js";
 import {mountHarbor} from "./harbor.js";
 import {mountFields,clearRange} from "./fields.js";
 import {mountFourth} from "./fourth-row.js";
@@ -657,6 +658,8 @@ export function mountBooth(app,controller) {
     const fourth=[true,false].map(camp=>mountFourth(app,world,group,solid,finish,fetchModel,audio,camp));
     for(const duck of [true,false])fourth.push(mountHarbor(app,world,group,solid,finish,fetchModel,audio,duck));
     for(const pond of [true,false])fourth.push(mountFields(app,world,group,solid,finish,fetchModel,audio,pond));
+    const bingo=mountBingo(app,world,group,solid,finish,audio,()=>ui);
+    fourth.push(bingo);
     rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
     const nearRing=()=>rings.find(b=>(fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
@@ -761,6 +764,7 @@ export function mountBooth(app,controller) {
         frogbog:{title:"Frog Bog",tagline:"Lily Pad Swamp",ok:"Take ten frogs",rules:[["Aim","Point at the water. The launcher turns to face the green ring."],["Mallet","Hold LMB to raise the mallet. Let go while the power bar is in the green to land on the ring. Too soft falls short, too hard sails long."],["Score","Dead centre of a pad 50, the inner ring 25, the rim 10, the water nothing. Frogs stay where they land."],["Bumping","Land on top of a frog and you knock it into the bog, points and all. Land close beside one and you shove it outward."],["Tipping","Frogs on one side tip a pad; balance them across it and it holds. Watch the lean. Big pads float 4 frogs, small ones 3."],["Speed","Every frog that lands speeds its pool's pads up a little."],["Prizes","100 points win a frog plush and 4 tickets. 200 win a snake and 10, and 300 the giant fly."]],fine:"Choose your pool by walking up to its launcher."},
         dinedash:{title:"Dine & Dash",tagline:"Oscar's Diner",ok:"Take three balls",rules:[["Throw","Aim at a plate. Hold LMB and release. Weak throws land low."],["Score","Each plate scores one point. Earn 4 tickets at two points or 10 at three."]],fine:"Three throws per round."},
         duckpin:{title:"What The Duck?",tagline:"Tell Feather Lanes",ok:"Bowl ten frames",rules:[["Roll","Aim across the pin deck. Hold and release for speed. The center rolls faster than the edges."],["Three tries","Strike adds your next two rolls. Spare adds the next one. A third-ball clear is 10. Earn bonus balls in frame ten."],["Tickets","Each bowling point earns 10 arcade points. Every 100 arcade points pays a ticket."]],fine:"30 feet from foul line to head pin"},
+        bingo:{title:"Bingo Battle",tagline:"Champion's Hall BINGO",ok:"Roll for bingo",rules:[["Prizes","Four in line when the house wins earns 2 tickets and a dobber. Tie the house for 4 and a card. Beat it for 10 and the crown."],["Take turns","Aim across the spinning table. Hold for speed and release. Each card has 24 of 36 numbers. Only matching cards get marked. Claimed holes close until the next game."],["Beat the house","First line across, down or diagonal wins. FREE counts. Three house cards play along. Only players roll."]],fine:"Local play · Best card pays once to this locker · First bingo ends play."},
         broadside:{title:"Broadside",tagline:"Jacob's Armada",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. The aim circle swells and shrinks: the ball lands anywhere inside it, so fire when it is tight. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"100 points per ticket"},
         luckyducks:{title:"Lucky Ducks",tagline:"Flynn Farms Pond",ok:"Go fishing",rules:[["Hook three","Hold the button to lower the hook. Follow a duck and release over its loop. Misses are free."],["Flip to reveal","Each duck hides 1, 2 or 3 points. Add all three catches."],["Prizes","3 for a duck · 5 for a fish · 7 for a hay bale"]],fine:"Three catches · 2 / 4 / 10 tickets"},
         onpoint:{title:"On Point",tagline:"Tuck's Target Range",ok:"Enter the range",rules:[["Draw","Hold for power and release in green. Watch the wind and the moving target."],["Five rounds","Five shots each at still, swinging, crossing and retreating targets. Finish with three hits on the pop-up. Only the faces score."],["Score","Inner bull 5 · Outer bull 4 · Other rings 1–3. Earn crossed arrows at 20, the honey beaver at 45 and the woodland fox at 75."]],fine:"Cumulative points · 2 / 4 / 10 tickets"},
@@ -833,6 +837,14 @@ export function mountBooth(app,controller) {
                 setNote(scores.suggestedHandle?"Signed in to OpenGame as "+scores.suggestedHandle+". Your scores post under your OpenGame account.":scores.handle?"Welcome back! Not you? Type your OpenGame name.":"Type the name on your OpenGame profile (3 to 20 letters, numbers, - or _). Scores post under your OpenGame account.");}
             else setNote(scores.handle?"Welcome back! Not you? Type a new handle.":"3 to 20 letters, numbers, spaces, - _ . or '. This name goes on the leaderboards.");}
         cardRules.replaceChildren(...rules.map(([key,text])=>{const li=document.createElement("li"),k=document.createElement("b");k.textContent=key;li.append(k,text);return li;}));
+        if(kind==="bingo"){
+            const row=document.createElement("li"),label=document.createElement("label"),select=document.createElement("select");
+            label.textContent="Local players  ";
+            for(let i=1;i<=3;i++)select.add(new Option(i===1?"1 · Solo":i+" · Take turns",i));
+            select.value=bingo.players;select.style.cssText="font:inherit;color:#25142f;background:#fff4ca;border-radius:6px;padding:2px 8px";
+            select.onchange=()=>bingo.players=Number(select.value);
+            label.append(select);row.append(label);cardRules.prepend(row);
+        }
         card.hidden=false;keys.clear();fitCard();
         if(document.pointerLockElement)document.exitPointerLock();
         requestAnimationFrame(()=>(kind==="welcome"?handleInput:cardOk).focus({preventScroll:true}));
@@ -865,6 +877,7 @@ export function mountBooth(app,controller) {
     }
     function showResult() {
         const c=lastResult;if(!c) return;
+        if(c.game==="bingo")bingo.closeCards();
         const [title,tagline]=resultHeading(c), game=c.game;
         showPanel("result",{title,tagline:tagline+" · "+scores.handle,ok:"OK · Play again",closable:true,
             fine:scores.online===false?"The shared leaderboard is offline: your scores are saved on this device and will sync later.":"Esc steps away from the counter.",
@@ -933,8 +946,8 @@ export function mountBooth(app,controller) {
     // and pointerMove() as real mouse events, so every booth's own handling works unchanged.
     const vp={x:.5,y:.5};
     let touchFiring=false;
-    const verbFor=kind=>kind==="luckyducks"?"HOOK":kind==="onpoint"?"DRAW":kind==="duckpin"?"ROLL":kind==="broadside"?"FIRE":kind==="soccerpunch"?"KICK":kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="backroad"||kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
-    const currentVerb=()=>basketSelected&&["duckpin","broadside","onpoint","luckyducks"].includes(basket.id)?verbFor(basket.id):basketSelected&&basket.id==="soccerpunch"?"KICK":basketSelected&&basket===backroad?"FIRE":basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
+    const verbFor=kind=>kind==="luckyducks"?"HOOK":kind==="onpoint"?"DRAW":(kind==="duckpin"||kind==="bingo")?"ROLL":kind==="broadside"?"FIRE":kind==="soccerpunch"?"KICK":kind==="ski"?"ROLL":kind==="hoops"?"SHOOT":kind==="backroad"||kind==="mallard"||kind==="paper"||kind==="critter"?"FIRE":kind==="derby"?"SPRAY":"THROW";
+    const currentVerb=()=>basketSelected&&["bingo","duckpin","broadside","onpoint","luckyducks"].includes(basket.id)?verbFor(basket.id):basketSelected&&basket.id==="soccerpunch"?"KICK":basketSelected&&basket===backroad?"FIRE":basketSelected&&basket.id==="beaver"?"WHACK":basketSelected&&basket.id==="ski"?"ROLL":basketSelected&&basket.id==="hoops"?"SHOOT":derbySelected?"SPRAY":basketSelected||milkSelected||dartsSelected?"THROW":"FIRE";
     function virtualPointer(bits) {
         const b=canvas.getBoundingClientRect();
         return {buttons:bits,clientX:b.left+vp.x*b.width,clientY:b.top+vp.y*b.height,timeStamp:performance.now(),pointerId:-1,pointerType:"touch",isTrusted:false,movementX:0,movementY:0};
@@ -1116,7 +1129,7 @@ export function mountBooth(app,controller) {
         shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
-        clearRange(midway);
+        clearRange(midway);clearCarousel(midway);
         const prop = midway.findByName("Handheld gallery BB gun");
         prop.reparent(gun);
         prop.setLocalPosition(0,-.058,0);
@@ -1425,7 +1438,7 @@ export function mountBooth(app,controller) {
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
     // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[...signs,[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62],
+    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62],
         [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2]];
@@ -1461,7 +1474,7 @@ export function mountBooth(app,controller) {
             }
             if(!resultShown && !briefing) {
                 resultWait+=Math.min(dt,.1);
-                if(resultWait>(derbySelected?1.8:1.1)) {resultShown=true;showResult();}
+                if(resultWait>(basketSelected&&basket===bingo?2.8:derbySelected?1.8:1.1)) {resultShown=true;showResult();}
             }
         } else {roundLogged=resultShown=false;resultWait=0;}
         const r=controller.round, playing=isPlaying();

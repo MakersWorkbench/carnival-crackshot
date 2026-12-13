@@ -69,7 +69,9 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
             if (row==="front" && x<=-4) continue; // New shops light their own counters.
             if (row==="front" && x>=4) continue; // The shops light this stretch.
             if (row==="far" && (x<=-4 || x>=12)) continue; // Keep the new range and pond counters clear.
-            const lamp=group(walk,"Promenade lamp "+row); lamp.setLocalPosition(x,0,z);
+            // The original x=4 post crossed the sightline from Bingo Battle's first stool.
+            const lamp=group(walk,"Promenade lamp "+row);
+            lamp.setLocalPosition(row==="far" && x===4 ? 7.5 : x,0,z);
             solid(lamp,"Promenade lamp standard","box",iron,[0,2.15,0],[.1,4.3,.1]);
             solid(lamp,"Promenade brass footing","box",patina,[0,.18,0],[.25,.36,.25]);
             solid(lamp,"Promenade lantern","sphere",glass,[0,4.4,0],[.3,.3,.3]);

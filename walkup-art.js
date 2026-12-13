@@ -110,6 +110,9 @@ function badge(id,c,thread,ink){
                 oval(thread,0,30,24,44);dot(0,-41,16);stroke([[0,-35],[0,6]],20);
                 stroke([[-10,-18],[10,-18]],7,ink);c.restore();
             }break;
+        case "bingo":
+            for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)dot(i*30,j*30,12,i===j?ink:thread);
+            stroke([[-60,-60],[60,60]],5,thread);break;
         case "broadside":
             ring(0,-58,18,9);stroke([[0,-38],[0,67]],11);
             stroke([[-38,-25],[38,-25]],10);arc(0,0,66,.22,Math.PI-.22,10);
