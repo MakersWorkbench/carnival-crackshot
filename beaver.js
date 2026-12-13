@@ -4,8 +4,7 @@
 //     at first, up to three at once near the end).
 //   - The cursor is the aim. The rubber mallet hangs cocked just above it; click (or tap) and it swings
 //     straight down. Bonk a beaver on the noggin before it ducks back in.
-//   - Score is beavers bonked in 60 seconds, 10 points each: 45 win a plush log and 4 tickets,
-//     more than 60 win a plush beaver and 10 tickets (stats.mjs).
+//   - Score is beavers bonked in 60 seconds, 10 points each. Prizes at 30 / 45 / 61 bonked (prizes.mjs).
 // The booth is Assets/Booth/Beat-A-Beaver/build.py. Its rig: "Lift 00".."Lift 08" (empties at each
 // hole centre, deck height; the beaver under each is up at rest and hidden 0.62 lower) and
 // "Player mallet" (empty at the grip; handle along -Z, striking face 0.17 below the grip and 0.9
@@ -14,6 +13,7 @@
 import { Asset, Color, Entity, Quat, StandardMaterial, Vec3 } from "playcanvas";
 import url from "./models/beaver.glb?url";
 import { ticketsFor } from "./stats.mjs";
+import { awardFor } from "./prizes.mjs";
 import { batchStatic } from "./static-batch.js";
 
 const ROUND = 60000;
@@ -316,7 +316,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     }
 
     // ---------------------------------------------------------------- round
-    const prize = () => hits > 60 ? "Plush beaver" : hits >= 45 ? "Plush log" : "";
+    const prize = () => awardFor("beaver", { score: hits * 10, stats: {} })?.name || "";
     function result() {
         const tickets = ticketsFor("beaver", hits * 10), p = prize();
         return hits + (hits === 1 ? " beaver bonked" : " beavers bonked") + " · " + tickets + " tickets" + (p ? " · " + p : "");

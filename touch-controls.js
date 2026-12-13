@@ -43,6 +43,7 @@ html.touch-mode canvas{touch-action:none}
 #touch-root .tools{position:absolute;left:calc(var(--l) + 16px);top:calc(var(--t) + 58px);display:flex;flex-direction:column;gap:8px}
 #touch-root .tools button{position:static;width:40px;height:40px;font-size:17px;background:#231817e0;border-width:1px;border-color:#a7814e}
 #touch-root .tools button.off{opacity:.55;text-decoration:line-through}
+#touch-root .tools button.bag{font:800 11px system-ui,sans-serif;letter-spacing:.04em}
 .touch-tip{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:4;max-width:min(520px,80vw);
   padding:9px 16px;border-radius:8px;background:#231817f2;border:1px solid #d9a64e;color:#ffebc9;font:600 14px/1.35 system-ui,-apple-system,sans-serif;
   text-align:center;box-shadow:0 6px 20px #000a}
@@ -105,6 +106,7 @@ export function touchRules(kind, rules, verb) {
         ["Left stick", "Push the way you want to go. Walking forward, the view turns to follow. Push to the rim to hurry"],
         ["Right stick", "Look around. You can also drag anywhere on the screen"],
         ["PLAY", "Appears when you reach a booth: tap it to step up"],
+        ["BAG", "Your Prize Locker: stuffies, prizes, tickets and profile"],
         ["♪", "Music on or off"]];
     // ZOOM is a toggle on touch, so its "Hold to ..." rows read "Tap to ... (tap again to stop)".
     const rows = rules.map(([key, text]) => [key === "LMB" ? verb : KEY_NAMES[key] ?? key,
@@ -132,7 +134,7 @@ export function mountTouchControls(handlers) {
 <button class="zoom" data-role="zoom" hidden aria-pressed="false">ZOOM</button>
 <button class="reload" data-role="reload" hidden>RELOAD</button>
 <div class="modes" hidden><button data-role="mode" data-mode="0">SEMI</button><button data-role="mode" data-mode="1">BURST</button><button data-role="mode" data-mode="2">AUTO</button></div>
-<div class="tools"><button data-role="music" title="Music on or off" aria-label="Music">♪</button><button data-role="fullscreen" title="Full screen" aria-label="Full screen" hidden>⛶</button></div>`;
+<div class="tools"><button data-role="bag" class="bag" title="Prize Locker" aria-label="Prize Locker">BAG</button><button data-role="music" title="Music on or off" aria-label="Music">♪</button><button data-role="fullscreen" title="Full screen" aria-label="Full screen" hidden>⛶</button></div>`;
     document.body.append(root);
     const tip = document.createElement("div");
     tip.className = "touch-tip";
@@ -235,6 +237,7 @@ export function mountTouchControls(handlers) {
         } else if (t.role === "reload") handlers.reload?.();
         else if (t.role === "mode") handlers.mode?.(Number(el.dataset.mode));
         else if (t.role === "music") handlers.music?.();
+        else if (t.role === "bag") handlers.bag?.();
         else if (t.role === "fullscreen") goFullscreen();
     }
     function stick(t) {

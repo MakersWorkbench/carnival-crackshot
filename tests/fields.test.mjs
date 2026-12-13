@@ -6,7 +6,7 @@ test("Lucky Ducks requires three marked catches and keeps a single prize",()=>{
     const stats={first:2,second:3,third:2};
     const round=validateRound("luckyducks",{score:7,stats});
     assert.equal(round.tickets,10);
-    assert.deepEqual(applyRound(null,"luckyducks",round).record.plush,{"Hay Bale":1});
+    assert.deepEqual(applyRound(null,"luckyducks",round).record.st,{ducks_haybale:1});
     assert.equal(validateRound("luckyducks",{score:5,stats:{...stats,first:0}}),null);
 });
 test("On Point checks the finale and saves the five scores with the total",()=>{

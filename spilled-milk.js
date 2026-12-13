@@ -2,7 +2,7 @@ import {chargeSeconds, redFrom} from "./balloon-wall.mjs";
 import { World, Body, Box, Cylinder, Sphere, Vec3 } from "cannon-es";
 import { mountFlipClock } from "./balloon-clock.js";
 
-export const milkX = 24;
+export const milkX = 19;
 export const roundSeconds = 60, rerackAfter = 5, rerackDelay = .9;
 export const bottleScore = 100, stackBonus = 150, perfectBonus = 250;
 const bestKey = "carnival-crackshot.best.milk.v2";

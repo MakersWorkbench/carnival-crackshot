@@ -7,7 +7,7 @@ import { mountFlipClock } from "./balloon-clock.js";
 import { batchStatic } from "./static-batch.js";
 
 // North row, west end (swapped with Basket Case 2026-12-07): the deep booth runs back to z -18.9, clear of the next row south.
-export const critterX = -36.3;   // 0.3 m west of the old Basket Case spot so the east wall clears the Sky Pop prize stand (x -31)
+export const critterX = -41.3;   // 0.3 m west of the old Basket Case spot so the east wall clears the Sky Pop prize stand (x -31)
 const modes = ["Semi", "Burst", "Automatic"];
 const duration = 60;
 const clamp = n => Math.max(0, Math.min(1, n));

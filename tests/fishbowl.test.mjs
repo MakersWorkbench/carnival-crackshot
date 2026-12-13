@@ -92,8 +92,9 @@ test("the stairs lift the player like Bottle Wrangler's", () => {
     assert.ok(mid > 0 && mid < top, "partway up the stairs");
 });
 
-test("Something's Fishy pays 4 tickets at 800 and 10 at 1,000", () => {
-    assert.equal(ticketsFor("fish", 700), 0);
+test("Something's Fishy pays 2 tickets at 600, 4 at 800 and 10 at 1,000", () => {
+    assert.equal(ticketsFor("fish", 500), 0);
+    assert.equal(ticketsFor("fish", 700), 2);
     assert.equal(ticketsFor("fish", 800), 4);
     assert.equal(ticketsFor("fish", 900), 4);
     assert.equal(ticketsFor("fish", 1000), 10);

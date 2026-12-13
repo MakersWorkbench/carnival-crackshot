@@ -64,6 +64,7 @@ export function padRules(kind, rules, n = NAMES.xbox) {
         ["Left stick", `Walk. Click it in (${n.l3}) to hurry`],
         ["Right stick", "Look around"],
         [n.a, "Play the booth you are nearest"],
+        [n.y, "Your Prize Locker"],
         [n.view, "Music on or off"]];
     const keys = { "Mouse": "Right stick", "W A S D": "Left stick", "E": n.a, "M": n.view, "LMB": n.rt, "RMB": n.lt, "R": n.x, "1 · 2 · 3": n.y };
     const rows = rules.map(([key, text]) => [keys[key] ?? key, key === "1 · 2 · 3" ? "Switch between semi, three-shot burst and automatic" : padText(text, n)]);

@@ -1,11 +1,22 @@
 // Turns records and leaderboard tables into rows for the end-of-round card and the
 // Hall of Fame board. No DOM here: every builder returns
 //   [{ type: "head", text } | { type: "row", label, value, tag?, me? }]
-import { GAMES, formats, personalRows, shownGames, totals } from "./stats.mjs";
+import { BOARD_SIZE, GAMES, boardPlace, formats, personalRows, shownGames, sumStats, totals } from "./stats.mjs";
+import { BOOTHS, LEVELS, LEVEL_NAMES, STUFFIE_BY_ID, levelText } from "./prizes.mjs";
 
 const head = text => ({ type: "head", text });
 const row = (label, value, extra = {}) => ({ type: "row", label, value: String(value), ...extra });
 const pts = n => n.toLocaleString("en-US");
+const winsText = wins => LEVELS.map(level => LEVEL_NAMES[level] + " " + pts(wins[level])).join(" · ");
+const timesText = k => k === 1 ? "first time" : pts(k) + " times now";
+
+/** A record's leaderboard counts. Records the server has not counted yet start from the place they hold now. */
+export function boardCounts(game, record, board) {
+    if (record?.lb) return record.lb;
+    const best = record?.top?.[0], others = (board?.games?.[game]?.top || []).filter(e => !(best && e.score === best.s && e.t === best.t)).map(e => ({ s: e.score, t: e.t }));
+    const place = board ? boardPlace(best, others) : -1;
+    return { on: place >= 0 && place < BOARD_SIZE ? 1 : 0, one: place === 0 ? 1 : 0 };
+}
 const ago = t => {
     if (!t) return "";
     const days = Math.floor((Date.now() / 1000 - t) / 86400);
@@ -17,6 +28,9 @@ export function roundRows(game, round, flags) {
     const def = GAMES[game], values = { ...round.stats, ...round.extra }, rows = [];
     rows.push(row("Score", pts(round.score) + " pts", flags.newHigh ? { tag: "NEW HIGH SCORE" } : flags.rank >= 0 && flags.rank < 3 ? { tag: "TOP " + (flags.rank + 1) } : {}));
     if (def.ticketsMax > 0) rows.push(row("Tickets won", round.tickets));
+    const award = flags.award;
+    if (award) rows.push(row(LEVEL_NAMES[award.level] + " prize", award.color ? award.name + ", " + award.color : award.name, { tag: award.count === 1 ? "NEW STUFFIE" : "\u00d7" + award.count }));
+    else if (BOOTHS[game]) rows.push(row("Prize", "None yet \u00b7 Easy at " + levelText(game, "easy"), { dim: true }));
     for (const [label, stat, fmt, metric] of def.round) {
         const v = values[stat];
         if (v === null || v === undefined) continue;
@@ -26,8 +40,10 @@ export function roundRows(game, round, flags) {
 }
 
 /** Leaderboard tab. `board` is the server table or null when offline. */
-export function leaderboardRows(game, board, me, record) {
+export function leaderboardRows(game, board, me, record, move = null) {
     const def = GAMES[game], rows = [], list = board?.games?.[game];
+    if (move?.tookTop) rows.push(row("You took #1 on this board!", timesText(move.one), { tag: "#1" }));
+    else if (move?.madeBoard) rows.push(row("You made the top " + BOARD_SIZE + "!", timesText(move.on), { tag: "ON THE BOARD" }));
     if (list) {
         rows.push(head("Top scores · all players"));
         if (!list.top.length) rows.push(row("No scores yet", "Be the first!"));
@@ -56,9 +72,60 @@ export function recordRows(game, record) {
     rows.push(row("Rounds played", record.rounds));
     rows.push(row("Points scored", pts(record.points)));
     if (GAMES[game].ticketsMax > 0) rows.push(row("Tickets won", pts(record.tickets)));
-    if (game === "football" && Object.keys(record.plush || {}).length) {
-        rows.push(head("Your stadium plushies"));
-        for (const [name, count] of Object.entries(record.plush)) rows.push(row(name, pts(count)));
+    if (BOOTHS[game]) {
+        rows.push(head("Stuffies from this booth"));
+        const owned = record.st || {};
+        for (const level of LEVELS) {
+            const ids = Object.values(STUFFIE_BY_ID).filter(s => s.game === game && s.level === level).map(s => s.id);
+            for (const id of ids) rows.push(row(STUFFIE_BY_ID[id].name, owned[id] ? "\u00d7" + pts(owned[id]) : "not yet", { note: levelText(game, level), dim: !owned[id] }));
+        }
+    }
+    return rows;
+}
+
+/**
+ * The Locker's Records tab: your bests at every booth in one list. Each booth shows its high score (with when,
+ * and your place if you are on its shared top list), the booth's own personal bests, the best prize level reached,
+ * and rounds and tickets there. Booths not played yet are one faint line. `board` may be null (offline).
+ */
+export function lockerRecordRows(records, board, me = "") {
+    const games = shownGames(), played = games.filter(g => records[g]?.rounds > 0), sum = totals(records);
+    const wins = Object.fromEntries(LEVELS.map(level => [level, 0])), lbs = { on: 0, one: 0 };
+    for (const game of played) {
+        for (const [id, n] of Object.entries(records[game].st || {})) if (STUFFIE_BY_ID[id]) wins[STUFFIE_BY_ID[id].level] += n;
+        const lb = boardCounts(game, records[game], board);
+        lbs.on += lb.on; lbs.one += lb.one;
+    }
+    const rows = [head("Every booth"),
+        row("Booths played", played.length + " of " + games.length),
+        row("Rounds played", pts(sum.rounds)),
+        row("Points scored", pts(sum.points), { note: "every round's score added up" }),
+        row("Tickets won", pts(sum.tickets)),
+        row("Prize wins", pts(LEVELS.reduce((a, level) => a + wins[level], 0)), { note: winsText(wins) }),
+        row("Times on a leaderboard", pts(lbs.on), { note: "getting back on after being bumped off counts again" }),
+        row("Times at #1", pts(lbs.one), { note: "taking #1 back counts again", ...(lbs.one ? { tag: "👑 ×" + pts(lbs.one) } : {}) })];
+    for (const game of games) {
+        const record = records[game], def = GAMES[game];
+        rows.push(head(def.name));
+        if (!record?.rounds) { rows.push(row("Not played yet", "—", { faint: true })); continue; }
+        const best = record.top[0], top = board?.games?.[game]?.top || [];
+        const place = top.findIndex(e => e.me || (me && e.handle.toLowerCase() === me.toLowerCase()));
+        rows.push(row("High score", best ? pts(best.s) + " pts" : "—", { note: best ? ago(best.t) : "", ...(place >= 0 ? { tag: "#" + (place + 1) + " ON THE BOARD" } : {}) }));
+        const lb = boardCounts(game, record, board);
+        rows.push(row("Times on the leaderboard", pts(lb.on), { note: "times at #1: " + pts(lb.one), faint: !lb.on, ...(lb.one ? { tag: "👑 ×" + pts(lb.one) } : {}) }));
+        for (const r of personalRows(game, record)) if (r.text !== "—") rows.push(row(r.label, r.text));
+        if (BOOTHS[game]) {
+            const st = record.st || {}, reached = [...LEVELS].reverse().find(level => Object.values(STUFFIE_BY_ID).some(s => s.game === game && s.level === level && st[s.id] > 0));
+            rows.push(row("Best prize level", reached ? LEVEL_NAMES[reached] : "none yet", { note: reached ? levelText(game, reached) : "", faint: !reached }));
+        }
+        rows.push(row("Rounds played", pts(record.rounds), def.ticketsMax > 0 ? { note: pts(record.tickets) + " tickets won here" } : {}));
+        rows.push(row("Points scored", pts(record.points), { note: "all rounds added up" }));
+        if (BOOTHS[game]) {
+            const wins = Object.fromEntries(LEVELS.map(level => [level, 0]));
+            for (const [id, n] of Object.entries(record.st || {})) if (STUFFIE_BY_ID[id]?.game === game) wins[STUFFIE_BY_ID[id].level] += n;
+            rows.push(row("Prize wins", pts(LEVELS.reduce((a, level) => a + wins[level], 0)), { note: winsText(wins) }));
+        }
+        if (record.sum) for (const [label, stat] of sumStats(game)) rows.push(row(label + ", all time", pts(record.sum[stat] || 0)));
     }
     return rows;
 }

@@ -17,12 +17,12 @@ test("each QB slot can lead its own rear tire, clip the tread or miss wide",()=>
 });
 test("thresholds and colored helmet awards survive recording multiple rounds",()=>{
     let record;
-    for(const [score,tickets] of [[16,0],[17,4],[19,4],[20,10],[29,10],[30,10],[31,10]]){
+    for(const [score,tickets] of [[16,0],[17,2],[19,2],[20,4],[29,4],[30,10],[31,10]]){
         const round=validateRound("football",{score,stats:{hits:score,thrown:35,lane:score%3}});
         assert.equal(round.tickets,tickets);
         record=applyRound(record,"football",round).record;
     }
-    assert.deepEqual(record.plush,{"Tire plush":2,"Football plush":4,"Cardinal helmet plush":1,"Gold helmet plush":1});
+    assert.deepEqual(record.st,{football_tire:2,football_football:2,football_helmet_cardinal:1,football_helmet_gold:1});
     assert.equal(validateRound("football",{score:30,stats:{hits:30,thrown:29,lane:1}}),null);
 });
 test("the tire swings wider, twists both ways on its rope and never turns past the gotcha limit",()=>{

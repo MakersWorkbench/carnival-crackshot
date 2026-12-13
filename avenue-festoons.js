@@ -9,7 +9,7 @@ import { Entity, Mesh, MeshInstance, SEMANTIC_TANGENT, calculateTangents } from 
 export const MAST_H = 8.4;
 // Behind the north-row cases (booths face south, so "behind" is smaller z): the Sky Pop stands either side of
 // Balloon Darts (x -24 +-6), the gallery's prize cases (+-5.72), the Spilled Milk cases (24 +-5.92).
-const NORTH = [[-30.05,.9],[-18.1,.9],[-6.0,.3],[5.95,.3],[18.0,2.2],[29.9,2.2]];
+const NORTH = [[-30.05,.9],[-18.1,.9],[-6.0,.3],[5.95,.3],[18.0,2.2],[29.9,2.2]].map(([x,z])=>[x-5,z]);
 // Behind the south-row cases and stands (booths face north): Timber Creek | Dead Ringers | Fishy | Hoopin' ||
 // Ski Slopes | Basket Case | Bottling Co. | east end. Hoopin' and Ski Slopes stand either side of the carousel walk.
 const SOUTH = [[-36.25,19.25],[-24.1,19.25],[-11.6,20.1],[-2.9,19.3],[2.3,19.3],[10.7,19.3],[24.15,19.25],[36.25,19.25]];

@@ -3,13 +3,16 @@
 // server will accept. Pure functions only (no DOM, no storage, no network).
 //
 // A record is one player's history in one game:
-//   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } } }
+//   { rounds, tickets, points, top: [{s: score, t: time}...], m: { metricId: { v, n } }, lb?: { on, one } }
+// lb is kept by the server only (it needs everyone's scores): see noteBoardMove.
+// sum: { stat: all-time total } for every countable stat the game reports (sumStats). Records from before
+// 2026-12-12 get theirs from the server's round history (postgresStore), so it is only added to once it exists.
 // `m` holds one running value per metric (best, sum, or sum with a count for averages).
 
-import { prizes as footballPrizes } from "./football-pass.mjs";
+import { awardFor, stuffiesOf, BOOTHS, LEVELS, LEVEL_TICKETS } from "./prizes.mjs";
 
 import {limits as bingoLimits,validateBingo} from "./bingo.mjs";
-export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside","luckyducks","onpoint","bingo"];
+export const GAME_IDS = ["mallard", "paper", "darts", "derby", "milk", "basket", "peg", "bottle", "fish", "critter", "ski", "hoops", "beaver", "football", "targetdarts", "griddarts","backroad","bombsaway","frogbog","dinedash","axemarks","soccerpunch","duckpin","broadside","luckyducks","onpoint","bingo","dunk"];
 export const TOP_SIZE = 10;
 // Every booth is on show in both builds; the OpenGame jam build has a leaderboard for each (release-preview.opengame.json).
 export const shownGames = () => Object.keys(GAMES);
@@ -35,14 +38,15 @@ const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt })
 
 const dartRounds=[1,2,3,4,5];
 export const GAMES = {
-    backroad:{name:"Backroad Plinking",scoreMax:100000,ticketsMax:0,minSeconds:0,limits:{hits:2000,thrown:2000},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
+    backroad:{name:"Backroad Plinking",scoreMax:100000,ticketsMax:10,minSeconds:0,limits:{hits:2000,thrown:2000},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
     frogbog:{name:"Frog Bog",scoreMax:500,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,bulls:10,tipped:10},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
-    duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:30,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
+    duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:10,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
+    dunk:{name:"Dunk Unk",scoreMax:300,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dunks","max","hits")],round:[["Dunks","hits","int"],["Baseballs","thrown","int"]]},
     bingo:{name:"Bingo Battle",scoreMax:1000,ticketsMax:10,minSeconds:0,limits:bingoLimits,metrics:[],round:[["Rolls","turns","int"],["Players","players","int"],["Outcome","prize","text"]]},
-    broadside:{name:"Broadside",scoreMax:2700,ticketsMax:27,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
+    broadside:{name:"Broadside",scoreMax:2700,ticketsMax:10,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
     luckyducks:{name:"Lucky Ducks",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{first:3,second:3,third:3},metrics:[],round:[["First duck","first","int"],["Second duck","second","int"],["Third duck","third","int"],["Prize","prize","text"]]},
     onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
-    axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:15,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
+    axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
     dinedash:{name:"Dine & Dash",scoreMax:6,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
     bombsaway:{name:"Bombs Away",scoreMax:250,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
@@ -65,7 +69,7 @@ export const GAMES = {
         metrics:[m("hits","Most critters","max","hits"),m("bulls","Most bullseyes","max","bulls"),m("accuracy","Best accuracy","max","accuracy","pct")],
         round:[["Burrows · 50","easy","int"],["Rocks and logs · 100","standard","int"],["Trees, birds and fish · 150","quick","int"],["Little squirrels · 200","small","int"],["Bullseyes · +"+CRITTER_BULL_BONUS,"bulls","int"],["BBs fired","shots","int"],["Accuracy","accuracy","pct"]]},
     fish:{name:"Something's Fishy", scoreMax:10000,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most bowls","max","hits")],round:[["Bowls","hits","int"],["Throws","thrown","int"],["Prize","prize","text"]]},
-    ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:4,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
+    ...Object.fromEntries([["peg","Put A Ring On It"],["bottle","Bottle Wrangler"]].map(([id,name])=>[id,{name,scoreMax:15000,ticketsMax:10,minSeconds:55,limits:{hits:150,thrown:150,gold:7},metrics:[m("hits","Most ringers","max","hits")],round:[["Ringers","hits","int","hits"],["Throws","thrown","int"],["Prize","prize","text"]]}])),
     mallard: {
         name: "Mallard Lake", scoreMax: 4000, ticketsMax: 10, minSeconds: 6,
         limits: { ducks: 24, large: 24, medium: 24, small: 24, tiny: 24, accuracy: 100, streak: 24 },
@@ -87,7 +91,7 @@ export const GAMES = {
             ["Accuracy", "accuracy", "pct", "accBest"]]
     },
     paper: {
-        name: "Paper Punch", scoreMax: 1010, ticketsMax: 15, minSeconds: 6,
+        name: "Paper Punch", scoreMax: 1010, ticketsMax: 10, minSeconds: 6,
         limits: { percent: 100, cleared: 1, bbsClear: 200, secondsClear: 600, bbsLeft: 200 },
         metrics: [
             m("percent", "Highest percent of red punched", "max", "percent", "pct"),
@@ -126,7 +130,7 @@ export const GAMES = {
             ["Race won", "wonText", "text"], ["Race time", "winSeconds", "sec", "fast"]]
     },
     basket: {
-        name: "Basket Case", scoreMax: 60000, ticketsMax: 15, minSeconds: 55,
+        name: "Basket Case", scoreMax: 60000, ticketsMax: 10, minSeconds: 55,
         limits: { kept: 600, thrown: 1200, streak: 600, accuracy: 100, rimOuts: 1200 },
         metrics: [
             m("kept", "Most softballs kept in a round", "max", "kept"),
@@ -156,68 +160,21 @@ export const GAMES = {
 };
 
 // ---- Tickets ------------------------------------------------------------------
-// Every game pays at a "win" level and an "almost" level. One place to tune them; the browser
-// and the server both call ticketsFor, so the server never has to trust a claimed ticket count.
-export const TICKETS = { win: 10, near: 4, paperBonus: 5, paperBonusBbs: 10 };
-export const MALLARD_WIN = 1200, MALLARD_NEAR = 800;       // points: provisional, tune after playtests
-export const DARTS_WIN = 3000, DARTS_NEAR = 2800;           // points
-export const PAPER_WIN = 99, PAPER_NEAR = 88;               // percent of the red punched
-export const MILK_WIN = 1500, MILK_NEAR = 800;               // points in the one-minute round: provisional, tune after playtests
-export const DERBY_NEAR = 90;                               // percent of the track reached
-// Basket Case pays by softballs kept in the minute: best tier first.
-export const BASKET_PRIZES = [
-    { kept: 10, tickets: 15, prize: "Grand prize corn cob" },
-    { kept: 6, tickets: 10, prize: "Woolly sheep plush" },
-    { kept: 3, tickets: 4, prize: "Barnyard chick plush" }
-];
-// Put A Ring On It pays by points (pegs are worth 1-50, the dense high-value clusters are the hard shots);
-// Bottle Wrangler pays by bottles ringed (100 points each). Best tier first.
-export const PEG_PRIZES = [
-    { score: 250, tickets: 15, prize: "Giant faceted diamond plush" },
-    { score: 150, tickets: 10, prize: "Diamond ring plush" },
-    { score: 75, tickets: 4, prize: "Alley token" }
-];
-export const BOTTLE_PRIZES = [
-    { hits: 8, tickets: 15, prize: "Jumbo soda bottle plush" },
-    { hits: 5, tickets: 10, prize: "Soda bottle plush" },
-    { hits: 3, tickets: 4, prize: "Fountain token" }
-];
+// Every booth pays at three levels, Easy 2 / Medium 4 / Hard 10 tickets, each with its own stuffie: prizes.mjs.
+// The browser and the server both call ticketsFor, so the server never has to trust a claimed ticket count.
+// The tier tables below are the same levels in the shape the ring and basket booths read, best first.
+const tiers = (game, key) => [2, 1, 0].map(i => ({ [key]: BOOTHS[game].at[i], tickets: LEVEL_TICKETS[LEVELS[i]], prize: BOOTHS[game].stuffies[i][1] }));
+export const BASKET_PRIZES = tiers("basket", "kept");
+export const PEG_PRIZES = tiers("peg", "score");
+export const BOTTLE_PRIZES = tiers("bottle", "hits");
 export const ringPrize = (game, score, hits) => game === "peg" ? PEG_PRIZES.find(p => score >= p.score) || null : BOTTLE_PRIZES.find(p => hits >= p.hits) || null;
 export const basketPrize = kept => BASKET_PRIZES.find(p => kept >= p.kept) || null;
-export const DART_LEVELS = { targetdarts: [100, 175, 250], griddarts: [250, 500, 800] };
-function dartTickets(score, [easy, medium, hard]) { return score>=hard?10:score>=medium?4:score>=easy?2:0; }
 
+// Tickets follow the level reached (prizes.mjs awardFor): Easy 2, Medium 4, Hard 10, for every booth.
+// Sky Pop adds the tickets found hidden in its balloons on top. Before 2026-12-12 each booth had its own rule.
 export function ticketsFor(game, score, stats = {}) {
-    const { win, near } = TICKETS;
-    switch (game) {
-        case "mallard": return score >= MALLARD_WIN ? win : score >= MALLARD_NEAR ? near : 0;
-        case "paper": return stats.percent >= PAPER_WIN ? win + (stats.bbsLeft >= TICKETS.paperBonusBbs ? TICKETS.paperBonus : 0) : stats.percent >= PAPER_NEAR ? near : 0;
-        case "darts": return (score >= DARTS_WIN ? win : score >= DARTS_NEAR ? near : 0) + (stats.found || 0);
-        case "derby": return stats.won ? win : stats.progress >= DERBY_NEAR ? near : 0;
-        case "fish": return score>=1000?10:score>=800?4:0;
-        case "critter": return score>=1500?10:score>=800?4:0;
-        case "peg": case "bottle": return ringPrize(game, score, stats.hits || 0)?.tickets || 0;
-        case "ski": return score>=360?10:score>=270?6:score>=200?4:0;
-        case "beaver": return score>600?10:score>=450?4:0;   // 45 hits: 4 tickets; more than 60: 10
-        case "frogbog": return score>=200?10:score>=100?4:0;   // 10 frogs; centre 50, inner ring 25, edge 10
-        case "bingo": return score/100;
-        case "duckpin": case "broadside": return Math.floor(score/100);
-        case "luckyducks": return score>=7?10:score>=5?4:score>=3?2:0;
-        case "onpoint": return score>=75?10:score>=45?4:score>=20?2:0;
-        case "axemarks": return score>=17?15:score>=12?10:score>=6?4:0;
-        case "soccerpunch": return score>=5?10:score>=2?4:0;
-        case "dinedash": return score>=3?10:score>=2?4:0;
-        case "bombsaway": return score>=100?10:score>=50?4:0;
-        // Easy / Medium / Hard: 2 / 4 / 10 tickets. Dapper Darts is 15 darts on a pub board (up to 900);
-        // Pick 'N' Pierce is 25 darts on the number wall (up to 2,500).
-        case "targetdarts": return dartTickets(score, DART_LEVELS.targetdarts);
-        case "griddarts": return dartTickets(score, DART_LEVELS.griddarts);
-        case "football": return score>=20?win:score>=17?near:0;
-        case "hoops": return score>=800?10:score>=500?4:0;
-        case "basket": return basketPrize(Math.floor(score / 100))?.tickets || 0;
-        case "milk": return score >= MILK_WIN ? win : score >= MILK_NEAR ? near : 0;
-        default: return 0;
-    }
+    const award = awardFor(game, { score, stats });
+    return (award?.tickets || 0) + (game === "darts" ? stats.found || 0 : 0);
 }
 
 // A round's numbers have to agree with each other, not just sit inside their limits.
@@ -236,6 +193,7 @@ function consistent(game, score, st) {
                 && score===dartRounds.reduce((sum,n)=>sum+st["round"+n],0);
         case "frogbog": return st.thrown===10 && Number.isInteger(st.hits) && st.hits<=10 && Number.isInteger(st.bulls ?? 0) && (st.bulls ?? 0)<=st.hits && score%5===0 && score>=10*st.hits+40*(st.bulls ?? 0) && score<=50*st.hits;
         case "duckpin": return Number.isInteger(st.bowling)&&score===10*st.bowling&&Number.isInteger(st.thrown)&&st.thrown>=12&&st.bowling<=300-10*(st.thrown-12);
+        case "dunk": return st.thrown===3 && Number.isInteger(st.hits) && score===100*st.hits;
         case "bingo": return validateBingo(score,st);
         case "broadside": return st.thrown===18&&Number.isInteger(st.hits)&&Number.isInteger(st.ships)&&st.hits>=3*st.ships&&st.hits<=3*st.ships+12&&(score-50*st.hits)%100===0&&score>=50*st.hits+100*st.ships&&score<=50*st.hits+300*st.ships;
         case "axemarks": case "soccerpunch": return st.thrown===(game==="axemarks"?5:3)&&Number.isInteger(st.hits)&&st.hits<=st.thrown&&score>=st.hits&&score<=st.hits*st.thrown;
@@ -272,13 +230,11 @@ function consistent(game, score, st) {
 }
 
 export function fieldPrize(game,score){
-    const tier=[2,4,10].indexOf(ticketsFor(game,score));
-    if(game==="bingo")return ["Dottie the Dobber","Lucky the Bingo Card","Champion’s Crown"][tier];
-    return (game==="onpoint"?["Crossed Arrows","Honey Pot Beaver","Woodland Fox"]:["Rubber Duck","Pond Fish","Hay Bale"])[tier];
+    return awardFor(game,{score,stats:{}})?.name;
 }
 
 export function emptyRecord() {
-    return { rounds: 0, tickets: 0, points: 0, top: [], m: {} };
+    return { rounds: 0, tickets: 0, points: 0, top: [], m: {}, sum: {} };
 }
 
 const number = value => typeof value === "number" && Number.isFinite(value);
@@ -295,17 +251,17 @@ export function applyRound(previous, game, round, now = Date.now()) {
     record.rounds++;
     record.tickets += round.tickets || 0;
     record.points += round.score;
-    if (game === "football") {
-        record.plush ??= {};
-        for (const name of footballPrizes(round.score,round.stats.lane)) {
-            record.plush[name] = (record.plush[name] || 0) + 1;
-        }
+    if(game==="onpoint"||game==="luckyducks") record.lastStages={...round.stats};
+    if (record.sum) addSums(record.sum, game, round.stats);
+    // The stuffie this round won (one per round, the highest level reached), counted by id in `st`.
+    // Plush saved by name before 2026-12-12 move into `st` the first time the record changes.
+    if (!record.st) {
+        record.st = stuffiesOf({ [game]: record });
+        delete record.plush;
     }
-    if(game==="bingo"||game==="onpoint"||game==="luckyducks"){
-        record.lastStages={...round.stats};
-        const prize=fieldPrize(game,round.score);
-        if(prize){record.plush??={};record.plush[prize]=(record.plush[prize]||0)+1;}
-    }
+    const award = awardFor(game, round, record.st);
+    if (award) record.st[award.stuffie] = (record.st[award.stuffie] || 0) + 1;
+    flags.award = award ? { ...award, count: record.st[award.stuffie] } : null;
     const stamp = Math.floor(now / 1000);
     const bestBefore = record.top.length ? record.top[0].s : -1;
     record.top.push({ s: round.score, t: stamp });
@@ -386,6 +342,51 @@ export function checkHandle(handle) {
 }
 
 // ---- Leaderboards --------------------------------------------------------------
+
+// ---- All-time totals ---------------------------------------------------------
+// Stats that add up to something over many rounds (beavers, ringers, BBs fired). Bests, percentages, streaks and
+// times do not, and Lucky Ducks' stats are duck values, so those are left out.
+const SUM_SKIP = /^(accuracy|percent|winPct|progress|streak|lane|round\d|dart\d|bbsClear|secondsClear|bbsLeft|winSeconds|bowling)$/;
+const SUM_NAMES = { thrown: "Throws", hits: "Hits", won: "Races won", cleared: "Sheets cleared", gold: "Gold rings", shots: "BBs fired", bulls: "Bullseyes", tipped: "Pads tipped" };
+const sumCache = {};
+/** [label, stat] for each stat of a game that is kept as an all-time total, in the order the round card shows them. */
+export function sumStats(game) {
+    if (sumCache[game]) return sumCache[game];
+    const def = GAMES[game], out = [];
+    if (!def || game === "luckyducks") return sumCache[game] = out;
+    for (const [label, stat, format] of def.round) if (format === "int" && Object.hasOwn(def.limits, stat) && !SUM_SKIP.test(stat)) out.push([label.split(" · ")[0], stat]);
+    for (const stat of Object.keys(def.limits)) if (!(game==="bingo" && /^(seed|log|wheel)/.test(stat)) && !SUM_SKIP.test(stat) && !out.some(e => e[1] === stat)) out.push([SUM_NAMES[stat] || stat, stat]);
+    return sumCache[game] = out;
+}
+/** Adds one round's stats to a sum object (record.sum). */
+export function addSums(sum, game, stats) {
+    for (const [, stat] of sumStats(game)) if (number(stats?.[stat])) sum[stat] = (sum[stat] || 0) + stats[stat];
+    return sum;
+}
+
+/** How many players a game's shared top list shows (the /api/board size). */
+export const BOARD_SIZE = 10;
+
+/** Where a best score ({ s, t }) sits among other players' bests, ranked as rankGame ranks them: 0 is #1, -1 no score. */
+export function boardPlace(best, others) {
+    if (!best) return -1;
+    return others.filter(o => o && (o.s > best.s || (o.s === best.s && o.t < best.t))).length;
+}
+
+/**
+ * Counts a player's leaderboard moves for one game in record.lb = { on, one }. `on` goes up each time they get onto the
+ * top list from off it, `one` each time they take #1 from any other place, so being bumped and coming back counts again.
+ * `before` and `after` are their places (boardPlace) with their old and new best. A record from before this was kept
+ * starts from where it stands now. Returns { madeBoard, tookTop, on, one }.
+ */
+export function noteBoardMove(record, before, after) {
+    const onBoard = p => p >= 0 && p < BOARD_SIZE;
+    record.lb ||= { on: onBoard(before) ? 1 : 0, one: before === 0 ? 1 : 0 };
+    const madeBoard = onBoard(after) && !onBoard(before), tookTop = after === 0 && before !== 0;
+    if (madeBoard) record.lb.on++;
+    if (tookTop) record.lb.one++;
+    return { madeBoard, tookTop, ...record.lb };
+}
 
 /**
  * Ranks players for one game from { handle, record } rows. Returns

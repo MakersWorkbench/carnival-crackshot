@@ -33,13 +33,14 @@ test("every ball comes back down the return net to the counter",()=>{
 
 test("server validates the ball allowance, scoring and tickets",()=>{
     assert.equal(validateRound("ski",{score:360,stats:{hits:9,thrown:9}}).tickets,10);
-    assert.equal(validateRound("ski",{score:270,stats:{hits:8,thrown:9}}).tickets,6);
+    assert.equal(validateRound("ski",{score:270,stats:{hits:8,thrown:9}}).tickets,4);
     assert.equal(validateRound("ski",{score:400,stats:{hits:3,thrown:9}}),null);
     assert.equal(validateRound("ski",{score:200,stats:{hits:5,thrown:5}}),null);
-    // Hoopin' is a one-minute shootout: 8 baskets wins 10 tickets, 5 wins 4.
+    // Hoopin' is a one-minute shootout: 8 baskets wins 10 tickets, 5 wins 4, 3 wins 2.
     assert.equal(validateRound("hoops",{score:800,stats:{hits:8,thrown:15}}).tickets,10);
     assert.equal(validateRound("hoops",{score:500,stats:{hits:5,thrown:12}}).tickets,4);
-    assert.equal(validateRound("hoops",{score:400,stats:{hits:4,thrown:9}}).tickets,0);
+    assert.equal(validateRound("hoops",{score:400,stats:{hits:4,thrown:9}}).tickets,2);
+    assert.equal(validateRound("hoops",{score:200,stats:{hits:2,thrown:9}}).tickets,0);
     assert.equal(validateRound("hoops",{score:600,stats:{hits:6,thrown:5}}),null);
     assert.equal(validateRound("hoops",{score:700,stats:{hits:6,thrown:9}}),null);
 });

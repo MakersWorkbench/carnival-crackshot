@@ -1,0 +1,427 @@
+// CC Token Pusher physics. Pure (no engine), so node can run thousands of drops to tune the house edge
+// (tests/coin-pusher.test.mjs) and the browser (coin-pusher.js) can play the same board.
+//
+// The tokens are flat discs that stay level while they rest: a full rigid-body engine jitters thin coins
+// apart, and a pusher lives on dense, stable piles. Each token rests on the highest thing under its centre:
+// the floor, the pusher's top, or other tokens. Tokens at the same height push each other apart; a token
+// sitting on a token higher up rides along with it, and one perched past the edge of what holds it slides off.
+//
+// Board, seen from the player (all metres, the playfield's own frame):
+//   x  across, 0 in the middle, side walls at +-W/2
+//   d  depth back from the front edge (d < 0 is over the tray), the pusher face at d = face(t)
+//   y  up from the lower floor; the pusher's top is H above it
+//
+//   tray | lower floor                     | pusher top (moves)        | back wall
+//   d<0  | 0 ............................. face ...................... wall
+//
+// Side slots (the house's gutters, hidden by skirts on the cabinet) run down both side walls over the front
+// part of the lower floor: a token whose centre drifts over one drops out of play. "Walls up" covers them.
+
+export const SPEC = Object.freeze({
+    W: .46,          // between the side walls
+    r: .0135,        // token radius (27 mm)
+    t: .0028,        // token thickness
+    H: .03,          // pusher top above the lower floor
+    L: .36,          // pusher top length, face to back
+    face: .27,       // face depth fully back
+    stroke: .08,     // how far the face comes forward
+    period: 3.4,     // seconds for one push and return
+    wall: .38,       // back wall over the upper tier
+    slot: .016,      // side slot: floor missing within this of each side wall (wider than a token's radius)...
+    slotTo: .1,         // ...from the front edge back this far. This length sets the house edge (tests/coin-pusher.test.mjs)
+    dt: 1 / 120
+});
+
+/** Small seeded random source for repeatable boards. */
+export function seeded(seed = 1) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+const LIVE = 0, FALLING = 1, GONE = 2;
+
+function token(x, d, y, gold = false, spin = 0, star = false) {
+    return { x, d, y, vx: 0, vd: 0, vy: 0, px: x, pd: d, gold, star, state: LIVE, spin, tilt: 0, tiltAxis: 0, fall: null, rest: false };
+}
+
+/** A fresh empty board. */
+export function createBoard(spec = SPEC) {
+    return { spec, time: 0, tokens: [], wallsUp: 0, events: [], grid: null };
+}
+
+/** Where the pusher face is at time t, and how fast it moves (negative = forward, toward the player). */
+export function pusherAt(spec, time) {
+    const w = 2 * Math.PI / spec.period, s = .5 - .5 * Math.cos(w * time);
+    return { face: spec.face - spec.stroke * s, v: -spec.stroke * .5 * w * Math.sin(w * time) };
+}
+
+/** True where the lower floor is solid. */
+export function floorAt(board, x, d) {
+    const s = board.spec;
+    if (d < 0) return false;
+    if (!board.wallsUp && d < s.slotTo && Math.abs(x) > s.W / 2 - s.slot) return false;
+    return true;
+}
+
+/** Drops a token from the chute at x (clamped inside the walls), just in front of the back wall. */
+export function drop(board, x, { gold = false, star = false, d = null, height = .16, random = Math.random } = {}) {
+    const s = board.spec, lim = s.W / 2 - s.r;
+    const tok = token(Math.max(-lim, Math.min(lim, x)), d ?? s.wall - s.r - .004 - random() * .012, s.H + height, gold, random() * 6.28, star);
+    tok.vd = -.05;
+    board.tokens.push(tok);
+    return tok;
+}
+
+/**
+ * Fills the board the way an attendant primes a machine: the lower floor packed out to the lip, a loose
+ * second layer, a few stacked towers, and a layer on the pusher's top. Then it runs until it settles,
+ * so whatever was going to fall has fallen before anyone plays.
+ */
+export function prime(board, { seed = 7, settle = 24, towers = 3, golds = 2 } = {}) {
+    const s = board.spec, rnd = seeded(seed), r = s.r, lim = s.W / 2 - r;
+    board.tokens.length = 0;
+    const gap = 2 * r * 1.04, rowGap = gap * .87;
+    const place = (y, d0, d1, keep) => {
+        for (let row = 0, d = d0; d < d1; row++, d += rowGap) {
+            for (let x = -lim + (row % 2 ? gap / 2 : 0); x <= lim; x += gap) {
+                if (rnd() < keep) board.tokens.push(token(x + (rnd() - .5) * .004, d + (rnd() - .5) * .004, y, false, rnd() * 6.28));
+            }
+        }
+    };
+    const faceBack = s.face - s.stroke;   // prime with the face forward so nothing is placed under it
+    place(0, r + .004, faceBack - r, .93);
+    place(s.t, r + .03, faceBack - r - .01, .45);
+    place(s.H, faceBack + r, s.wall - r, .8);
+    for (let i = 0; i < towers; i++) {
+        const x = (i - (towers - 1) / 2) * s.W / (towers + .6), d = .06 + rnd() * .1, n = 7 + Math.floor(rnd() * 6);
+        for (let k = 0; k < n; k++) board.tokens.push(token(x, d, (k + 2) * s.t, false, rnd() * 6.28));
+    }
+    for (let i = 0; i < golds; i++) board.tokens.push(token((rnd() - .5) * s.W * .6, .05 + rnd() * .1, s.t * 3, true, 0));
+    board.time = 0;
+    const steps = Math.round(settle / s.dt);
+    for (let i = 0; i < steps; i++) step(board);
+    board.events.length = 0;
+    return board;
+}
+
+// Neighbour grid over the board, rebuilt each step (cell = one token across).
+function buildGrid(board) {
+    const s = board.spec, cell = 2 * s.r, nx = Math.ceil(s.W / cell) + 3, nd = Math.ceil((s.wall + .1) / cell) + 3;
+    let g = board.grid;
+    if (!g || g.nx !== nx) g = board.grid = { cell, nx, nd, heads: new Int32Array(nx * nd), next: new Int32Array(0) };
+    if (g.next.length < board.tokens.length) g.next = new Int32Array(board.tokens.length * 2);
+    g.heads.fill(-1);
+    board.tokens.forEach((k, i) => {
+        if (k.state !== LIVE) return;
+        const c = cellOf(g, s, k.x, k.d);
+        g.next[i] = g.heads[c];
+        g.heads[c] = i;
+    });
+    return g;
+}
+function cellOf(g, s, x, d) {
+    const ix = Math.max(0, Math.min(g.nx - 1, Math.floor((x + s.W / 2) / g.cell) + 1));
+    const id = Math.max(0, Math.min(g.nd - 1, Math.floor((d + .05) / g.cell) + 1));
+    return ix + id * g.nx;
+}
+function eachNear(g, s, k, fn) {
+    const c = cellOf(g, s, k.x, k.d), ix = c % g.nx, id = (c - ix) / g.nx;
+    for (let b = Math.max(0, id - 1); b <= Math.min(g.nd - 1, id + 1); b++)
+        for (let a = Math.max(0, ix - 1); a <= Math.min(g.nx - 1, ix + 1); a++)
+            for (let j = g.heads[a + b * g.nx]; j !== -1; j = g.next[j]) fn(j);
+}
+
+/**
+ * One fixed step (spec.dt). Tokens that leave play are reported in board.events as
+ * { kind: "tray" | "slot", gold, x } the step they start to fall; "land" events mark hard landings (for sound).
+ */
+export function step(board) {
+    const s = board.spec, dt = s.dt, r = s.r, t = s.t, toks = board.tokens;
+    board.time += dt;
+    const { face, v: pushV } = pusherAt(s, board.time);
+    const grid = buildGrid(board);
+    const lim = s.W / 2 - r, d2 = (2 * r) * (2 * r);
+
+    // 1. What holds each token up, and how fast that thing moves.
+    for (let i = 0; i < toks.length; i++) {
+        const k = toks[i];
+        if (k.state === FALLING) { fallStep(k, dt); if (k.y < -.35) k.state = GONE; continue; }
+        if (k.state !== LIVE) continue;
+        let sy = -Infinity, svx = 0, svd = 0;
+        const onTop = k.d >= face - .002 && k.d <= face + s.L && k.y >= s.H - t * .6;
+        if (onTop) { sy = s.H; svd = pushV; }
+        else if (floorAt(board, k.x, k.d)) sy = 0;
+        // Tokens underneath (lower by at least half a token, and overlapping).
+        let best = -Infinity, n = 0, cx = 0, cd = 0, vx = 0, vd = 0;
+        eachNear(grid, s, k, j => {
+            if (j === i) return;
+            const o = toks[j];
+            if (o.y > k.y - t * .5 || o.y < k.y - t * 2.2) return;
+            const dx = k.x - o.x, dd = k.d - o.d, q = dx * dx + dd * dd;
+            if (q >= d2 * .94) return;
+            const top = o.y + t;
+            if (top > best + t * .3) { best = top; n = 0; cx = cd = vx = vd = 0; }
+            if (top >= best - t * .3) { n++; cx += o.x; cd += o.d; vx += o.vx; vd += o.vd; }
+        });
+        let slide = 0, ux = 0, ud = 0;
+        if (n && best >= sy - t * .2) {
+            sy = Math.max(sy, best);
+            cx /= n; cd /= n; svx = vx / n; svd = vd / n;
+            // Perched off the middle of what holds it: it tips and slides off. One token under it has to be
+            // nearly centred; across two or more, their middle does. Piles spread out this way.
+            ux = k.x - cx; ud = k.d - cd;
+            const off = Math.hypot(ux, ud), limit = r * (n === 1 ? .3 : .55);
+            if (off > limit) { slide = 1 + 3 * (off - limit) / r; ux /= off; ud /= off; }
+        }
+        if (sy === -Infinity) {
+            // Nothing under the centre: over the lip into the tray, or down a side slot.
+            k.state = FALLING;
+            k.fall = { vy: Math.min(0, k.vy), axis: Math.atan2(k.vd || -.01, k.vx), tumble: 0 };
+            k.vd = Math.min(k.vd, -.02);
+            board.events.push({ kind: k.d < 0 ? "tray" : "slot", gold: k.gold, star: k.star, x: k.x });
+            continue;
+        }
+        k.px = k.x; k.pd = k.d;
+        const grounded = k.y <= sy + 1e-4;
+        if (!grounded) {
+            k.vy -= 9.81 * dt;
+            k.y += k.vy * dt;
+            if (k.y <= sy) {
+                if (k.vy < -.6) board.events.push({ kind: "land", gold: k.gold, x: k.x, v: -k.vy });
+                k.y = sy; k.vy = 0;
+            }
+            k.vx *= .995; k.vd *= .995;
+        } else {
+            k.y = sy; k.vy = 0;
+            const damp = Math.exp(-22 * dt);
+            k.vx = svx + (k.vx - svx) * damp;
+            k.vd = svd + (k.vd - svd) * damp;
+            if (slide) { k.vx += ux * slide * dt; k.vd += ud * slide * dt; }
+        }
+        k.x += k.vx * dt;
+        k.d += k.vd * dt;
+    }
+
+    // 2. Keep tokens apart and out of the walls and the pusher.
+    for (let it = 0; it < 3; it++) {
+        for (let i = 0; i < toks.length; i++) {
+            const k = toks[i];
+            if (k.state !== LIVE) continue;
+            eachNear(grid, s, k, j => {
+                if (j <= i) return;
+                const o = toks[j];
+                if (o.state !== LIVE || Math.abs(o.y - k.y) >= t * .5) return;
+                const dx = k.x - o.x, dd = k.d - o.d, q = dx * dx + dd * dd;
+                if (q >= d2 || q < 1e-12) return;
+                const dist = Math.sqrt(q), push = (2 * r - dist) * .5 / dist;
+                k.x += dx * push; k.d += dd * push;
+                o.x -= dx * push; o.d -= dd * push;
+            });
+        }
+        for (const k of toks) {
+            if (k.state !== LIVE) continue;
+            if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
+            if (k.d > s.wall - r) k.d = s.wall - r;
+            // Below the pusher's top and behind its face: the face shoves it forward.
+            if (k.y < s.H - t * .6 && k.d > face - r && k.d < face + s.L) k.d = face - r;
+        }
+    }
+    // Speed is what the step actually moved (capped, so a squeeze can't fire a token across the board).
+    for (const k of toks) {
+        if (k.state !== LIVE) continue;
+        k.vx = Math.max(-.5, Math.min(.5, (k.x - k.px) / dt));
+        k.vd = Math.max(-.5, Math.min(.5, (k.d - k.pd) / dt));
+    }
+    if (board.tokens.length > 40 && board.tokens.some(k => k.state === GONE)) board.tokens = toks.filter(k => k.state !== GONE);
+}
+
+function fallStep(k, dt) {
+    const f = k.fall;
+    f.vy -= 9.81 * dt;
+    k.y += f.vy * dt;
+    k.x += k.vx * dt;
+    k.d += k.vd * dt;
+    f.tumble = Math.min(Math.PI * .5, f.tumble + dt * 9);
+    k.tilt = f.tumble; k.tiltAxis = f.axis;
+}
+
+/** Live tokens (in play), for saving and counting. */
+export function liveTokens(board) { return board.tokens.filter(k => k.state === LIVE); }
+
+/** A compact save of the board: [x, d, y, kind] per token in play, in millimetres (kind 0 plain, 1 gold, 2 star). */
+export function saveBoard(board) {
+    return { time: Math.round(board.time * 1000) / 1000, wallsUp: board.wallsUp,
+        tokens: liveTokens(board).map(k => [Math.round(k.x * 1e4) / 10, Math.round(k.d * 1e4) / 10, Math.round(k.y * 1e4) / 10, k.gold ? 1 : k.star ? 2 : 0]) };
+}
+/** Restores a saveBoard() result. Returns false if it does not look like one. */
+export function loadBoard(board, saved) {
+    if (!saved || !Array.isArray(saved.tokens) || saved.tokens.length > 600) return false;
+    board.tokens = saved.tokens.filter(a => Array.isArray(a) && a.length >= 4 && a.slice(0, 3).every(Number.isFinite))
+        .map(([x, d, y, g]) => token(x / 1000, d / 1000, y / 1000, g === 1, Math.random() * 6.28, g === 2));
+    board.time = Number.isFinite(saved.time) ? saved.time : 0;
+    board.wallsUp = Number.isInteger(saved.wallsUp) ? saved.wallsUp : 0;
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The machine around the board: tokens in hand, the moving bonus gate, the wheel, Walls Up, the jackpot and
+// the payout counter. Pure as well, so the tuning test plays exactly what the cabinet plays.
+
+export const RULES = Object.freeze({
+    perTicket: 4,                                  // tokens for one ticket in, and tokens out for one ticket back
+    // The chute is a short rattle ramp: the token comes off it up to a couple of centimetres from where it was
+    // aimed (normal spread, this sigma). That spread is what keeps the gate from being a sure thing.
+    scatter: .035,
+    gate: { width: .02, range: .17, period: 1.7 },  // window at the back the token has to fall through, and its sweep
+    // A token through the gate drops into the bonus pocket (it does not reach the board) and spins the wheel.
+    // The wheel shows eight even segments but does not land evenly: the big ones come up rarely. That weighting,
+    // and the side slots, are the house's edge (see the research note).
+    // GOLD drops a gold coin onto the board.
+    wheel: [1, 2, 2, 3, 5, 10, "WALLS", "GOLD"],    // numbers are bonus tokens dropped onto the board
+    wheelWeights: [30, 22, 12, 9, 5, 1, 7, 3],
+    wallsDrops: 12,                                // Walls Up covers the side slots for this many of the player's drops
+    jackpot: { seed: 25, growEvery: 100, chance: 1 / 400 }, // tickets; one more every 100 tokens played; rolled each spin
+    goldPays: 8,                                   // tickets for a gold coin over the edge
+    goldEvery: 240,                                // a gold coin joins the bonus drops this often (tokens played)
+    starEvery: 45,                                 // a star token joins them this often: pushed off the front, it spins the wheel
+    bonusGap: .22                                  // seconds between bonus drops
+});
+
+/** Where the bonus gate's centre is (x) at time t: a constant-speed sweep, so no edge dwells. */
+export function gateAt(rules, time) {
+    const g = rules.gate, p = ((time / g.period) % 1 + 1) % 1, tri = p < .5 ? p * 4 - 1 : 3 - p * 4;
+    return tri * g.range;
+}
+
+/** A machine with a primed board: settled here from seed, or taken from `primed` (a saveBoard() of one). */
+export function createMachine({ spec = SPEC, rules = RULES, seed = 7, random = Math.random, primed = null } = {}) {
+    const board = createBoard(spec);
+    if (!primed || !loadBoard(board, primed)) prime(board, { seed });
+    return { board, rules, random, acc: 0, tokens: 0, pips: 0, tickets: 0,
+        ticketsIn: 0, ticketsOut: 0, played: 0, spins: 0, jackpots: 0,
+        jackpot: rules.jackpot.seed, jackpotPart: 0, goldPart: 0, starPart: 0,
+        queue: [], queueWait: 0, wheel: null, log: [] };
+}
+
+/** A ticket in: four tokens to drop. */
+export function insertTicket(m) {
+    m.ticketsIn++;
+    m.tokens += m.rules.perTicket;
+}
+
+/**
+ * The player drops a token aimed at x. Returns null with no tokens in hand, else { x, gate, spin }: x is where it
+ * actually came off the chute, spin the wheel's result when it went through the gate ({ seg, value, jackpot }).
+ */
+export function dropToken(m, x) {
+    if (m.tokens <= 0) return null;
+    const r = m.rules, b = m.board;
+    m.tokens--; m.played++;
+    if (b.wallsUp > 0) b.wallsUp--;
+    if (++m.jackpotPart >= r.jackpot.growEvery) { m.jackpotPart = 0; m.jackpot++; }
+    if (++m.goldPart >= r.goldEvery) { m.goldPart = 0; m.queue.push({ gold: true }); }
+    if (++m.starPart >= r.starEvery) { m.starPart = 0; m.queue.push({ star: true }); }
+    const lim = b.spec.W / 2 - b.spec.r, g = Math.sqrt(-2 * Math.log(1 - m.random())) * Math.cos(6.2832 * m.random());
+    const at = Math.max(-lim, Math.min(lim, x + g * r.scatter));
+    const gate = Math.abs(at - gateAt(r, b.time)) < r.gate.width / 2;
+    let spin = null;
+    if (!gate) drop(b, at, { random: m.random });
+    else spin = spinWheel(m, "gate");
+    return { x: at, gate, spin };
+}
+
+/**
+ * Spins the bonus wheel (a token through the gate, or a star token pushed off the front) and applies the
+ * result: bonus tokens or a gold coin queued for the chute, or Walls Up. Returns { seg, value, jackpot, why }.
+ */
+export function spinWheel(m, why = "gate") {
+    const r = m.rules, b = m.board;
+    m.spins++;
+    let roll = m.random() * r.wheelWeights.reduce((a, w) => a + w, 0), seg = 0;
+    while (roll >= r.wheelWeights[seg]) roll -= r.wheelWeights[seg++];
+    const value = r.wheel[seg];
+    const spin = { seg, value, why, jackpot: m.random() < r.jackpot.chance };
+    if (value === "WALLS") b.wallsUp = r.wallsDrops;
+    else if (value === "GOLD") m.queue.push({ gold: true });
+    else for (let i = 0; i < value; i++) m.queue.push({});
+    if (spin.jackpot) {
+        spin.tickets = m.jackpot;
+        m.jackpots++;
+        payTickets(m, m.jackpot, "jackpot");
+        m.jackpot = r.jackpot.seed;
+    }
+    m.wheel = spin;
+    return spin;
+}
+
+function payTickets(m, n, why) {
+    m.tickets += n; m.ticketsOut += n;
+    m.log.push({ kind: "ticket", n, why });
+}
+
+/** Takes the tickets won so far (the cabinet's dispenser) and returns how many. */
+export function collectTickets(m) { const n = m.tickets; m.tickets = 0; return n; }
+
+/**
+ * Runs the machine for dt seconds of wall time (fixed steps inside). Returns what happened this call:
+ * { tray, slot, gold, stars, spins, tickets, lands, bonusDrops } so the cabinet can light and click; spins lists
+ * the wheel results star tokens won.
+ */
+export function runMachine(m, dt) {
+    const b = m.board, s = b.spec, out = { tray: 0, slot: 0, gold: 0, stars: 0, spins: [], tickets: 0, lands: 0, bonusDrops: 0 };
+    m.acc = Math.min(m.acc + dt, .25);
+    while (m.acc >= s.dt) {
+        m.acc -= s.dt;
+        if (m.queue.length) {
+            m.queueWait -= s.dt;
+            if (m.queueWait <= 0) {
+                const q = m.queue.shift();
+                drop(b, (m.random() - .5) * (s.W - 2 * s.r), { gold: !!q.gold, star: !!q.star, random: m.random });
+                m.queueWait = m.rules.bonusGap;
+                out.bonusDrops++;
+            }
+        }
+        step(b);
+        for (const e of b.events) {
+            if (e.kind === "land") { out.lands++; continue; }
+            if (e.kind === "slot") { out.slot++; continue; }
+            out.tray++;
+            if (e.gold) { out.gold++; payTickets(m, m.rules.goldPays, "gold"); out.tickets += m.rules.goldPays; }
+            else if (e.star) { out.stars++; out.spins.push(spinWheel(m, "star")); }
+            else if (++m.pips >= m.rules.perTicket) { m.pips = 0; payTickets(m, 1, "tokens"); out.tickets++; }
+        }
+        b.events.length = 0;
+    }
+    return out;
+}
+
+/** Tickets back per ticket in, so far. */
+export function returnRate(m) { return m.ticketsIn ? m.ticketsOut / m.ticketsIn : 0; }
+
+/** Everything worth keeping between visits. */
+export function saveMachine(m) {
+    return { v: 1, board: saveBoard(m.board), tokens: m.tokens, pips: m.pips, jackpot: m.jackpot, jackpotPart: m.jackpotPart,
+        goldPart: m.goldPart, starPart: m.starPart, queue: m.queue.map(q => q.gold ? 1 : q.star ? 2 : 0), ticketsIn: m.ticketsIn, ticketsOut: m.ticketsOut, played: m.played };
+}
+/** Restores saveMachine() onto a machine; false (machine untouched) if it does not fit. */
+export function loadMachine(m, saved) {
+    if (!saved || saved.v !== 1 || !loadBoard(m.board, saved.board)) return false;
+    const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+    m.tokens = int(saved.tokens, 0, 1e5, 0);
+    m.pips = int(saved.pips, 0, m.rules.perTicket - 1, 0);
+    m.jackpot = int(saved.jackpot, m.rules.jackpot.seed, 1e5, m.rules.jackpot.seed);
+    m.jackpotPart = int(saved.jackpotPart, 0, m.rules.jackpot.growEvery, 0);
+    m.goldPart = int(saved.goldPart, 0, m.rules.goldEvery, 0);
+    m.starPart = int(saved.starPart, 0, m.rules.starEvery, 0);
+    m.queue = Array.isArray(saved.queue) ? saved.queue.slice(0, 200).map(k => k === 1 ? { gold: true } : k === 2 ? { star: true } : {})
+        : Array.from({ length: int(saved.queue, 0, 200, 0) }, () => ({}));
+    m.ticketsIn = int(saved.ticketsIn, 0, 1e7, 0);
+    m.ticketsOut = int(saved.ticketsOut, 0, 1e7, 0);
+    m.played = int(saved.played, 0, 1e8, 0);
+    return true;
+}

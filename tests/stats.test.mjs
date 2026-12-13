@@ -76,14 +76,14 @@ test("ranking orders best first and min metrics lowest first", () => {
     assert.deepEqual(r.metrics.fast.map(e => e.handle), ["A", "B"]);
 });
 
-test("every game pays at a win level and an almost-win level", () => {
-    assert.deepEqual([1300, 900, 100].map(n => ticketsFor("mallard", n)), [10, 4, 0]);
-    assert.deepEqual([100, 90, 50].map(percent => ticketsFor("paper", 0, { percent, bbsLeft: 0 })), [10, 4, 0]);
-    assert.equal(ticketsFor("paper", 0, { percent: 99, bbsLeft: 10 }), 15);
-    assert.deepEqual([3000, 2800, 2000].map(n => ticketsFor("darts", n, { found: 0 })), [10, 4, 0]);
+test("every game pays at Easy, Medium and Hard levels", () => {
+    assert.deepEqual([1300, 900, 600, 100].map(n => ticketsFor("mallard", n)), [10, 4, 2, 0]);
+    assert.deepEqual([100, 90, 80, 50].map(percent => ticketsFor("paper", 0, { percent, bbsLeft: 0 })), [10, 4, 2, 0]);
+    assert.equal(ticketsFor("paper", 0, { percent: 99, bbsLeft: 10 }), 10, "the old BB bonus is gone");
+    assert.deepEqual([3000, 2800, 2400, 2000].map(n => ticketsFor("darts", n, { found: 0 })), [10, 4, 2, 0]);
     assert.equal(ticketsFor("darts", 3000, { found: 2 }), 12);
-    assert.deepEqual([{ won: 1, progress: 100 }, { won: 0, progress: 90 }, { won: 0, progress: 40 }].map(st => ticketsFor("derby", 0, st)), [10, 4, 0]);
-    assert.deepEqual([1600, 900, 300].map(score => ticketsFor("milk", score, {})), [10, 4, 0]);
+    assert.deepEqual([{ won: 1, progress: 100 }, { won: 0, progress: 90 }, { won: 0, progress: 60 }, { won: 0, progress: 40 }].map(st => ticketsFor("derby", 0, st)), [10, 4, 2, 0]);
+    assert.deepEqual([1600, 900, 600, 300].map(score => ticketsFor("milk", score, {})), [10, 4, 2, 0]);
 });
 
 test("critter rounds add the bullseye bonus and reject a padded score", () => {

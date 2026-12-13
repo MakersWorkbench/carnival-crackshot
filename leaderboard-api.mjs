@@ -3,6 +3,14 @@
 //   POST /api/rounds/start { handle, token, game }            -> { ticket }   (when a round begins)
 //   POST /api/rounds   { handle, token, game, ticket, score, stats } -> { flags, record }  (when it ends)
 //   GET  /api/board                                            -> every game's top lists, plus the overall board
+//   POST /api/account  { handle, token }                      -> { records, wallet, log }   (the Prize Locker)
+//   POST /api/spend    { handle, token, itemId }              -> { records, wallet, log, result } or 409 with a reason
+//   POST /api/arcade   { handle, token, game, input }         -> { ..., result: { outcome } } (outcome decided here)
+//   POST /api/pusher   { handle, token, action: "buy" | "cashout", tickets } -> { ..., result: { outcome } }
+//                      buy: one ticket for four CC Token Pusher tokens; cashout: tickets its dispenser printed (capped)
+//   POST /api/locker   { key }                                -> { handles }  (a Locker key typed on a new device)
+// Ticket balances are never sent by the browser: the server adds up the rounds it checked itself, minus
+// what was spent and staked, plus what ticket games paid, and refuses anything the balance cannot cover.
 // A "token" is a random secret the browser keeps; the server stores only its hash. It stops one
 // player from posting scores under another player's handle. It is not a login and cannot stop a
 // determined cheater. What it does stop: a round must be started on the server first (a signed,
@@ -10,6 +18,8 @@
 // numbers that agree with each other, and has its tickets worked out here from its stats.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { GAMES, checkHandle, validateRound } from "./stats.mjs";
+import { spend, playArcade, pusherMove } from "./wallet.mjs";
+import { ARCADE } from "./arcade.mjs";
 
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -40,7 +50,8 @@ function readJson(req, limit = 4096) {
 
 // options.minScale multiplies every game's minimum round time (tests set it to 0).
 export function createApi(store, { minScale = 1 } = {}) {
-    const claimOk = limiter(20, 10 * 60_000), roundOk = limiter(60, 60_000), boardOk = limiter(120, 60_000), startOk = limiter(120, 60_000);
+    const claimOk = limiter(20, 10 * 60_000), roundOk = limiter(60, 60_000), boardOk = limiter(120, 60_000), startOk = limiter(120, 60_000),
+        accountOk = limiter(60, 60_000), spendOk = limiter(30, 60_000), arcadeOk = limiter(240, 60_000), lockerOk = limiter(10, 10 * 60_000);
     // One round in flight per handle and game: starting another replaces it, and a ticket works once.
     const open = new Map();
     let cached = null, cachedAt = 0;
@@ -57,9 +68,15 @@ export function createApi(store, { minScale = 1 } = {}) {
                 if (!cached || Date.now() - cachedAt > 8000) { cached = await store.board(10); cachedAt = Date.now(); }
                 return send(res, 200, cached), true;
             }
-            if (req.method !== "POST" || !["/api/claim", "/api/rounds", "/api/rounds/start"].includes(path)) return send(res, 404, { error: "not found" }), true;
+            if (req.method !== "POST" || !["/api/claim", "/api/rounds", "/api/rounds/start", "/api/account", "/api/spend", "/api/arcade", "/api/pusher", "/api/locker"].includes(path)) return send(res, 404, { error: "not found" }), true;
             const body = await readJson(req);
             if (!body || typeof body !== "object" || Array.isArray(body)) return send(res, 400, { error: "bad request" }), true;
+            if (path === "/api/locker") {
+                if (!lockerOk(ip)) return send(res, 429, { error: "slow down" }), true;
+                if (typeof body.key !== "string" || !TOKEN.test(body.key)) return send(res, 400, { error: "That is not a Locker key" }), true;
+                const handles = await store.byToken(hash(body.key));
+                return handles.length ? send(res, 200, { handles }) : send(res, 404, { error: "No locker has that key" }), true;
+            }
             const problem = checkHandle(body.handle);
             if (problem) return send(res, 400, { error: problem }), true;
             if (typeof body.token !== "string" || !TOKEN.test(body.token)) return send(res, 400, { error: "bad token" }), true;
@@ -67,6 +84,26 @@ export function createApi(store, { minScale = 1 } = {}) {
                 if (!claimOk(ip)) return send(res, 429, { error: "slow down" }), true;
                 const status = await store.claim(body.handle, hash(body.token));
                 return status === "taken" ? send(res, 409, { error: "That handle belongs to another player" }) : send(res, 200, { status }), true;
+            }
+            if (path === "/api/account" || path === "/api/spend" || path === "/api/arcade" || path === "/api/pusher") {
+                const allowed = path === "/api/account" ? accountOk : path === "/api/spend" ? spendOk : arcadeOk;
+                if (!allowed(ip)) return send(res, 429, { error: "slow down" }), true;
+                let change = null;
+                if (path === "/api/spend") {
+                    if (typeof body.itemId !== "string") return send(res, 400, { error: "bad item" }), true;
+                    change = state => spend(state, body.itemId);
+                } else if (path === "/api/arcade") {
+                    if (typeof body.game !== "string" || !Object.hasOwn(ARCADE, body.game)) return send(res, 400, { error: "unknown game" }), true;
+                    const input = body.input && typeof body.input === "object" && !Array.isArray(body.input) ? body.input : {};
+                    change = state => playArcade(state, body.game, input);
+                } else if (path === "/api/pusher") {
+                    if (body.action !== "buy" && body.action !== "cashout") return send(res, 400, { error: "unknown action" }), true;
+                    change = state => pusherMove(state, body.action, body.tickets);
+                }
+                const out = await store.account(body.handle, hash(body.token), change);
+                if (!out) return send(res, 403, { error: "handle not claimed by this browser" }), true;
+                if (out.error) return send(res, 409, { error: out.error }), true;
+                return send(res, 200, out), true;
             }
             if (typeof body.game !== "string" || !Object.hasOwn(GAMES, body.game)) return send(res, 400, { error: "unknown game" }), true;
             const key = body.handle.toLowerCase() + "|" + body.game;

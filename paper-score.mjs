@@ -3,13 +3,11 @@
 // also tears white paper pays half for the red it takes. Red that drops out
 // because it was cut loose from the sheet scores nothing.
 export const FULL_POINTS = 1000;
+// Three levels (prizes.mjs): 75% Easy 2 tickets, 88% Medium 4, 99% Hard 10.
+// 2026-12-12: the 5-ticket bonus for 10 BBs left was dropped when every booth moved to three levels.
 export const WIN_FRACTION = .99;
 export const PAY_FRACTION = .88;
-// Ticket payouts confirmed by the user on 2026-12-02.
-export const WIN_TICKETS = 10;
-export const PAY_TICKETS = 4;
-export const BONUS_TICKETS = 5;
-export const BONUS_BBS = 10;
+export const EASY_FRACTION = .75;
 
 export function punchPoints(redCells, whiteCells, totalRed) {
     if(!redCells || !totalRed) return 0;
@@ -17,8 +15,7 @@ export function punchPoints(redCells, whiteCells, totalRed) {
 }
 
 export function paperTickets(punchedFraction, ammoLeft) {
-    if(punchedFraction >= WIN_FRACTION) return WIN_TICKETS + (ammoLeft >= BONUS_BBS ? BONUS_TICKETS : 0);
-    return punchedFraction >= PAY_FRACTION ? PAY_TICKETS : 0;
+    return punchedFraction >= WIN_FRACTION ? 10 : punchedFraction >= PAY_FRACTION ? 4 : punchedFraction >= EASY_FRACTION ? 2 : 0;
 }
 
 // The sheet hangs from clips along its top edge. Marks every paper cell that

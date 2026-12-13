@@ -1,4 +1,5 @@
 import {Vec3} from "playcanvas";
+import {awardFor} from "./prizes.mjs";
 import { batchStatic } from "./static-batch.js";
 import {STADIUM} from "./football-pass.mjs";
 import {dressShop} from "./stadium-shops.js";
@@ -90,7 +91,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
             audio.sfx(p?"plateBreak":"ballFloor");ball.enabled=false;flight=null;if(thrown===3)state="results";
         },
         get hud(){return score+" points · "+(3-thrown)+" balls left · "+feedback;},
-        get result(){return score+" points · "+(score>=3?"10 tickets":score>=2?"4 tickets":"No prize");},
+        get result(){const a=awardFor("dinedash",{score,stats:{}});return score+(score===1?" point · ":" points · ")+(a?a.name+" · "+a.tickets+" tickets":"No prize");},
         get stats(){return {score,stats:{hits,thrown},extra:{prize:this.result}};},
         destroy(){root.destroy();shop.destroy();[cream,chrome,ruby,ink].forEach(m=>m.destroy());}
     };

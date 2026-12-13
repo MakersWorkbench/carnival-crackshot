@@ -11,10 +11,11 @@ test("clean red hits pay full, hits that also tear white pay half",()=>{
 
 test("99% wins the most tickets, 88% pays some, and 10 spare BBs at 99% add a bonus",()=>{
     assert.equal(paperTickets(.995,3),10);
-    assert.equal(paperTickets(.99,10),15);
+    assert.equal(paperTickets(.99,10),10);
     assert.equal(paperTickets(.95,20),4);
     assert.equal(paperTickets(.88,0),4);
-    assert.equal(paperTickets(.87,30),0);
+    assert.equal(paperTickets(.87,30),2);
+    assert.equal(paperTickets(.74,30),0);
 });
 
 test("paper cut off from the clipped top edge comes loose",()=>{

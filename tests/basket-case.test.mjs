@@ -36,12 +36,12 @@ test("a grazing throw follows the inside wall then escapes over the lip",()=>{
 import {validateRound,ticketsFor,basketPrize} from "../stats.mjs";
 test("Basket Case pays prizes by softballs kept and refuses impossible rounds",()=>{
  assert.equal(basketPrize(2),null);
- assert.equal(basketPrize(3).prize,"Barnyard chick plush");
- assert.equal(basketPrize(7).prize,"Woolly sheep plush");
- assert.equal(basketPrize(12).prize,"Grand prize corn cob");
- assert.deepEqual([0,300,600,1000].map(s=>ticketsFor("basket",s)),[0,4,10,15]);
+ assert.equal(basketPrize(3).prize,"Pip the Barnyard Chick");
+ assert.equal(basketPrize(7).prize,"Woolly the Sheep");
+ assert.equal(basketPrize(12).prize,"Big Kernel the Corn Cob");
+ assert.deepEqual([0,300,600,1000].map(s=>ticketsFor("basket",s)),[0,2,4,10]);
  const ok=validateRound("basket",{score:700,stats:{kept:7,thrown:16,streak:3,rimOuts:4,accuracy:44}});
- assert.equal(ok.tickets,10);
+ assert.equal(ok.tickets,4);
  assert.equal(validateRound("basket",{score:700,stats:{kept:7,thrown:16,streak:8,rimOuts:4,accuracy:44}}),null);
  assert.equal(validateRound("basket",{score:700,stats:{kept:7,thrown:16,streak:3,rimOuts:10,accuracy:44}}),null);
  assert.equal(validateRound("basket",{score:700,stats:{kept:7,thrown:16,streak:3,rimOuts:4,accuracy:90}}),null);

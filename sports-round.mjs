@@ -1,17 +1,19 @@
 // The two sports booths. Ski Slopes plays in skee-ball.mjs and ski-slopes.js; Hoopin' plays here and in hoopin.js.
 import H from "./hoop-layout.json" with {type:"json"};
+import { awardFor } from "./prizes.mjs";
 export const SPORTS = {
     ski:{title:"Ski Slopes",x:6.5,balls:9}, // alleys and play: skee-layout.json, skee-ball.mjs, ski-slopes.js
     hoops:{title:"Hoopin'",x:-7.10,balls:H.ball.count,stations:H.hoops}
 };
 export const SPORTS_Z=17.7;
 export const HOOPS=H;
-// Hoopin' is a one-minute shootout, 100 a basket: 8 baskets wins 10 tickets and the arena lizard, 5 wins 4 and a
-// basketball plush (stats.mjs ticketsFor). 2026-12-07: was three shots, one in wins.
+// Hoopin' is a one-minute shootout, 100 a basket. Both booths pay at three levels (prizes.mjs): Hoopin' 3/5/8 baskets,
+// Ski Slopes 200/270/360 points. 2026-12-07: Hoopin' was three shots, one in wins.
 export const HOOP_ROUND=60;
-export const sportsPrize=(id,score)=> id==="ski"
-    ? score>=360?"Abominable snowman":score>=270?"Snowman plush":score>=200?"Snowy mountain plush":""
-    : score>=800?"Team mascot plush (Gecko or Opossum)":score>=500?"Basketball plush":"";
+export const sportsPrize=(id,score)=>{
+    const award=awardFor(id,{score,stats:{}});
+    return !award?"":id==="hoops"&&award.level==="hard"?"Gus the Gecko or Ozzie the Opossum":award.name;
+};
 
 // Hoopin': aim, hold, meter.
 //   - The reticle's height on the backboard sets the arc and its side-to-side position sets the direction.

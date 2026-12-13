@@ -5,7 +5,7 @@ import { shareTextures } from "./shared-textures.js";
 import { batchStatic } from "./static-batch.js";
 import modelUrl from "./models/lobster-derby.glb?url";
 
-export const derbyX=-12;
+export const derbyX=-17;
 export const playerLane=2;
 const targetZ=-1.796;
 const laneX=i=>(i-2.5)*1.46;

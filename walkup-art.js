@@ -110,6 +110,7 @@ function badge(id,c,thread,ink){
                 oval(thread,0,30,24,44);dot(0,-41,16);stroke([[0,-35],[0,6]],20);
                 stroke([[-10,-18],[10,-18]],7,ink);c.restore();
             }break;
+        case "dunk": ring(0,0,72,10);ring(0,0,44,8);dot(0,0,21,thread);break;
         case "bingo":
             for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)dot(i*30,j*30,12,i===j?ink:thread);
             stroke([[-60,-60],[60,60]],5,thread);break;

@@ -4,9 +4,10 @@ import fish from "./fish-layout.json" with {type:"json"};
 
 // Positions are on the plank decks, inside the timber kerbs and clear of the straw.
 const mat=(x,z,yaw,bg,thread,ink,width=6.87,depth=2.35)=>({x,z,yaw,width,depth,colors:[bg,thread,ink]});
-const north=(x,bg,thread,ink,width=6.12)=>mat(x,4.99,0,bg,thread,ink,width,1.96);
+const north=(x,bg,thread,ink,width=6.12)=>mat(x-5,4.99,0,bg,thread,ink,width,1.96);
 const south=(x,bg,thread,ink,width=6.6)=>mat(x,16.24,180,bg,thread,ink,width,2.24);
 export const entrances={
+    dunk:mat(31.5,5,0,"#9d1e33","#ffdf89","#162749",9.7,1.96),
     critter:north(-36.3,"#345238","#e9bb72","#46291d"),
     darts:north(-24,"#28568a","#ffdb87","#993449",5.98),
     derby:north(-12,"#155b6a","#ffa275","#492440"),

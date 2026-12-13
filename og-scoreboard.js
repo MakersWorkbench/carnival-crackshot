@@ -4,9 +4,14 @@
 // OpenGame call resolves to { ok, ... } and a failure just means the board shows as offline.
 import { og } from "@opengamehq/sdk";
 import { GAMES, GAME_IDS, applyRound, checkHandle, cleanHandle, emptyRecord, ticketsFor, totals } from "./stats.mjs";
+import { awardFor } from "./prizes.mjs";
+import { walletOf, sumLedger, foldLog, spend, playArcade, pusherMove, LOG_SIZE } from "./wallet.mjs";
 
 const playerKey = "carnival-crackshot.player.v1";
 const recordsKey = handle => "carnival-crackshot.stats.v1." + handle.toLowerCase();
+// This build has no server of ours, so the ticket wallet is kept on this device: { entries, items, rounds, base },
+// where base is the running totals of entries too old to keep (so trimming the list never changes the balance).
+const walletKey = handle => "carnival-crackshot.og-wallet.v1." + handle.toLowerCase();
 const read = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage may be disabled */ } };
 
@@ -21,6 +26,22 @@ export function createScoreboard() {
     let player = saved && checkHandle(saved.handle) === null ? saved : null;
     let records = player ? read(recordsKey(player.handle), {}) : {};
     let board = null, boardAt = 0, online = null;
+    let ledger = player ? read(walletKey(player.handle), { entries: [], items: {}, rounds: [] }) : null;
+    const view = () => {
+        const wallet = walletOf(records, sumLedger(ledger.entries, ledger.base), { ...ledger.items });
+        const log = [...foldLog(ledger.entries), ...ledger.rounds].sort((a, b) => b.at - a.at).slice(0, LOG_SIZE);
+        return { wallet, log, at: Date.now() };
+    };
+    const change = make => {
+        if (!player) return { ok: false, error: "Pick a handle first" };
+        const out = make({ records, ...view().wallet });
+        if (out.error) return { ok: false, error: out.error };
+        ledger.entries.push(...out.entries);
+        if (out.item) ledger.items[out.item] = (ledger.items[out.item] || 0) + 1;
+        if (ledger.entries.length > 500) ledger.base = sumLedger(ledger.entries.splice(0, ledger.entries.length - 500), ledger.base);
+        write(walletKey(player.handle), ledger);
+        return { ok: true, ...view(), result: out };
+    };
     const save = () => { if (player) write(recordsKey(player.handle), records); };
     const suggested = () => { const h = og.player?.handle; return typeof h === "string" && checkHandle(h) === null ? h : ""; };
 
@@ -37,6 +58,13 @@ export function createScoreboard() {
         get handle() { return player?.handle ?? ""; },
         get suggestedHandle() { return suggested(); },
         get online() { return online; },
+        get account() { return player ? view() : null; },
+        get lockerKey() { return ""; },
+        async refreshAccount() { return player ? { ok: true, ...view() } : { ok: false, error: "Pick a handle first" }; },
+        async buy(itemId) { return change(state => spend(state, itemId)); },
+        async playArcade(game, input = {}) { return change(state => playArcade(state, game, input)); },
+        async pusher(action, tickets = 0) { return change(state => pusherMove(state, action, tickets)); },
+        async useLockerKey() { return { ok: false, error: "Locker keys work on carnivalcrackshot.xyz" }; },
         get totals() { return totals(records); },
         records() { return records; },
         record(game) { return records[game] || emptyRecord(); },
@@ -49,6 +77,7 @@ export function createScoreboard() {
             player = { handle };
             write(playerKey, player);
             records = read(recordsKey(handle), {});
+            ledger = read(walletKey(handle), { entries: [], items: {}, rounds: [] });
             save();
             return { ok: true, offline: false };
         },
@@ -62,6 +91,8 @@ export function createScoreboard() {
             const result = applyRound(records[game], game, round);
             records[game] = result.record;
             save();
+            ledger.rounds = [{ at: Date.now(), kind: "round", source: game, amount: round.tickets, level: awardFor(game, round)?.level || "" }, ...ledger.rounds].slice(0, LOG_SIZE);
+            write(walletKey(player.handle), ledger);
             const synced = send(game, round.score).then(() => { board = null; });
             return { ...result, synced, score: round.score, tickets: round.tickets };
         },

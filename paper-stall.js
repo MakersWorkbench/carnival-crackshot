@@ -1,11 +1,11 @@
-import { punchPoints, paperTickets, looseCells, WIN_FRACTION, PAY_FRACTION, BONUS_BBS } from "./paper-score.mjs";
+import { punchPoints, paperTickets, looseCells, WIN_FRACTION, PAY_FRACTION } from "./paper-score.mjs";
 import { Asset, StandardMaterial, Texture } from "playcanvas";
 import { shareTextures } from "./shared-textures.js";
 import { batchStatic } from "./static-batch.js";
 import { prints, drawPrint, shuffledPrints } from "./paper-prints.js";
 import boothUrl from "./models/paper-punch.glb?url";
 
-export const stallX = 11.9;
+export const stallX = 6.9;
 export const targetY = 1.80;
 export const targetZ = 4.3 - 18 * .3048;
 const inspectionZ = 3.78;
@@ -207,7 +207,6 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
         get score(){return Math.round(points);},
         get fraction(){return total ? redShot/total : 0;},
         get tickets(){return paperTickets(this.fraction,ammo);},
-        get bonus(){return this.fraction>=WIN_FRACTION && ammo>=BONUS_BBS;},
         get won(){return this.fraction>=WIN_FRACTION;}, get paid(){return this.fraction>=PAY_FRACTION;},
         get lostPercent(){return total ? Math.round(100*redLost/total) : 0;},
         get targetName(){return current.name;}, get phase(){return phase;}, get ammo(){return ammo;}, get mode(){return mode;},

@@ -2,7 +2,7 @@ import { BUFFER_DYNAMIC, ConeGeometry, Geometry, Mat4, Mesh, MeshInstance, Quat,
 
 import { dressBalloonStall } from "./balloon-decor.js";
 import { layout, dealWall, glancesOff, scorePop, prizeTickets, dullChance, confettiPerRound, penalty, confettiPoints, throwProfile, chargeSeconds } from "./balloon-wall.mjs";
-export const dartX = -24;
+export const dartX = -29;
 const boardZ = -6.75;
 const boardFace = -6.83, backdropFace = -7.33;   // pegboard front, yellow back wall
 const floorY = .17;

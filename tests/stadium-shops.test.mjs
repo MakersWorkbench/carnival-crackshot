@@ -33,5 +33,6 @@ test("Cup bonuses survive score validation and both ticket levels agree",()=>{
     const diner=(score,hits)=>validateRound("dinedash",{score,stats:{hits,thrown:3}});
     assert.ok(diner(6,3));assert.ok(diner(4,3));assert.equal(diner(5,2),null);
     assert.equal(ticketsFor("dinedash",4),10);
-    assert.deepEqual([45,50,95,100].map(s=>ticketsFor("bombsaway",s)),[0,4,4,10]);
+    assert.deepEqual([0,1,2].map(s=>ticketsFor("dinedash",s)),[0,2,4]);
+    assert.deepEqual([20,25,45,50,95,100].map(s=>ticketsFor("bombsaway",s)),[0,2,2,4,4,10]);
 });

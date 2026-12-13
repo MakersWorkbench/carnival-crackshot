@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Vec3} from "playcanvas";
-import {mountMilk, milkScore, roundSeconds, rerackAfter} from "../spilled-milk.js";
+import {mountMilk, milkX, milkScore, roundSeconds, rerackAfter} from "../spilled-milk.js";
 
 function rig(){
     const poses=[];
@@ -11,7 +11,7 @@ function rig(){
         return {setLocalPosition(x,y,z){position.set(x,y,z);},setLocalRotation(){},setLocalEulerAngles(){},setLocalScale(){}};
     }
     const game=mountMilk({},group,group,()=>({}));
-    const origin=new Vec3(24,1.92,4.6);
+    const origin=new Vec3(milkX,1.92,4.6);
     const off=()=>poses.filter(p=>p.y<1.3).length;
     function toss(target,power=.77,settle=500){
         game.charge();
@@ -21,7 +21,7 @@ function rig(){
     }
     return {game,poses,off,toss};
 }
-const perfect=()=>new Vec3(24,2.35,-2.6);   // the known one-pitch sweep (power .75, found by scanning aim x power)
+const perfect=()=>new Vec3(milkX,2.35,-2.6);   // the known one-pitch sweep (power .75, found by scanning aim x power)
 const wide=()=>new Vec3(28,2,-2.6);           // misses the stand
 
 test("Spilled Milk scoring: bottles, stacks and one-pitch sweeps",()=>{
@@ -80,7 +80,7 @@ test("Spilled Milk: every bottle counts, even when the stack takes several baseb
     game.start();
     for(let i=0;i<4&&game.stacks===0;i++){
         const up=poses.filter(p=>p.y>1.3).sort((a,b)=>a.y-b.y)[0];
-        toss(new Vec3(24+up.x,up.y+.13,-2.6+up.z));
+        toss(new Vec3(milkX+up.x,up.y+.13,-2.6+up.z));
     }
     assert.ok(game.cleared>=1);
     assert.equal(game.cleared,off()+ (game.stacks*3));
@@ -99,7 +99,7 @@ test("Spilled Milk bottles are heavy: ordinary throws rarely clear the stand",()
     const {game,off,toss}=rig();
     let sweeps=0,throws=0;
     for(const h of [1.85,1.95,2.05,2.15,2.35,2.55]) for(const dx of [-.2,-.1,0,.1,.2]) for(const power of [.5,.6]){
-        game.start();toss(new Vec3(24+dx,h,-2.6),power);throws++;
+        game.start();toss(new Vec3(milkX+dx,h,-2.6),power);throws++;
         if(off()===3||game.stacks>0) sweeps++;
     }
     assert.ok(sweeps<=throws*.03,"too many one-throw sweeps from ordinary throws: "+sweeps+"/"+throws);
@@ -122,6 +122,6 @@ test("Spilled Milk drag-to-throw: pull distance sets power directly and the time
     assert.equal(game.power,.4);
     game.setPull(3);
     assert.equal(game.power,1);
-    game.release(new Vec3(24,1.92,4.6),perfect());
+    game.release(new Vec3(milkX,1.92,4.6),perfect());
     assert.equal(game.charging,false);
 });

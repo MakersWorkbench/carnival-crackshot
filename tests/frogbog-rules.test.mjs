@@ -58,9 +58,10 @@ test("frogs well apart are left alone", () => {
     assert.deepEqual(bumps([at(.2, 0)], at(-.2, 0), R), []);
 });
 
-test("prize lines: 100 for a frog plush, 200 for the snake", () => {
+test("prize lines: 100 for the frog, 200 for the snake, 300 for the fly", () => {
     assert.equal(ticketsFor("frogbog", 95), 0);
-    assert.equal(ticketsFor("frogbog", 100), 4);
-    assert.equal(ticketsFor("frogbog", 195), 4);
-    assert.equal(ticketsFor("frogbog", 200), 10);
+    assert.equal(ticketsFor("frogbog", 100), 2);
+    assert.equal(ticketsFor("frogbog", 195), 2);
+    assert.equal(ticketsFor("frogbog", 200), 4);
+    assert.equal(ticketsFor("frogbog", 300), 10);
 });

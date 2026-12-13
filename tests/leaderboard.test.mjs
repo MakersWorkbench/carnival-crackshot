@@ -108,3 +108,26 @@ test("a round cannot be submitted faster than the game can be played", async () 
     assert.equal((await play("Speedy", tokenA, "darts", 3000, { popped: 20, streak: 5, black: 0, found: 0 }))[0], 422);
     close();
 });
+
+test("times on the board and times at #1 are counted, and taking #1 back counts again", async () => {
+    const { call, play, close } = await serve();
+    await call("/api/claim", { handle: "Annie", token: tokenA });
+    await call("/api/claim", { handle: "Bobby", token: tokenB });
+    const duck = score => ({ bowling: score / 10, thrown: 14 });
+    const board = out => out[1].board;
+    let a = await play("Annie", tokenA, "duckpin", 600, duck(600));
+    assert.deepEqual(board(a), { madeBoard: true, tookTop: true, on: 1, one: 1 }, "first score on an empty board: on it and #1");
+    a = await play("Annie", tokenA, "duckpin", 900, duck(900));
+    assert.deepEqual(board(a), { madeBoard: false, tookTop: false, on: 1, one: 1 }, "beating your own #1 is not a new #1");
+    let b = await play("Bobby", tokenB, "duckpin", 1200, duck(1200));
+    assert.equal(b[0], 200, JSON.stringify(b[1]));
+    assert.deepEqual(board(b), { madeBoard: true, tookTop: true, on: 1, one: 1 }, "Bobby bumps Annie off #1");
+    a = await play("Annie", tokenA, "duckpin", 300, duck(300));
+    assert.deepEqual(board(a), { madeBoard: false, tookTop: false, on: 1, one: 1 }, "a weaker round changes nothing");
+    a = await play("Annie", tokenA, "duckpin", 1500, duck(1500));
+    assert.deepEqual(board(a), { madeBoard: false, tookTop: true, on: 1, one: 2 }, "reclaiming #1 counts again");
+    assert.deepEqual(a[1].record.lb, { on: 1, one: 2 }, "kept on the server's record");
+    const [, account] = await call("/api/account", { handle: "Annie", token: tokenA });
+    assert.deepEqual(account.records.duckpin.lb, { on: 1, one: 2 });
+    close();
+});
