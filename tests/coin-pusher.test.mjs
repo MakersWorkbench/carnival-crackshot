@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
     SPEC, RULES, seeded, createBoard, prime, step, liveTokens, createMachine, insertTicket, dropToken,
-    runMachine, returnRate, saveMachine, loadMachine, loadBoard, gateAt, spinWheel
+    runMachine, returnRate, saveMachine, loadMachine, loadBoard, gateAt, spinWheel, stackTops, refillStacks
 } from "../coin-pusher-sim.mjs";
 
 test("a primed board holds a full pile and is settled before anyone plays", () => {
@@ -227,4 +227,23 @@ test("a star arriving mid-step waits for the wheel before releasing a half-dolla
     assert.equal(runMachine(m,.1).bonusDrops,0);
     assert.equal(runMachine(m,.25).bonusDrops,1);
     assert.equal(m.ticketsOut,0);
+});
+
+test("a board down to two prize stacks is restocked to five that stand, and one with three is left alone", async () => {
+    const {default: boards} = await import("../coin-pusher-primed.json", {with:{type:"json"}});
+    for (const primed of boards) {
+        const m = createMachine({primed});
+        assert.ok(stackTops(m.board).length >= 3);
+        assert.equal(refillStacks(m.board, {random: seeded(2)}), 0);
+        // Knock all but two over.
+        for (const top of stackTops(m.board).slice(2))
+            m.board.tokens = m.board.tokens.filter(k => !(Math.hypot(k.x-top.x, k.d-top.d) < SPEC.r && k.y >= 4*SPEC.t));
+        assert.equal(stackTops(m.board).length, 2);
+        assert.equal(refillStacks(m.board, {random: seeded(2)}), 3);
+        let tray = 0;
+        for (let i = 0; i < 16; i++) tray += runMachine(m, .25).tray;
+        assert.equal(tray, 0);
+        assert.equal(stackTops(m.board).length, 5);
+        assert.ok(stackTops(m.board).every(k => k.prize));
+    }
 });

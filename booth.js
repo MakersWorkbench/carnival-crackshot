@@ -807,12 +807,23 @@ export function mountBooth(app,controller) {
             if(r.type==="head"){li.className="head";li.textContent=r.text;return li;}
             // The Locker's picture grid (locker.js): a shelf of tiles per group, silhouettes for the ones not won.
             if(r.type==="shelves"){li.className="shelves";
+                // The name over the tile under the pointer (or keyboard focus), won or not. One label per grid, kept
+                // inside the grid's width and flipped below the tile when the tile is at the top of the scroll.
+                const tip=document.createElement("span");tip.className="tile-tip";tip.hidden=true;li.append(tip);
+                const showTip=b=>{tip.textContent=b.dataset.name;tip.hidden=!b.dataset.name;if(tip.hidden)return;
+                    const w=li.clientWidth, tw=tip.offsetWidth, x=b.offsetLeft+b.offsetWidth/2-tw/2;
+                    const room=b.getBoundingClientRect().top-cardRules.getBoundingClientRect().top;
+                    tip.style.left=Math.max(0,Math.min(w-tw,x))+"px";
+                    tip.style.top=(room<tip.offsetHeight+8?b.offsetTop+b.offsetHeight+4:b.offsetTop-tip.offsetHeight-4)+"px";};
+                const hideTip=b=>{if(tip.textContent===b.dataset.name)tip.hidden=true;};
                 for(const g of r.groups){const shelf=document.createElement("div"),tiles=document.createElement("div");shelf.className="shelf";tiles.className="tiles";
                     if(g.title){const t=document.createElement("span");t.className="shelf-title";t.textContent=g.title;shelf.append(t);}
                     for(const it of g.items){const b=document.createElement("button"),im=document.createElement("img"),c=document.createElement("span");
-                        b.className="tile"+(it.earned?"":" locked")+(it.selected?" sel":"");b.title=it.title||"";b.setAttribute("aria-label",(it.title||"")+(it.earned?", "+it.count:", not won yet"));
+                        b.className="tile"+(it.earned?"":" locked")+(it.selected?" sel":"");b.dataset.name=it.title||"";b.setAttribute("aria-label",(it.title||"")+(it.earned?", "+it.count:", not won yet"));
                         im.src=it.img;im.alt="";im.draggable=false;c.className="count";c.textContent=it.count||"";
-                        b.append(im,c);b.addEventListener("click",()=>{audio.sfx("cardClick");it.onClick?.();});tiles.append(b);}
+                        b.append(im,c);b.addEventListener("click",()=>{audio.sfx("cardClick");it.onClick?.();});
+                        b.addEventListener("pointerenter",()=>showTip(b));b.addEventListener("focus",()=>showTip(b));
+                        b.addEventListener("pointerleave",()=>hideTip(b));b.addEventListener("blur",()=>hideTip(b));tiles.append(b);}
                     shelf.append(tiles);li.append(shelf);}
                 return li;}
             if(r.me)li.classList.add("me");

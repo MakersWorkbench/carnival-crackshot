@@ -21,7 +21,7 @@ import {
 } from "playcanvas";
 import {
     PRIZES, RULES, SPEC, collectTickets, createMachine, dropToken, gateAt, insertTicket, loadMachine, pusherAt,
-    returnRate, runMachine, saveMachine
+    refillStacks, returnRate, runMachine, saveMachine
 } from "./coin-pusher-sim.mjs";
 import { inks, marquee, midwayPrint, payPanel, sidePrint } from "./pusher-trim.js";
 import primedBoards from "./coin-pusher-primed.json";
@@ -535,7 +535,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         return {
             cab, q, s, sx, num: q + 1, root, movers, rails, pusher, chute, gate, wheelPivot, strip, m, saveKey, cache,
             ...dressStation(root,-s*sx,mover), pattern: -1, win: 0,
-            dirty: false, stale: true, aim: 0, ghosts: [],
+            dirty: false, stale: true, restock: true, aim: 0, ghosts: [],
             wheelAngle: 0, wheelFrom: 0, wheelTo: 0, wheelT: 1, wheelResult: null, lastTickSeg: 0, spins: [],
             stripOut: 0, stripHold: 0
         };
@@ -677,14 +677,15 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             <div class="row">Won this visit <b id="won"></b></div>
             <div class="row">Jackpot <b id="jackpot"></b></div>
             <div class="row walls" id="wallsRow" hidden>Walls Up <b id="walls"></b></div>
-            <div class="row">Paid back so far <b id="rate"></b></div>
+            <div class="row">Payout this session <b id="sessRate"></b></div>
+            <div class="row">Payout lifetime <b id="rate"></b></div>
             <div class="toast" id="toast"></div>
         </div>
         <div class="help" id="help"></div>
     </div>`;
     const $ = id => ui.getElementById(id);
     const hud = { wrap: $("wrap"), tag: $("tag"), bank: $("bank"), hand: $("hand"), pips: $("pips"), won: $("won"), jackpot: $("jackpot"),
-        wallsRow: $("wallsRow"), walls: $("walls"), rate: $("rate"), help: $("help"), toast: $("toast") };
+        wallsRow: $("wallsRow"), walls: $("walls"), rate: $("rate"), sessRate: $("sessRate"), help: $("help"), toast: $("toast") };
     hud.pips.innerHTML = "<i class=pip></i>".repeat(R.perTicket);
     hud.help.textContent = "A / D or mouse to aim  ·  Space or click to drop a token  ·  T puts a ticket in  ·  Esc to step away";
     let toastTimer = 0;
@@ -699,14 +700,17 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         setText(hud.hand, m.tokens);
         setText(hud.won, won + (won === 1 ? " ticket" : " tickets"));
         setText(hud.jackpot, m.jackpot + " tickets");
-        setText(hud.rate, m.ticketsIn ? Math.round(returnRate(m) * 100) + "%" : "–");
+        // Tickets back per ticket in: since the player stepped up (the session), and over the station's whole life.
+        const pct = (out, inn) => inn ? Math.round(out / inn * 100) + "%" : "–";
+        setText(hud.sessRate, pct(m.ticketsOut - sessOut, m.ticketsIn - sessIn));
+        setText(hud.rate, pct(m.ticketsOut, m.ticketsIn));
         hud.wallsRow.hidden = !m.board.wallsUp;
         if (m.board.wallsUp) setText(hud.walls, m.board.wallsUp + " drops");
         if (last.pips !== m.pips) { last.pips = m.pips; [...hud.pips.children].forEach((p, i) => p.classList.toggle("on", i < m.pips)); }
     }
 
     // ---- Play state --------------------------------------------------------------------------------------
-    let active = false, blend = 0, aimVel = 0, mouseAim = false, mouse = null, dropWait = 0, won = 0;
+    let active = false, blend = 0, aimVel = 0, mouseAim = false, mouse = null, dropWait = 0, won = 0, sessIn = 0, sessOut = 0;
     let cur = null, nearSt = null, bulbClock = 0, bulbPhase = -2;
     const held = new Set();
     const keyAbort = new AbortController();
@@ -958,7 +962,22 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     const eye = new Vec3(), at = new Vec3(), p0 = new Vec3(), q0 = new Quat(), q1 = new Quat(), tmp = new Vec3();
     let viewSt = null;
     const worldOf = (st, x, y, z, outV) => st.root.getWorldTransform().transformPoint(tmp.set(x, y, z), outV);
+    // The attendant restocks a board once nobody is watching: after the player leaves it (or loads the page),
+    // the first frame it is out of sight, a board down to fewer than 3 prize stacks is built back up to 5.
+    const toBoard = new Vec3();
+    function restock(camera) {
+        const cam = camera.getPosition(), fwd = camera.forward;
+        for (const st of stations) {
+            if (!st.restock || active && st === cur) continue;
+            worldOf(st, 0, FLOOR, 0, toBoard).sub(cam);
+            const dist = toBoard.length();
+            if (dist < DETAIL_RANGE && toBoard.dot(fwd) > .25 * dist) continue;     // still in view
+            st.restock = false;
+            if (refillStacks(st.m.board)) { st.stale = true; st.dirty = true; }
+        }
+    }
     function view(camera) {
+        restock(camera);
         if (blend <= 0 || !viewSt) return;
         const k = blend * blend * (3 - 2 * blend);
         p0.copy(camera.getPosition()); q0.copy(camera.getRotation());
@@ -998,7 +1017,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         hud.wrap.classList.toggle("mirror",nearSt.s*nearSt.sx>0);
         for (const st of nearSt.cab.stations) st.payTable.enabled = st === nearSt || st.s !== nearSt.s;
         nearSt.stroke = null;
-        cur = viewSt = nearSt; active = true; won = 0; aimVel = 0; mouseAim = false;
+        cur = viewSt = nearSt; active = true; won = 0; sessIn = cur.m.ticketsIn; sessOut = cur.m.ticketsOut; aimVel = 0; mouseAim = false;
         if (document.pointerLockElement) document.exitPointerLock?.();
         held.clear(); hud.wrap.hidden = false; readOwed(); paintHud();
         scores()?.refreshAccount?.().then(paintHud, () => {});
@@ -1008,7 +1027,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         if (!active) return;
         for (const st of cur.cab.stations) st.payTable.enabled = true;
         active = false; held.clear(); hud.wrap.hidden = true; toastTimer = 0; hud.toast.classList.remove("show");
-        cur.dirty = true; save(); payOwed();
+        cur.dirty = true; cur.restock = true; save(); payOwed();
     }
     function key(e) {
         if (!active) return false;

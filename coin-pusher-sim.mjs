@@ -352,6 +352,52 @@ function stackPrizes(board) {
     }
 }
 
+// A prize stack's top coin stands at least this many coins up (tests/coin-pusher.test.mjs counts them the same way).
+export const STACK_UP = 8;
+// Where the attendant builds new stacks: the lower floor in front of the pusher, clear of the side slots.
+const STACK_SPOTS = [[-.155,.082],[-.055,.139],[.085,.074],[.165,.135],[-.19,.15],[.02,.06],[.12,.155],[-.11,.045]];
+
+/** The top coin of each prize stack still standing in front of the pusher. */
+export function stackTops(board) {
+    const {t, r} = board.spec;
+    const high = liveTokens(board).filter(k => k.d > 0 && k.d < .18 && k.y >= (STACK_UP - .5) * t).sort((a, b) => b.y - a.y);
+    const tops = [];
+    for (const k of high) if (!tops.some(p => Math.hypot(p.x - k.x, p.d - k.d) < 3 * r)) tops.push(k);
+    return tops;
+}
+
+/**
+ * The attendant's restock: when fewer than `min` prize stacks stand, builds new ones until there are `max`.
+ * Each new stack is plain coins with a prize coin on top. Like stackPrizes, the top takes its stamp from a loose
+ * prize coin on the board when there is one (so a restock moves value, not adds it), else it is a 3.
+ * Returns how many stacks it built.
+ */
+export function refillStacks(board, { min = 3, max = 5, random = Math.random } = {}) {
+    const {t, r} = board.spec, pile = board.tokens, live = liveTokens(board), tops = stackTops(board);
+    if (tops.length >= min) return 0;
+    const near = (a, b) => Math.hypot(a.x - b.x, a.d - b.d);
+    const covered = k => live.some(b => b !== k && b.y > k.y + t * .5 && near(k, b) < 2 * r);
+    const loose = live.filter(k => k.prize && !tops.includes(k));
+    let built = 0;
+    for (const [x, d] of STACK_SPOTS) {
+        if (tops.length >= max) break;
+        const spot = { x, d };
+        if (tops.some(p => near(p, spot) < 5 * r)) continue;
+        // Stand it on a plain coin with nothing on it, else on bare floor.
+        const base = live.filter(k => !k.gold && !k.prize && !k.star && !k.half && k.y < 4 * t && near(k, spot) < .03 && !covered(k))
+            .sort((a, b) => near(a, spot) - near(b, spot))[0];
+        if (!base && live.some(k => near(k, spot) < 2.2 * r)) continue;
+        const bx = base ? base.x : x, bd = base ? base.d : d, by = base ? base.y + t : 0;
+        const height = STACK_UP + 1 + Math.floor(random() * 4);
+        for (let i = 0; i < height; i++) pile.push(token(bx, bd, by + i * t, false, i * 1.31));
+        const top = pile.at(-1), donor = loose.shift();
+        top.prize = donor?.prize || 3;
+        if (donor) donor.prize = 0;
+        tops.push(top); built++;
+    }
+    return built;
+}
+
 /** A machine with a primed board: settled here from seed, or taken from `primed` (a saveBoard() of one). */
 export function createMachine({ spec = SPEC, rules = RULES, seed = 7, random = Math.random, primed = null } = {}) {
     const board = createBoard(spec);
