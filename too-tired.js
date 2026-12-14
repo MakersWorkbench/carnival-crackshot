@@ -63,7 +63,7 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
             // stop at the booth's corner posts and the posts in between go.
             const gap=[43.72,55.88];
             for (const x of [-45.38,38.37]) {
-                const open=x<0;
+                const open=true; // Both ends open onto attractions.
                 for (let i=0; i<9; i++) {
                     const z=z0+i*(z1-z0)/8;
                     if (open && z>gap[0]-.15 && z<gap[1]+.15) continue;

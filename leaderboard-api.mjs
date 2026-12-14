@@ -19,6 +19,7 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { GAMES, checkHandle, validateRound } from "./stats.mjs";
 import { spend, playArcade, pusherMove } from "./wallet.mjs";
+import { MACHINES } from "./big-top.mjs";
 import { ARCADE } from "./arcade.mjs";
 
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
@@ -93,7 +94,7 @@ export function createApi(store, { minScale = 1 } = {}) {
                     if (typeof body.itemId !== "string") return send(res, 400, { error: "bad item" }), true;
                     change = state => spend(state, body.itemId);
                 } else if (path === "/api/arcade") {
-                    if (typeof body.game !== "string" || !Object.hasOwn(ARCADE, body.game)) return send(res, 400, { error: "unknown game" }), true;
+                    if (typeof body.game !== "string" || (!Object.hasOwn(ARCADE, body.game) && !Object.hasOwn(MACHINES, body.game))) return send(res, 400, { error: "unknown game" }), true;
                     const input = body.input && typeof body.input === "object" && !Array.isArray(body.input) ? body.input : {};
                     change = state => playArcade(state, body.game, input);
                 } else if (path === "/api/pusher") {

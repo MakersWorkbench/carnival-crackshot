@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { GAME_IDS, addSums, applyRound, boardPlace, noteBoardMove, rankGame, totals } from "./stats.mjs";
 import { awardFor } from "./prizes.mjs";
+import { MACHINES } from "./big-top.mjs";
 import { walletOf, sumLedger, foldLog, LOG_SIZE } from "./wallet.mjs";
 
 const keyOf = handle => handle.toLowerCase();
@@ -184,12 +185,16 @@ export async function postgresStore(url) {
                 const load = async () => {
                     const recs = await client.query("select game, record from records where key=$1", [key]);
                     const sums = await client.query(`select coalesce(sum(amount),0)::int as sum,
+                        count(*) filter (where source=any($2::text[]))::int as serial,
+                        (select case when kind='stake' then source end from wallet_entries where key=$1 and source=any($2::text[]) order by id desc limit 1) as pending,
+                        least(60,20+count(*) filter (where source='chase' and kind='win' and amount<=8 and id >
+                          (select coalesce(max(id),0) from wallet_entries where key=$1 and source='chase' and kind='win' and amount>8)))::int as pot,
                         coalesce(-sum(amount) filter (where kind='spend'),0)::int as spent,
                         coalesce(-sum(amount) filter (where kind='stake'),0)::int as staked,
                         coalesce(sum(amount) filter (where kind='win'),0)::int as won,
                         coalesce(-sum(amount) filter (where kind='stake' and source='pusher'),0)::int as pusher_staked,
                         coalesce(sum(amount) filter (where kind='win' and source='pusher'),0)::int as pusher_won
-                        from wallet_entries where key=$1`, [key]);
+                        from wallet_entries where key=$1`, [key,Object.keys(MACHINES)]);
                     const owned = await client.query("select item, count from player_items where key=$1", [key]);
                     const records = Object.fromEntries(recs.rows.map(r => [r.game, r.record]));
                     const { pusher_staked, pusher_won, ...sum } = sums.rows[0];

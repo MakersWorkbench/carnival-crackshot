@@ -83,6 +83,23 @@ test("ticket games are decided by the server and never go below zero", async () 
     close();
 });
 
+test("a paid Big Top play can settle only once over HTTP",async()=>{
+    const {call,play,close}=await serve();
+    const user={handle:"Carla",token:tokenA};
+    try{
+        await call("/api/claim",user);
+        await play(user.handle,tokenA,"milk",1950,{cleared:10,stacks:3,perfect:2,thrown:14});
+        const send=input=>call("/api/arcade",{...user,game:"chase",input});
+        const [status,started]=await send({start:true});
+        assert.equal(status,200);
+        assert.equal(started.wallet.balance,6);
+        const finish=()=>send({serial:started.result.outcome.serial,times:[1608],tickets:999});
+        const results=await Promise.all([finish(),finish()]);
+        assert.deepEqual(results.map(r=>r[0]).sort(),[200,409]);
+        assert.equal(results.find(r=>r[0]===200)[1].wallet.balance,26);
+    }finally{close()}
+});
+
 test("a Locker key finds its handles", async () => {
     const { call, close } = await serve();
     await call("/api/claim", { handle: "Dot", token: tokenA });

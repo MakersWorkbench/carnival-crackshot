@@ -598,6 +598,64 @@ const SOUNDS = {
         v.hiss(t, {type: "lowpass", f: 500, peak: .05, decay: .3, attack: .06});
         v.osc(t + .05, "sine", 900 * o.p, 300 * o.p, .05 + .02 * o.vel, .32, .02);
     },
+    // ---- Ticket Arcade machines (arcade-*.js) ----
+    // Tickets sliding into the slot: a short motor whirr with paper chatter.
+    ticketFeed(v, t, o) {
+        v.osc(t, "sawtooth", 95 * o.p, 120 * o.p, .04, .32, .02);
+        v.hiss(t, {f: 2600 * o.p, q: 1.4, peak: .06, decay: .3, attack: .03});
+        for (let i = 0; i < 6; i++) v.hiss(t + .03 + i * .045, {f: 3800, q: 3, peak: .05, decay: .02});
+        v.osc(t + .34, "square", 1800, 1600, .04, .03);
+    },
+    // A chunky arcade push button: plastic click and a switch snap.
+    buttonPress(v, t, o) { v.osc(t, "square", 620 * o.p, 380 * o.p, .09, .03); v.wood(t, 900 * o.p, .08, .03); v.hiss(t, {type: "highpass", f: 3500, peak: .08, decay: .012}); },
+    // A carriage or claw gantry stepping along its rail: a low geared hum.
+    railHum(v, t, o) { v.osc(t, "sawtooth", 70 * o.p, 75 * o.p, .03 + .03 * o.vel, o.dur || .12, .01); v.hiss(t, {type: "lowpass", f: 600, peak: .03 + .03 * o.vel, decay: o.dur || .12}); },
+    // The puck lets go of the carriage: a latch clack and a breath.
+    puckRelease(v, t, o) { v.wood(t, 520 * o.p, .18, .05); v.osc(t, "square", 1400, 700, .05, .03); v.hiss(t + .02, {f: 900, f1: 400, q: .8, peak: .06, decay: .2}); },
+    // Puck on peg: a bright plastic tock with a tiny metallic ring, pitched by row.
+    pegClack(v, t, o) {
+        v.wood(t, (700 + 60 * (o.row ?? 0)) * o.p, .09 + .12 * o.vel, .035);
+        v.partials(t, (2200 + 90 * (o.row ?? 0)) * o.p, BRASS, .02 + .03 * o.vel, .07);
+    },
+    // Landing in a bin: a felt-damped thump and a rattle on the divider.
+    puckLand(v, t, o) { v.thud(t, 120 * o.p, .22 + .1 * o.vel, .14); v.wood(t + .02, 380 * o.p, .1, .05); v.wood(t + .1, 420 * o.p, .05, .04); },
+    // Air carrying a puck up the glass return tube.
+    tubeWhoosh(v, t, o) { v.hiss(t, {f: 600 * o.p, f1: 2400 * o.p, q: 1.1, peak: .1, decay: o.dur || .7, attack: .2}); v.osc(t, "sine", 180, 420, .03, o.dur || .7, .2); },
+    // Lights chasing around a marquee: a fast clicking relay ladder.
+    relayChase(v, t, o) { for (let i = 0; i < (o.n || 8); i++) v.osc(t + i * .045, "square", 2200 + i * 80, 1800, .025, .012); },
+    // The flapper on a big wheel striking a peg; pitched lower for the huge wheel.
+    flapperTick(v, t, o) { v.wood(t, 1100 * o.p, .1 + .12 * o.vel, .03); v.osc(t, "triangle", 2400 * o.p, 1900 * o.p, .04 + .04 * o.vel, .025); },
+    // The wheel's last slow tick and the flapper settling.
+    wheelStop(v, t, o) { v.wood(t, 900 * o.p, .2, .05); v.wood(t + .11, 820 * o.p, .1, .05); v.wood(t + .2, 760 * o.p, .05, .04); },
+    // A spring-loaded handle pulled down and let go.
+    leverPull(v, t, o) { v.osc(t, "sawtooth", 180 * o.p, 90 * o.p, .05, .22, .03); v.hiss(t, {f: 1200, f1: 500, q: 2, peak: .05, decay: .2}); v.wood(t + .24, 300 * o.p, .16, .06); v.osc(t + .25, "sine", 2400, 2200, .04, .25); },
+    // A reel locking into place.
+    reelStop(v, t, o) { v.thud(t, 160 * o.p, .18, .08); v.wood(t, 650 * o.p, .14, .04); v.osc(t + .02, "square", 900, 600, .03, .02); },
+    // A claw opening and closing: solenoid buzz, then the clack of the tines.
+    clawGrab(v, t, o) { v.osc(t, "sawtooth", 120 * o.p, 120 * o.p, .05, .35, .01); v.hiss(t, {type: "lowpass", f: 900, peak: .04, decay: .35}); v.wood(t + .34, 1300 * o.p, .1, .03); v.wood(t + .37, 1200 * o.p, .07, .03); },
+    clawWinch(v, t, o) { v.osc(t, "sawtooth", 95 * o.p, (o.up ? 140 : 70) * o.p, .035, o.dur || .8, .05); v.hiss(t, {f: 400, q: 3, peak: .03, decay: o.dur || .8, attack: .05}); },
+    // A plush toy dropping down the prize chute.
+    chuteDrop(v, t, o) { v.thud(t, 110 * o.p, .2, .12); v.hiss(t, {type: "lowpass", f: 1200, peak: .08, decay: .1}); v.thud(t + .14, 90, .1, .1); },
+    // A tin horse step on its track: a cam click, pitched per lane.
+    horseClick(v, t, o) { v.osc(t, "square", (1400 + 160 * (o.lane ?? 0)) * o.p, 1000, .03 + .02 * o.vel, .02); v.wood(t, (500 + 50 * (o.lane ?? 0)) * o.p, .05, .025); },
+    // The race bugle call: a short brassy run up.
+    bugle(v, t) {
+        [[392, 0, .12], [523.25, .14, .12], [659.25, .28, .12], [783.99, .42, .12], [659.25, .58, .1], [783.99, .7, .45]].forEach(([f, d, dur]) => {
+            v.osc(t + d, "sawtooth", f, f, .05, dur, .01); v.osc(t + d, "triangle", f, f, .08, dur, .01);
+        });
+    },
+    // A strength-test puck rising up the tower, the bell clang and a fall.
+    strikerRise(v, t, o) { v.osc(t, "sine", 200 * o.p, 200 + 900 * o.vel, .06, .45 * (o.vel + .2), .02); v.hiss(t, {f: 1400, f1: 3000, q: 2, peak: .04, decay: .4 * (o.vel + .2)}); },
+    strikerBell(v, t) { v.bell(t, 988, .3, 2.4); v.bell(t, 1480, .18, 2); v.bell(t, 2349, .1, 1.4); v.thud(t, 140, .14, .1); },
+    malletThump(v, t, o) { v.thud(t, 80 * o.p, .32 + .12 * o.vel, .2); v.wood(t, 220 * o.p, .14, .08); },
+    // A paper seal punched through on a punch board.
+    sealPunch(v, t, o) { v.thud(t, 150 * o.p, .14, .06); v.hiss(t, {type: "highpass", f: 1800, f1: 4200, peak: .16, decay: .06}); v.osc(t + .05, "sine", 900, 1300, .03, .05); },
+    // A block sliding to a stop on the stacker.
+    blockSlam(v, t, o) { v.thud(t, (140 + 12 * (o.row ?? 0)) * o.p, .18, .08); v.osc(t, "square", (520 + 50 * (o.row ?? 0)) * o.p, (440 + 50 * (o.row ?? 0)) * o.p, .06, .09); },
+    // The fortune teller's crystal ball: a wavering glass shimmer.
+    crystalShimmer(v, t, o) { for (let i = 0; i < 8; i++) v.glass(t + i * .09, rnd(1700, 3200) * o.p, .04, .4); v.osc(t, "sine", 330, 335, .04, 1.4, .3); },
+    // A card dropping out of the fortune slot.
+    cardSlide(v, t, o) { v.hiss(t, {f: 2400 * o.p, f1: 1200, q: 1.2, peak: .08, decay: .25, attack: .04}); v.wood(t + .26, 700, .05, .03); },
     footstep(v, t, o) {
         const s = o.surface || "dirt", L = .5 + .5 * o.vel;
         if (s === "wood" || s === "stairs") { v.wood(t, (s === "stairs" ? 150 : 200) * o.p, .11 * L, .09); v.hiss(t, {f: 1100, q: 1, peak: .04 * L, decay: .06}); if (s === "stairs") v.thud(t, 85, .07 * L, .12); }

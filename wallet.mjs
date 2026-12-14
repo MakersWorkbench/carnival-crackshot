@@ -20,18 +20,22 @@ export const LOG_SIZE = 30;
 export const PUSHER = Object.freeze({ source: "pusher", perTicket: 4, slack: 100, maxCashout: 250 });
 
 /** { earned, balance, spent, staked, won, pusher, items } from the records, the ledger totals and the items owned. */
+import { MACHINES, resolveGame } from "./big-top.mjs";
 export function walletOf(records, ledger, items = {}) {
     const earned = totals(records || {}).tickets;
     const pusher = { staked: ledger.pusher?.staked || 0, won: ledger.pusher?.won || 0 };
-    return { earned, balance: earned + (ledger.sum || 0), spent: ledger.spent || 0, staked: ledger.staked || 0, won: ledger.won || 0, pusher, items };
+    return { serial:ledger.serial??0, pending:ledger.pending??null, pot: ledger.pot ?? 20, earned, balance: earned + (ledger.sum || 0), spent: ledger.spent || 0, staked: ledger.staked || 0, won: ledger.won || 0, pusher, items };
 }
 
 /** Running totals for a list of ledger entries, added to `base` (the totals of entries no longer kept) if given. */
 export function sumLedger(entries, base = null) {
-    const out = { sum: base?.sum || 0, spent: base?.spent || 0, staked: base?.staked || 0, won: base?.won || 0,
+    const out = { serial:base?.serial??0,pending:base?.pending??null,pot: base?.pot ?? 20, sum: base?.sum || 0, spent: base?.spent || 0, staked: base?.staked || 0, won: base?.won || 0,
         pusher: { staked: base?.pusher?.staked || 0, won: base?.pusher?.won || 0 } };
     for (const e of entries) {
         out.sum += e.amount;
+        if(Object.hasOwn(MACHINES,e.source)){out.serial++;out.pending=e.kind==="stake"?e.source:null;}
+        if(e.source==="chase" && e.kind==="win" && e.amount<=8) out.pot=Math.min(60,out.pot+1);
+        if(e.source==="chase" && e.kind==="win" && e.amount>8) out.pot=20;
         if (e.kind === "spend") out.spent -= e.amount;
         else if (e.kind === "stake") out.staked -= e.amount;
         else if (e.kind === "win") out.won += e.amount;
@@ -72,6 +76,7 @@ export function pusherMove(state, action, tickets, now = Date.now()) {
 export function foldLog(entries, gap = 30 * 60_000) {
     const out = [];
     for (const e of [...entries].sort((a, b) => b.at - a.at)) {
+        if(e.amount===0)continue;
         const prev = out[out.length - 1];
         if (prev && (e.kind === "stake" || e.kind === "win") && prev.kind === e.kind && prev.source === e.source && prev.first - e.at < gap) {
             prev.amount += e.amount; prev.first = e.at;
@@ -94,10 +99,23 @@ export function spend(state, itemId, now = Date.now()) {
  * Returns { error } or { entries, outcome } where outcome is what the browser plays out.
  */
 export function playArcade(state, game, input, random = Math.random, now = Date.now()) {
-    const machine = Object.hasOwn(ARCADE, game) ? ARCADE[game] : null;
+    const top=Object.hasOwn(MACHINES,game);
+    const machine = top ? MACHINES[game] : Object.hasOwn(ARCADE, game) ? ARCADE[game] : null;
     if (!machine) return { error: "unknown game" };
+    if(top && input?.start!==true){
+        if(!state.serial || input?.serial!==state.serial || state.pending!==game)return {error:"Round closed"};
+        const outcome=resolveGame(game,input,random,state.pot);
+        if(!outcome)return {error:"Invalid play"};
+        const extra=((outcome.seats??1)-1)*machine.stake;
+        if(extra>state.balance)return {error:"Not enough tickets for extra stations"};
+        const entries=extra?[{at:now,kind:"stake",source:game,amount:-extra}]:[];
+        entries.push({at:now,kind:"win",source:game,amount:outcome.tickets});
+        return {entries,outcome};
+    }
     if (state.balance < machine.stake) return { error: "You need " + (machine.stake - state.balance) + " more tickets to play" };
+    if(top)return {entries:[{at:now,kind:"stake",source:game,amount:-machine.stake}],outcome:{serial:(state.serial??0)+1,pot:state.pot??20}};
     const outcome = machine.play(random, input || {});
+    if(!outcome)return {error:"Invalid play"};
     const entries = [{ at: now, kind: "stake", source: game, amount: -machine.stake }];
     if (outcome.tickets > 0) entries.push({ at: now, kind: "win", source: game, amount: outcome.tickets });
     return { entries, outcome };
@@ -107,7 +125,7 @@ export function playArcade(state, game, input, random = Math.random, now = Date.
 export function entryText(e) {
     const sign = e.amount >= 0 ? "+" : "−", n = Math.abs(e.amount).toLocaleString("en-US");
     if (e.kind === "spend") return sign + n + " " + (COUNTER_BY_ID[e.source]?.name || e.source);
-    if (e.kind === "stake" || e.kind === "win") return sign + n + " " + (e.source === PUSHER.source ? "CC Token Pusher" : ARCADE[e.source]?.title || e.source) + (e.kind === "stake" ? "" : " win");
+    if (e.kind === "stake" || e.kind === "win") return sign + n + " " + (e.source === PUSHER.source ? "CC Token Pusher" : MACHINES[e.source]?.title || ARCADE[e.source]?.title || e.source) + (e.kind === "stake" ? "" : " win");
     if (e.kind === "round") return sign + n + " " + (GAMES[e.source]?.name || e.source) + (e.level ? ", " + e.level[0].toUpperCase() + e.level.slice(1) : "");
     return sign + n;
 }
