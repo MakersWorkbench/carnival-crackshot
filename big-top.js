@@ -209,7 +209,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     });
  }
  // The 6 m High Striker (index 1) is too tall for the tent: its four tent slots go to the punch board (index 10),
- // and the strikers stand down the middle of the first avenue, clear of the festoon strings' crossings.
+ // and one striker stands in the middle of the first avenue (one per midway), clear of the festoon strings' crossings.
  const tent=i=>i===1?10:i;
  for(let j=0;j<10;j++){
     const x=41.3+j*3.05;
@@ -217,7 +217,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     cabinet(tent((j+6)%10),x,49.03,-1);cabinet(tent((j+2)%10),x,50.57,1);
  }
  for(const [i,x,z] of [[4,-10,10.75],[7,22,10.75],[8,12,50.3],[6,24,50.3]])cabinet(i,x,z,1);
- for(const [x,dir] of [[-19.8,1],[-2,-1],[15.2,1],[27.6,-1]])cabinet(1,x,10.75,dir);
+ cabinet(1,15.2,10.75,1);
  batchStatic(app,"Big Top static", [...root.children]);
  kit.build(app.graphicsDevice,root,"Cabinet details",meshes);
  const arcade=mountArcade(app,root,{fetchModel,audio,scores,rigs:RIGS,placements});
