@@ -45,8 +45,11 @@ export function seeded(seed = 1) {
 
 const LIVE = 0, FALLING = 1, GONE = 2;
 
-function token(x, d, y, gold = false, spin = 0, star = false) {
-    return { x, d, y, vx: 0, vd: 0, vy: 0, px: x, pd: d, gold, star, state: LIVE, spin, tilt: 0, tiltAxis: 0, fall: null, rest: false };
+export const PRIZES = Object.freeze([3, 5, 10]);
+const prizeOf = value => PRIZES.includes(value) ? value : 0;
+
+function token(x, d, y, gold = false, spin = 0, star = false, prize = 0, half = false) {
+    return { x, d, y, vx: 0, vd: 0, vy: 0, px: x, pd: d, gold, star, half, prize: prizeOf(prize), state: LIVE, spin, tilt: 0, tiltAxis: 0, fall: null, rest: false };
 }
 
 /** A fresh empty board. */
@@ -69,9 +72,9 @@ export function floorAt(board, x, d) {
 }
 
 /** Drops a token from the chute at x (clamped inside the walls), just in front of the back wall. */
-export function drop(board, x, { gold = false, star = false, d = null, height = .16, random = Math.random } = {}) {
-    const s = board.spec, lim = s.W / 2 - s.r;
-    const tok = token(Math.max(-lim, Math.min(lim, x)), d ?? s.wall - s.r - .004 - random() * .012, s.H + height, gold, random() * 6.28, star);
+export function drop(board, x, { gold = false, star = false, prize = 0, half = false, d = null, height = .16, random = Math.random } = {}) {
+    const s = board.spec, radius = half ? 2*s.r : s.r, lim = s.W / 2 - radius;
+    const tok = token(Math.max(-lim, Math.min(lim, x)), d ?? s.wall - radius - .004 - random() * .012, s.H + height, gold, random() * 6.28, star, prize, half);
     tok.vd = -.05;
     board.tokens.push(tok);
     return tok;
@@ -116,8 +119,10 @@ function buildGrid(board) {
     if (!g || g.nx !== nx) g = board.grid = { cell, nx, nd, heads: new Int32Array(nx * nd), next: new Int32Array(0) };
     if (g.next.length < board.tokens.length) g.next = new Int32Array(board.tokens.length * 2);
     g.heads.fill(-1);
+    g.reach = 1;
     board.tokens.forEach((k, i) => {
         if (k.state !== LIVE) return;
+        if (k.half) g.reach = 2; // Double-size discs can contact across two cells.
         const c = cellOf(g, s, k.x, k.d);
         g.next[i] = g.heads[c];
         g.heads[c] = i;
@@ -131,8 +136,8 @@ function cellOf(g, s, x, d) {
 }
 function eachNear(g, s, k, fn) {
     const c = cellOf(g, s, k.x, k.d), ix = c % g.nx, id = (c - ix) / g.nx;
-    for (let b = Math.max(0, id - 1); b <= Math.min(g.nd - 1, id + 1); b++)
-        for (let a = Math.max(0, ix - 1); a <= Math.min(g.nx - 1, ix + 1); a++)
+    for (let b = Math.max(0, id - g.reach); b <= Math.min(g.nd - 1, id + g.reach); b++)
+        for (let a = Math.max(0, ix - g.reach); a <= Math.min(g.nx - 1, ix + g.reach); a++)
             for (let j = g.heads[a + b * g.nx]; j !== -1; j = g.next[j]) fn(j);
 }
 
@@ -145,7 +150,7 @@ export function step(board) {
     board.time += dt;
     const { face, v: pushV } = pusherAt(s, board.time);
     const grid = buildGrid(board);
-    const lim = s.W / 2 - r, d2 = (2 * r) * (2 * r);
+    const contact = (a,b) => r * (2 + Number(a.half) + Number(b.half));
 
     // 1. What holds each token up, and how fast that thing moves.
     for (let i = 0; i < toks.length; i++) {
@@ -163,7 +168,8 @@ export function step(board) {
             const o = toks[j];
             if (o.y > k.y - t * .5 || o.y < k.y - t * 2.2) return;
             const dx = k.x - o.x, dd = k.d - o.d, q = dx * dx + dd * dd;
-            if (q >= d2 * .94) return;
+            const span = contact(k,o);
+            if (q >= span * span * .94) return;
             const top = o.y + t;
             if (top > best + t * .3) { best = top; n = 0; cx = cd = vx = vd = 0; }
             if (top >= best - t * .3) { n++; cx += o.x; cd += o.d; vx += o.vx; vd += o.vd; }
@@ -183,7 +189,7 @@ export function step(board) {
             k.state = FALLING;
             k.fall = { vy: Math.min(0, k.vy), axis: Math.atan2(k.vd || -.01, k.vx), tumble: 0 };
             k.vd = Math.min(k.vd, -.02);
-            board.events.push({ kind: k.d < 0 ? "tray" : "slot", gold: k.gold, star: k.star, x: k.x });
+            board.events.push({ kind: k.d < 0 ? "tray" : "slot", gold: k.gold, star: k.star, half: k.half, prize: k.prize, x: k.x });
             continue;
         }
         k.px = k.x; k.pd = k.d;
@@ -217,18 +223,20 @@ export function step(board) {
                 const o = toks[j];
                 if (o.state !== LIVE || Math.abs(o.y - k.y) >= t * .5) return;
                 const dx = k.x - o.x, dd = k.d - o.d, q = dx * dx + dd * dd;
-                if (q >= d2 || q < 1e-12) return;
-                const dist = Math.sqrt(q), push = (2 * r - dist) * .5 / dist;
+                const span = contact(k,o);
+                if (q >= span * span || q < 1e-12) return;
+                const dist = Math.sqrt(q), push = (span - dist) * .5 / dist;
                 k.x += dx * push; k.d += dd * push;
                 o.x -= dx * push; o.d -= dd * push;
             });
         }
         for (const k of toks) {
             if (k.state !== LIVE) continue;
+            const radius = k.half ? 2*r : r, lim = s.W / 2 - radius;
             if (k.x > lim) k.x = lim; else if (k.x < -lim) k.x = -lim;
-            if (k.d > s.wall - r) k.d = s.wall - r;
+            if (k.d > s.wall - radius) k.d = s.wall - radius;
             // Below the pusher's top and behind its face: the face shoves it forward.
-            if (k.y < s.H - t * .6 && k.d > face - r && k.d < face + s.L) k.d = face - r;
+            if (k.y < s.H - t * .6 && k.d > face - radius && k.d < face + s.L) k.d = face - radius;
         }
     }
     // Speed is what the step actually moved (capped, so a squeeze can't fire a token across the board).
@@ -253,16 +261,16 @@ function fallStep(k, dt) {
 /** Live tokens (in play), for saving and counting. */
 export function liveTokens(board) { return board.tokens.filter(k => k.state === LIVE); }
 
-/** A compact save of the board: [x, d, y, kind] per token in play, in millimetres (kind 0 plain, 1 gold, 2 star). */
+/** A compact save of the board: [x, d, y, kind] per token in play, in millimetres (kind 0 plain, 1 gold, 2 star, 50 half-dollar, otherwise prize value). */
 export function saveBoard(board) {
     return { time: Math.round(board.time * 1000) / 1000, wallsUp: board.wallsUp,
-        tokens: liveTokens(board).map(k => [Math.round(k.x * 1e4) / 10, Math.round(k.d * 1e4) / 10, Math.round(k.y * 1e4) / 10, k.gold ? 1 : k.star ? 2 : 0]) };
+        tokens: liveTokens(board).map(k => [Math.round(k.x * 1e4) / 10, Math.round(k.d * 1e4) / 10, Math.round(k.y * 1e4) / 10, k.gold ? 1 : k.star ? 2 : k.half ? 50 : k.prize]) };
 }
 /** Restores a saveBoard() result. Returns false if it does not look like one. */
 export function loadBoard(board, saved) {
     if (!saved || !Array.isArray(saved.tokens) || saved.tokens.length > 600) return false;
     board.tokens = saved.tokens.filter(a => Array.isArray(a) && a.length >= 4 && a.slice(0, 3).every(Number.isFinite))
-        .map(([x, d, y, g]) => token(x / 1000, d / 1000, y / 1000, g === 1, Math.random() * 6.28, g === 2));
+        .map(([x, d, y, g]) => token(x / 1000, d / 1000, y / 1000, g === 1, Math.random() * 6.28, g === 2, g, g === 50));
     board.time = Number.isFinite(saved.time) ? saved.time : 0;
     board.wallsUp = Number.isInteger(saved.wallsUp) ? saved.wallsUp : 0;
     return true;
@@ -279,16 +287,19 @@ export const RULES = Object.freeze({
     scatter: .035,
     gate: { width: .02, range: .17, period: 1.7 },  // window at the back the token has to fall through, and its sweep
     // A token through the gate drops into the bonus pocket (it does not reach the board) and spins the wheel.
-    // The wheel shows eight even segments but does not land evenly: the big ones come up rarely. That weighting,
+    // The wheel shows nine even segments but does not land evenly: the big ones come up rarely. That weighting,
     // and the side slots, are the house's edge (see the research note).
     // GOLD drops a gold coin onto the board.
-    wheel: [1, 2, 2, 3, 5, 10, "WALLS", "GOLD"],    // numbers are bonus tokens dropped onto the board
-    wheelWeights: [30, 22, 12, 9, 5, 1, 7, 3],
+    wheel: [1, 2, 2, "50¢", 3, 5, 10, "WALLS", "GOLD"],    // numbers are bonus tokens dropped onto the board
+    wheelWeights: [30, 22, 9, 3, 9, 5, 1, 7, 3],
     wallsDrops: 12,                                // Walls Up covers the side slots for this many of the player's drops
     jackpot: { seed: 25, growEvery: 100, chance: 1 / 400 }, // tickets; one more every 100 tokens played; rolled each spin
-    goldPays: 8,                                   // tickets for a gold coin over the edge
+    halfPays: 10,
+    goldPays: 20,                                   // tickets for a gold coin over the edge
+    prizeEvery: 160,
     goldEvery: 240,                                // a gold coin joins the bonus drops this often (tokens played)
     starEvery: 45,                                 // a star token joins them this often: pushed off the front, it spins the wheel
+    wheelTime: 2.4,
     bonusGap: .22                                  // seconds between bonus drops
 });
 
@@ -298,10 +309,55 @@ export function gateAt(rules, time) {
     return tri * g.range;
 }
 
+// Upgrade existing tokens in place without disturbing the settled pile or the RNG.
+function dressPile(board) {
+    const plain = board.tokens.filter(k => !k.gold && !k.star && !k.prize);
+    const targets = [[-.14,.13,0],[.13,.25,0],[-.08,.055,3],[.16,.10,5],
+        [-.16,.29,10],[.055,.19,3],[-.04,.23,5],[.055,.32,10]];
+    for (const [x,d,value] of targets) {
+        const score = k => Math.hypot(k.x-x,k.d-d) - Math.min(.02,k.y);
+        plain.sort((a,b) => score(a)-score(b));
+        if (!plain.length || score(plain[0]) > .08) continue;
+        const k = plain.shift();
+        if (!value) k.gold = true;
+        else k.prize = value;
+    }
+}
+
+// Add three towers on clear supports. Move prize stamps onto the top coins so
+// the extra height doesn't multiply the high-value rewards on a fresh board.
+function stackPrizes(board) {
+    const {t,r} = board.spec;
+    const pile = board.tokens;
+    if (pile.length < 100 || pile.length > 560) return;
+    const near = (a,b) => Math.hypot(a.x-b.x,a.d-b.d);
+    const lower = pile.filter(k => k.d > .035 && k.d < .16 && Math.abs(k.x) < .18);
+    const tops = lower.filter(k => k.y >= 4*t && !lower.some(b=>b.y>k.y && near(k,b)<r));
+    for (const [x,d,height] of [[-.155,.082,10],[-.055,.139,13],[.085,.074,9]]) {
+        const score = k => Math.hypot(k.x-x,k.d-d);
+        const base = lower.filter(k => !k.gold && !k.prize && !k.star && k.y < 4*t &&
+            tops.every(b=>near(k,b)>4*r) &&
+            !pile.some(b=>b.y>k.y && near(k,b)<2*r)).sort((a,b)=>score(a)-score(b))[0];
+        if (!base) continue;
+        for (let i=1;i<=height;i++) pile.push(token(base.x,base.d,base.y+i*t,false,i*1.31));
+        tops.push(pile.at(-1));
+    }
+    const loose = pile.filter(k=>k.prize && !tops.includes(k));
+    for (const k of tops) {
+        if (k.gold || k.star || k.prize) continue;
+        const donor = loose.shift();
+        k.prize = donor?.prize || 3;
+        if (donor) donor.prize = 0;
+        k.spin = 0;
+    }
+}
+
 /** A machine with a primed board: settled here from seed, or taken from `primed` (a saveBoard() of one). */
 export function createMachine({ spec = SPEC, rules = RULES, seed = 7, random = Math.random, primed = null } = {}) {
     const board = createBoard(spec);
     if (!primed || !loadBoard(board, primed)) prime(board, { seed });
+    dressPile(board);
+    stackPrizes(board);
     return { board, rules, random, acc: 0, tokens: 0, pips: 0, tickets: 0,
         ticketsIn: 0, ticketsOut: 0, played: 0, spins: 0, jackpots: 0,
         jackpot: rules.jackpot.seed, jackpotPart: 0, goldPart: 0, starPart: 0,
@@ -325,6 +381,7 @@ export function dropToken(m, x) {
     if (b.wallsUp > 0) b.wallsUp--;
     if (++m.jackpotPart >= r.jackpot.growEvery) { m.jackpotPart = 0; m.jackpot++; }
     if (++m.goldPart >= r.goldEvery) { m.goldPart = 0; m.queue.push({ gold: true }); }
+    if (m.played % r.prizeEvery === 0) m.queue.push({ prize: PRIZES[(m.played / r.prizeEvery - 1) % PRIZES.length] });
     if (++m.starPart >= r.starEvery) { m.starPart = 0; m.queue.push({ star: true }); }
     const lim = b.spec.W / 2 - b.spec.r, g = Math.sqrt(-2 * Math.log(1 - m.random())) * Math.cos(6.2832 * m.random());
     const at = Math.max(-lim, Math.min(lim, x + g * r.scatter));
@@ -342,11 +399,14 @@ export function dropToken(m, x) {
 export function spinWheel(m, why = "gate") {
     const r = m.rules, b = m.board;
     m.spins++;
+    // A star can trigger a spin mid-step, before the renderer sees its event.
+    m.queueWait = Math.max(m.queueWait, r.wheelTime + .2);
     let roll = m.random() * r.wheelWeights.reduce((a, w) => a + w, 0), seg = 0;
     while (roll >= r.wheelWeights[seg]) roll -= r.wheelWeights[seg++];
     const value = r.wheel[seg];
     const spin = { seg, value, why, jackpot: m.random() < r.jackpot.chance };
     if (value === "WALLS") b.wallsUp = r.wallsDrops;
+    else if (value === "50¢") m.queue.push({ half: true });
     else if (value === "GOLD") m.queue.push({ gold: true });
     else for (let i = 0; i < value; i++) m.queue.push({});
     if (spin.jackpot) {
@@ -373,7 +433,7 @@ export function collectTickets(m) { const n = m.tickets; m.tickets = 0; return n
  * the wheel results star tokens won.
  */
 export function runMachine(m, dt) {
-    const b = m.board, s = b.spec, out = { tray: 0, slot: 0, gold: 0, stars: 0, spins: [], tickets: 0, lands: 0, bonusDrops: 0 };
+    const b = m.board, s = b.spec, out = { tray: 0, slot: 0, gold: 0, halves: 0, colored: 0, stars: 0, spins: [], tickets: 0, lands: 0, bonusDrops: 0 };
     m.acc = Math.min(m.acc + dt, .25);
     while (m.acc >= s.dt) {
         m.acc -= s.dt;
@@ -381,7 +441,7 @@ export function runMachine(m, dt) {
             m.queueWait -= s.dt;
             if (m.queueWait <= 0) {
                 const q = m.queue.shift();
-                drop(b, (m.random() - .5) * (s.W - 2 * s.r), { gold: !!q.gold, star: !!q.star, random: m.random });
+                drop(b, (m.random() - .5) * (s.W - 2 * s.r), { gold: !!q.gold, star: !!q.star, half: !!q.half, prize: q.prize, random: m.random });
                 m.queueWait = m.rules.bonusGap;
                 out.bonusDrops++;
             }
@@ -392,6 +452,8 @@ export function runMachine(m, dt) {
             if (e.kind === "slot") { out.slot++; continue; }
             out.tray++;
             if (e.gold) { out.gold++; payTickets(m, m.rules.goldPays, "gold"); out.tickets += m.rules.goldPays; }
+            else if (e.half) { out.halves++; payTickets(m, m.rules.halfPays, "half"); out.tickets += m.rules.halfPays; }
+            else if (e.prize) { out.colored += e.prize; payTickets(m, e.prize, "colored"); out.tickets += e.prize; }
             else if (e.star) { out.stars++; out.spins.push(spinWheel(m, "star")); }
             else if (++m.pips >= m.rules.perTicket) { m.pips = 0; payTickets(m, 1, "tokens"); out.tickets++; }
         }
@@ -405,12 +467,14 @@ export function returnRate(m) { return m.ticketsIn ? m.ticketsOut / m.ticketsIn 
 
 /** Everything worth keeping between visits. */
 export function saveMachine(m) {
-    return { v: 1, board: saveBoard(m.board), tokens: m.tokens, pips: m.pips, jackpot: m.jackpot, jackpotPart: m.jackpotPart,
-        goldPart: m.goldPart, starPart: m.starPart, queue: m.queue.map(q => q.gold ? 1 : q.star ? 2 : 0), ticketsIn: m.ticketsIn, ticketsOut: m.ticketsOut, played: m.played };
+    return { v: 3, board: saveBoard(m.board), tokens: m.tokens, pips: m.pips, jackpot: m.jackpot, jackpotPart: m.jackpotPart,
+        goldPart: m.goldPart, starPart: m.starPart, queueWait: m.queueWait, queue: m.queue.map(q => q.gold ? 1 : q.star ? 2 : q.half ? 50 : prizeOf(q.prize)), ticketsIn: m.ticketsIn, ticketsOut: m.ticketsOut, played: m.played };
 }
 /** Restores saveMachine() onto a machine; false (machine untouched) if it does not fit. */
 export function loadMachine(m, saved) {
-    if (!saved || saved.v !== 1 || !loadBoard(m.board, saved.board)) return false;
+    if (!saved || ![1, 2, 3].includes(saved.v) || !loadBoard(m.board, saved.board)) return false;
+    if (saved.v === 1) dressPile(m.board);
+    if (saved.v < 3) stackPrizes(m.board);
     const int = (v, lo, hi, d) => Number.isInteger(v) && v >= lo && v <= hi ? v : d;
     m.tokens = int(saved.tokens, 0, 1e5, 0);
     m.pips = int(saved.pips, 0, m.rules.perTicket - 1, 0);
@@ -418,7 +482,8 @@ export function loadMachine(m, saved) {
     m.jackpotPart = int(saved.jackpotPart, 0, m.rules.jackpot.growEvery, 0);
     m.goldPart = int(saved.goldPart, 0, m.rules.goldEvery, 0);
     m.starPart = int(saved.starPart, 0, m.rules.starEvery, 0);
-    m.queue = Array.isArray(saved.queue) ? saved.queue.slice(0, 200).map(k => k === 1 ? { gold: true } : k === 2 ? { star: true } : {})
+    m.queueWait = Number.isFinite(saved.queueWait) ? Math.max(0, Math.min(saved.queueWait, m.rules.wheelTime + .2)) : 0;
+    m.queue = Array.isArray(saved.queue) ? saved.queue.slice(0, 200).map(k => k === 1 ? { gold: true } : k === 2 ? { star: true } : k === 50 ? { half: true } : prizeOf(k) ? { prize: k } : {})
         : Array.from({ length: int(saved.queue, 0, 200, 0) }, () => ({}));
     m.ticketsIn = int(saved.ticketsIn, 0, 1e7, 0);
     m.ticketsOut = int(saved.ticketsOut, 0, 1e7, 0);

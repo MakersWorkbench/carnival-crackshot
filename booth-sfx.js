@@ -103,6 +103,69 @@ function voice(c, out, buf) {
 // Each sound is (voice, t, o): t is the start time, o is {vel, pitch, ...}.
 // vel is already clamped; p is the random pitch spread so repeats never sound identical.
 const SOUNDS = {
+    // Short overlapping drive strokes keep the mechanism in time and wind down on exit.
+    // A rising mallet run resolves into a bright major-sixth chord over the tray.
+    pusherPrize(v,t,o) {
+        const root = o.big ? 523.25 : 440;
+        for (const [i,ratio] of [1,1.25,1.5,2,2.5,3].entries()) {
+            const at=t+i*.067, f=root*ratio;
+            v.bell(at,f,.115*o.vel,.41);
+            v.osc(at,"triangle",f*.99,f,.105*o.vel,.24);
+        }
+        for (const ratio of [.5,1,1.25,1.5,1.6667]) {
+            v.osc(t+.41,"triangle",root*ratio,root*ratio,.085*o.vel,.95,.017);
+        }
+        v.bell(t+.41,root*2,.12*o.vel,1.15);
+        if (o.big) v.bell(t+.63,root*3,.11*o.vel,1.2);
+    },
+    // A short drum pickup and staggered brass chords mark the wheel stopping.
+    pusherFanfare(v,t,o) {
+        for (let i=0;i<4;i++) {
+            v.hiss(t+i*.048,{f:1700,q:.7,peak:.09+i*.025,decay:.085});
+        }
+        for (const [beat,root,duration] of [[0,293.66,.26],[.19,392,.31],[.38,523.25,1.2]]) {
+            const at=t+beat;
+            v.thud(at,105,.14,.19);
+            for (const r of [.5,1,1.25,1.5]) {
+                v.osc(at,"triangle",root*r*.975,root*r,.114*o.vel,duration,.012);
+                v.osc(at,"sawtooth",root*r,root*r,.025*o.vel,duration*.74,.018);
+            }
+        }
+        for (const [i,f] of [1046,1318,1568,2093].entries()) v.bell(t+.42+i*.09,f,.085*o.vel,.85);
+        if (o.jackpot) for (const [i,f] of [784,1046,1318,1568,2093].entries()) v.bell(t+.94+i*.11,f,.14,1.3);
+    },
+    pusherDrive(v,t,o) {
+        v.roll(t,.38,.17*o.vel,270,1.8,23);
+        v.osc(t,"triangle",114*o.p,120*o.p,.055*o.vel,.38,.045);
+        v.hiss(t,{f:760*o.p,q:2,peak:.06*o.vel,attack:.055,decay:.32});
+    },
+    pusherStop(v,t,o) {
+        v.thud(t,126,.17*o.vel,.14);
+        v.hiss(t+.025,{f:980,peak:.18*o.vel,decay:.085});
+    },
+    pusherFeed(v,t,o) {
+        v.hiss(t,{f:3300,f1:830,peak:.28*o.vel,decay:.12});
+        v.roll(t,.14,.29*o.vel,1150,1,35);
+        v.partials(t+.065,1320*o.p,[[1,1,1],[2.44,.6,.6]],.14*o.vel,.105);
+    },
+    pusherCoin(v,t,o) {
+        const f=rnd(1580,2200)*o.p;
+        v.hiss(t,{f:4200,peak:.25*o.vel,decay:.046});
+        v.partials(t,f,[[1,1,1],[1.69,.64,.6],[2.73,.35,.45]],.19*o.vel,.19);
+        v.partials(t+rnd(.025,.057),f*.91,[[1,1,1],[2.2,.5,.7]],.09*o.vel,.1);
+    },
+    pusherTray(v,t,o) {
+        v.thud(t+.09,320,.24*o.vel,.12);
+        for(let i=0;i<3;i++) SOUNDS.pusherCoin(v,t+.09+i*.055,{p:.73+i*.12,vel:o.vel*(1-i*.28)});
+    },
+    pusherSlot(v,t,o) {
+        v.roll(t,.23,.24*o.vel,530,1.7,21);
+        v.thud(t+.18,205,.18*o.vel,.09);
+    },
+    pusherWheel(v,t,o) {
+        v.roll(t,.78,.28*o.vel,610,.9,28);
+        v.hiss(t,{f:1800,f1:330,peak:.18*o.vel,attack:.09,decay:1.25});
+    },
     duckRoll(v,t,{vel,dur=1}) {
         v.thud(t,157,.23*vel,.16);
         v.wood(t+.009,303,.095*vel);

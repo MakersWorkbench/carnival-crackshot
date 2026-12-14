@@ -1675,7 +1675,7 @@ export function mountBooth(app,controller) {
             duck.pivot.setLocalEulerAngles(-88*fall,0,0);
         }
         const clearAds=paperSelected && !adsGun.checked;
-        adsOption.hidden=!ready || ((atCounter || approaching) && !paperSelected);
+        adsOption.hidden=!ready || pusher.active || ((atCounter || approaching) && !paperSelected);
         dartOption.hidden=!(ready && atCounter && basketSelected && basket===gridBooth);
         pushOption.hidden=!(ready && atCounter && basketSelected && basket.id==="ski");
         gun.enabled=playing && (!basketSelected||atWheel()) && !milkSelected && !dartsSelected && !derbySelected && !(clearAds && ads>.82);

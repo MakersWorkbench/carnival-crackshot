@@ -19,7 +19,7 @@ test("a primed board holds a full pile and is settled before anyone plays", () =
     }
 });
 
-test("four tokens out the front pay a ticket, a gold coin pays eight, the side slots pay nothing", () => {
+test("four tokens out the front pay a ticket, a gold coin pays twenty, the side slots pay nothing", () => {
     const m = createMachine({ seed: 3, random: seeded(2) });
     const edge = (SPEC.W / 2 - SPEC.r) * 1000;
     // Five over the lip, one gold over the lip, two hard against the side walls over the slots.
@@ -31,8 +31,8 @@ test("four tokens out the front pay a ticket, a gold coin pays eight, the side s
     assert.equal(out.tray, 6);
     assert.equal(out.slot, 2);
     assert.equal(out.gold, 1);
-    assert.equal(m.ticketsOut, 1 + RULES.goldPays, "one for four plain tokens, eight for the gold");
-    assert.equal(RULES.goldPays, 8);
+    assert.equal(m.ticketsOut, 1 + RULES.goldPays, "one for four plain tokens, twenty for the gold");
+    assert.equal(RULES.goldPays, 20);
     assert.equal(m.pips, 1, "the fifth plain token waits toward the next ticket");
     assert.ok(SPEC.slot > SPEC.r, "a slot is wider than a token's radius, or nothing could fall in");
 });
@@ -69,17 +69,20 @@ test("a token through the gate goes into the bonus pocket and spins the wheel", 
     assert.equal(m.board.tokens.length, tokensBefore + 1);
 });
 
-test("the house keeps its edge: aimless play gets back roughly 75-97% of tickets, before jackpots", () => {
+test("seeded 150-ticket session separates ordinary returns from high-value prizes", () => {
     const rnd = seeded(5), m = createMachine({ seed: 3, random: rnd });
     for (let t = 0; t < 150; t++) {
         insertTicket(m);
         while (m.tokens > 0) { dropToken(m, (rnd() - .5) * SPEC.W * .9); runMachine(m, 1); }
     }
     for (let i = 0; i < 15; i++) runMachine(m, 1);
-    const jack = m.log.filter(e => e.why === "jackpot").reduce((a, e) => a + e.n, 0);
-    const back = (m.ticketsOut - jack) / m.ticketsIn;
-    assert.ok(back > .75 && back < .97, `returned ${back.toFixed(3)} of tickets in`);
-    assert.ok(returnRate(m) > 0);
+    // The richer starting pile can put the machine above break-even before wallet limits.
+    const total = why => m.log.filter(e => e.why === why).reduce((a,e) => a + e.n, 0);
+    assert.equal(total("tokens"), 112);
+    assert.equal(total("gold"), 5 * RULES.goldPays);
+    assert.equal(total("colored"), 36);
+    assert.equal(total("half"), 0);
+    assert.equal(returnRate(m), (248 + total("jackpot")) / 150);
 });
 
 test("the machine saves and restores between visits", () => {
@@ -126,4 +129,102 @@ test("star tokens and the bonus queue survive a save", () => {
     assert.equal(loadMachine(n, JSON.parse(JSON.stringify(saveMachine(m)))), true);
     assert.deepEqual(n.board.tokens.map(k => [k.gold, k.star]), [[false, true], [true, false]]);
     assert.deepEqual(n.queue, [{ star: true }, { gold: true }, {}]);
+});
+
+test("colored coins save, pay across the lip and leave silver progress alone", () => {
+    const m = createMachine();
+    assert.ok(m.board.tokens.filter(k => k.gold).length >= 4);
+    loadBoard(m.board, { tokens: [[-90,-5,0,3],[0,-5,0,5],[90,-5,0,10],[216,30,0,10]] });
+    m.queue.push({prize: 5});
+    const n = createMachine();
+    assert.ok(loadMachine(n, saveMachine(m)));
+    assert.deepEqual(n.queue, m.queue);
+    const out = runMachine(n, .1);
+    assert.equal(out.colored, 18);
+    assert.equal(n.ticketsOut, 18);
+    assert.equal(n.pips, 0);
+    assert.equal(out.slot, 1);
+});
+
+test("old piles receive the extra prizes once and keep the same coordinates", () => {
+    const m = createMachine({primed:{tokens:[]}});
+    const tokens = [[-140,130,0,0],[130,250,0,0],[-80,55,0,0],[160,100,0,0],[-160,290,0,0]];
+    assert.ok(loadMachine(m, {v:1, board:{tokens}}));
+    const upgraded = saveMachine(m);
+    assert.deepEqual(upgraded.board.tokens, tokens.map(([x,d,y],i)=>[x,d,y,[1,1,3,5,10][i]]));
+    assert.ok(loadMachine(m, upgraded));
+    assert.deepEqual(saveMachine(m), upgraded);
+});
+
+test("colored bonus drops cycle through all three values", () => {
+    const m = createMachine({primed:{tokens:[]},random:seeded(5)});
+    for (const value of [3,5,10]) {
+        m.played += RULES.prizeEvery - 1;
+        m.tokens = 1;
+        dropToken(m,.2);
+        assert.deepEqual(m.queue[0],{prize:value});
+        runMachine(m,.25);
+        assert.ok(m.board.tokens.some(k=>k.prize===value));
+        runMachine(m,1);
+    }
+});
+
+test("each settled layout has at least three tall prize stacks and no free spill", async () => {
+    const {default: boards} = await import("../coin-pusher-primed.json", {with:{type:"json"}});
+    for (const primed of boards) {
+        const m = createMachine({primed});
+        assert.equal(m.board.tokens.length,primed.tokens.length+32);
+        for (let i=0;i<16;i++) assert.equal(runMachine(m,.25).tray,0);
+        assert.ok(m.board.tokens.filter(k=>k.prize && k.d<.18 && k.y>=8*SPEC.t).length>=3);
+        const n = createMachine({primed});
+        loadMachine(n,saveMachine(m));
+        assert.equal(n.board.tokens.length,m.board.tokens.length);
+    }
+});
+
+test("50¢ wheel prize persists through the queue and the board, paying once at the front", () => {
+    const make = () => createMachine({primed:{tokens:[]}, random:()=>.7});
+    const m = make();
+    assert.equal(spinWheel(m).value,"50¢");
+    assert.equal(m.ticketsOut,0);
+    const queued = make();
+    loadMachine(queued,saveMachine(m));
+    assert.deepEqual(queued.queue,[{half:true}]);
+    for (let i=0;i<10;i++) assert.equal(runMachine(queued,.25).bonusDrops,0);
+    assert.equal(runMachine(queued,.25).bonusDrops,1);
+    assert.equal(queued.ticketsOut,0);
+    const n = make();
+    loadMachine(n,saveMachine(queued));
+    assert.equal(n.board.tokens[0].half,true);
+    n.board.tokens[0].d=-.01;
+    const out=runMachine(n,.1);
+    assert.equal(out.halves,1);
+    assert.equal(out.tickets,10);
+    assert.equal(runMachine(n,.2).tickets,0);
+    assert.equal(n.ticketsOut,10);
+    assert.equal(n.pips,0);
+});
+
+test("50¢ discs contact across two grid cells and respect the walls and pusher", () => {
+    const b=createBoard();
+    loadBoard(b,{tokens:[[-15,100,0,50],[20,100,0,0],[215,150,0,50],[-90,260,0,50]]});
+    step(b);
+    const [half,plain,wall,face]=b.tokens;
+    assert.ok(plain.x-half.x >= 3*SPEC.r-1e-8);
+    assert.ok(wall.x<=SPEC.W/2-2*SPEC.r);
+    assert.ok(face.d<=SPEC.face-2*SPEC.r);
+    loadBoard(b,{tokens:[[-20,90,0,50],[20,90,0,50]]});
+    step(b);
+    assert.ok(b.tokens[1].x-b.tokens[0].x >= 4*SPEC.r-1e-8);
+});
+
+test("a star arriving mid-step waits for the wheel before releasing a half-dollar", () => {
+    const m=createMachine({primed:{tokens:[[-100,-5,0,2]]},random:()=>.7});
+    const start=runMachine(m,.1);
+    assert.equal(start.spins[0].value,"50¢");
+    assert.equal(start.bonusDrops,0);
+    for (let i=0;i<9;i++) assert.equal(runMachine(m,.25).bonusDrops,0);
+    assert.equal(runMachine(m,.1).bonusDrops,0);
+    assert.equal(runMachine(m,.25).bonusDrops,1);
+    assert.equal(m.ticketsOut,0);
 });

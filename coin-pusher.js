@@ -20,9 +20,10 @@ import {
     StandardMaterial, Texture, Vec3, VertexBuffer, VertexFormat, calculateTangents
 } from "playcanvas";
 import {
-    RULES, SPEC, collectTickets, createMachine, dropToken, gateAt, insertTicket, loadMachine, pusherAt,
+    PRIZES, RULES, SPEC, collectTickets, createMachine, dropToken, gateAt, insertTicket, loadMachine, pusherAt,
     returnRate, runMachine, saveMachine
 } from "./coin-pusher-sim.mjs";
+import { inks, marquee, midwayPrint, payPanel, sidePrint } from "./pusher-trim.js";
 import primedBoards from "./coin-pusher-primed.json";
 import modelUrl from "./models/circus-pusher.glb?url";
 import { batchStatic } from "./static-batch.js";
@@ -43,9 +44,9 @@ const BASE_TOP = .90, HEAD_Y = 1.78, PT = .05;     // the base's deck, the top o
 const fx = y => .70 - .10 * (y - BASE_TOP) / (HEAD_Y - BASE_TOP);   // the cabin frame's half width at height y
 const HALF_BASE = .72, BLOCK = 1.0;                // the base's half size; players are held this far from centre
 const SAVE_PREFIX = "crackshot.pusher.v2.", OWED_PREFIX = "crackshot.pusher.owed.";
-const MAX_PER = { silver: 640, gold: 48, star: 48 };   // tokens of each kind one station can show
+const MAX_PER = { silver: 640, half: 48, gold: 48, star: 48, 3: 48, 5: 48, 10: 48 };   // tokens of each kind one station can show
 const DETAIL_RANGE = 16, SIM_RANGE = 12, LIGHT_RANGE = 22;
-const WHEEL_TIME = 2.4;                            // seconds the bonus wheel spins
+const WHEEL_TIME = RULES.wheelTime;                            // seconds the bonus wheel spins
 const DROP_GAP = .28;                              // the chute takes this long to reload
 
 const toLocal = (x, d, y) => [x, FLOOR + y, FRONT - d];
@@ -98,6 +99,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     const cream = keepMat(finish("Pusher ticket cream", "#f3e6c4", .45));
     const black = keepMat(finish("Pusher shadow black", "#0b0b0d", .2));
     const pusherRed = keepMat(finish("Pusher block red", "#c8202a", .7));
+    const turquoise = glow("Chute turquoise","#00d9e5",1.25);
     const gateGlow = glow("Pusher gate light", "#ffd23a", 2.2);
     const bulbOn = glow("Pusher bulb lit", "#ffe7a0", 3);
     const wallsGlow = glow("Pusher walls-up light", "#5cf08a", 2);
@@ -136,24 +138,16 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             const bg = g.createLinearGradient(0, 0, 0, QH);
             bg.addColorStop(0, "#1d2c66"); bg.addColorStop(1, "#0d1433");
             g.fillStyle = bg; g.fillRect(0, 0, QW, QH);
-            const cx = QW / 2, cy = QH * .45;
+            const cx = QW / 2, cy = QH * .53;
             rays(g, cx, cy, 260, 24, "#24367a", "#2f4590", q * .2);
-            g.beginPath(); g.arc(cx, cy, 92, 0, 7); g.fillStyle = "#e8b64a"; g.fill();
-            g.beginPath(); g.arc(cx, cy, 84, 0, 7); g.fillStyle = "#b3141c"; g.fill();
-            for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; g.beginPath(); g.arc(cx + Math.cos(a) * 88, cy + Math.sin(a) * 88, 3.4, 0, 7); g.fillStyle = "#fff3d0"; g.fill(); }
+            g.beginPath(); g.arc(cx, cy, 69, 0, 7); g.fillStyle = "#e8b64a"; g.fill();
+            g.beginPath(); g.arc(cx, cy, 64, 0, 7); g.fillStyle = "#b3141c"; g.fill();
             // Top band: the game's name and the station number.
             g.fillStyle = "#b3141c"; g.fillRect(0, 0, QW, 88);
             g.fillStyle = "#e8b64a"; g.fillRect(0, 84, QW, 5);
             g.textAlign = "center"; g.textBaseline = "middle";
             outlined(g, "CC TOKENS", cx, 34, `40px ${SIGN_FONT}`, "#ffd760", "#5a0b0b", 7);
             g.font = "bold 17px Georgia, serif"; g.fillStyle = "#fff3d0"; g.fillText(`★  STATION ${q + 1}  ★`, cx, 70);
-            // How it pays, between the band and the wheel.
-            g.font = "bold 15px Georgia, serif"; g.fillStyle = "#ffd760";
-            g.fillText("GOLD TOKEN = 8 TICKETS", cx, 106);
-            g.fillStyle = "#fff3d0"; g.fillText("STAR TOKEN = SPIN", cx, 126);
-            // And under it, just above the back wall.
-            g.font = "bold 16px Georgia, serif"; g.fillStyle = "#fff3d0";
-            g.fillText("4 TOKENS = 1 TICKET", cx, 254);
             g.restore();
         }
     });
@@ -187,6 +181,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         bg.addColorStop(0, "#2b3f8f"); bg.addColorStop(1, "#101a48");
         g.fillStyle = bg; g.fillRect(0, 0, w, h);
         rays(g, w / 2, h * .62, 520, 28, "#1d2c66", "#30489a");
+        marquee(g,w,h);
         // Balloons up in the peak.
         for (const [x, y, c] of [[120, 120, "#d92b2b"], [196, 70, "#ffd23a"], [316, 70, "#2bb35a"], [392, 120, "#e88a1c"]]) {
             g.strokeStyle = "#e8e2cc"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y + 34); g.quadraticCurveTo(x + 8, y + 70, w / 2, 200); g.stroke();
@@ -206,7 +201,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     const signMat = artMat("Pusher topper sign art", signTex, 1.1);
 
     // Bonus wheel: one face for all stations.
-    const segColors = ["#d92b2b", "#f3e6c4", "#2b62d9", "#f3e6c4", "#2bb35a", "#e88a1c", "#ffd23a", "#7d2bd9"];
+    const segColors = ["#d92b2b", "#f3e6c4", "#2b62d9", "#008999", "#f3e6c4", "#2bb35a", "#e88a1c", "#ffd23a", "#7d2bd9"];
     const wheelTex = canvasTex("Pusher wheel", 256, 256, (g, w) => {
         const c = w / 2, n = R.wheel.length;
         for (let i = 0; i < n; i++) {
@@ -217,8 +212,8 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             g.fillStyle = segColors[i] === "#f3e6c4" || segColors[i] === "#ffd23a" ? "#14204a" : "#ffffff";
             g.textAlign = "center"; g.textBaseline = "middle";
             const v = R.wheel[i];
-            g.font = typeof v === "string" ? "bold 19px Georgia, serif" : "bold 40px Georgia, serif";
-            g.fillText(String(v), 0, -78);
+            g.font = v === "50¢" ? "900 27px Arial" : typeof v === "string" ? "bold 17px Arial" : "bold 38px Georgia, serif";
+            g.fillText(String(v), 0, -83, 51);
             g.restore();
         }
         g.beginPath(); g.arc(c, c, 122, 0, 7); g.lineWidth = 6; g.strokeStyle = "#e8b64a"; g.stroke();
@@ -269,8 +264,23 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         m.update();
         return keepMat(m);
     }
-    const silverMat = tokenMaterial("CC token silver", tokenMaps("CC token silver", "#c9ced5", "#eef1f4", "#7d848c", stampCC), .82);
-    const goldMat = tokenMaterial("CC token gold", tokenMaps("CC token gold", "#e0b54e", "#f6d98a", "#94681e", stampCC), .8);
+    const silverMat = tokenMaterial("CC token silver", tokenMaps("CC token silver", "#c9ced5", "#eef1f4", "#7d848c", stampCC), .69);
+    const prizeMat = value => {
+        const name = "CC token " + value;
+        const maps = tokenMaps(name, inks[value], value === 20 ? "#ffea66" : "#ffffff", "#321438", (h,c) => {
+            h.font = "900 128px Arial"; h.textAlign = "center"; h.textBaseline = "middle";
+            h.fillStyle = value === 20 ? "#111111" : "#ffffff"; h.fillText(value,c,c+7);
+        });
+        const m = tokenMaterial(name,maps,.63,.25);
+        m.emissiveMap=maps.color; m.emissive.set(1,1,1); m.emissiveIntensity=.32; m.update();
+        return m;
+    };
+    const goldMat = prizeMat(R.goldPays);
+    const halfMat = tokenMaterial("CC half-dollar", tokenMaps("CC half-dollar", "#66eeff", "#f7ffff", "#081555", (h,c)=>{
+        h.fillStyle="#111111"; h.font="900 94px Arial"; h.textAlign="center"; h.textBaseline="middle";
+        h.fillText("50¢",c,c+5,164);
+    }),.64,.3);
+    halfMat.emissiveMap=halfMat.diffuseMap; halfMat.emissive.set(1,1,1); halfMat.emissiveIntensity=.25; halfMat.update();
     const starMat = tokenMaterial("CC token star", tokenMaps("CC token star", "#c4262e", "#f0cf6e", "#1d2d6b", stampStar), .75, .35);
 
     function discMesh() {
@@ -307,7 +317,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         return mesh;
     }
     const disc = discMesh();
-    const KINDS = ["silver", "gold", "star"];
+    const KINDS = ["silver", "gold", "half", "star", ...PRIZES];
     function instanced(name, material, max) {
         const vb = new VertexBuffer(device, VertexFormat.getDefaultInstancingFormat(device), max, { usage: BUFFER_DYNAMIC });
         const mi = new MeshInstance(disc, material);
@@ -322,6 +332,8 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     }
     // Two cabinets' worth of stations can be close enough to draw.
     const shared = {
+        ...Object.fromEntries(PRIZES.map(v => [v,instanced("CC tokens "+v,prizeMat(v),MAX_PER[v]*8)])),
+        half: instanced("50 cent pieces",halfMat,MAX_PER.half * 8),
         silver: instanced("CC tokens silver", silverMat, MAX_PER.silver * 8),
         gold: instanced("CC tokens gold", goldMat, MAX_PER.gold * 8),
         star: instanced("CC tokens star", starMat, MAX_PER.star * 8)
@@ -352,10 +364,109 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     // ---- Cabinets and stations ---------------------------------------------------------------------------
     const half = S.W / 2, backZ = FRONT - S.wall, lim = half - S.r;
     const chuteY = FLOOR + S.H + .18, dropZ = FRONT - (S.wall - S.r - .01), gateY = FLOOR + S.H + .085;
-    const wheelR = .085, wheelY = FLOOR + .43, wheelZ = backZ + .004;
+    const wheelR = .074, wheelY = FLOOR + .383, wheelZ = backZ + .006;
     const SLOT_Z = HALF_BASE + .058 - ST_Z, SLOT_Y = .266;   // the dispenser's ticket slot, in station space
     const box = (parent, name, mat, x0, x1, y0, y1, z0, z1) =>
         solid(parent, name, "box", mat, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0]);
+
+    const marker = artMat("Chute coin",canvasTex("Drop pointer",192,256,g=>{
+        g.beginPath(); g.moveTo(25,140); g.lineTo(96,252); g.lineTo(167,140);
+        g.fillStyle="#00f6ff"; g.strokeStyle="#071938"; g.lineWidth=8; g.closePath(); g.stroke(); g.fill();
+        for (const [r,c] of [[94,"#09194b"],[87,"#00faff"],[75,"#77360d"],[69,"#fff186"],[59,"#e99909"]]) {
+            g.beginPath(); g.arc(96,96,r,0,Math.PI*2); g.fillStyle=c; g.fill();
+        }
+        g.textAlign="center"; g.textBaseline="middle";
+        outlined(g,"CC",96,101,"900 67px Georgia","#fff7bc","#8f3a05",9);
+    }),.7,true);
+    const print = artMat("Pusher star enamel", canvasTex("Side stars",512,512,sidePrint),.32);
+    const midway = artMat("Pusher twilight circus",canvasTex("Bigtop panorama",1024,576,midwayPrint),.45);
+    const pay = artMat("Pusher prize board", canvasTex("Prize legend",288,996,payPanel),.52);
+    const lens = canvasTex("Cabochon lens",64,64,g => {
+        const grad = g.createRadialGradient(30,26,2,32,32,32);
+        for (const [t,c] of [[0,"#ffffff"],[.45,"#dedede"],[.62,"#777777"],[.68,"#ffffff"],[.72,"#343434"],[1,"#00000000"]]) grad.addColorStop(t,c);
+        g.fillStyle=grad; g.fillRect(0,0,64,64);
+    });
+    function dressStation(root,side,mover) {
+        const face = solid(root,"Prize enamel","plane",pay,[side*.302,FLOOR+.237,FRONT+.002],[.094,1,.32]);
+        face.setLocalEulerAngles(90,0,0);
+        mover(face);
+        face.render.castShadows=false;
+        const mural=solid(root,"Pusher big top","plane",midway,[0,FLOOR+.183,backZ+.004],[.377,1,.212]);
+        mural.setLocalEulerAngles(90,0,0);
+        mural.render.castShadows=false;
+        const banks = Array.from({length:6},()=>[]);
+        for (const e of [-1,1]) {
+            const x=e*(half-.001);
+            const panel=solid(root,"Star enamel","plane",print,[x,FLOOR+.21,.03],[.38,1,.42]);
+            panel.setLocalEulerAngles(90,-90*e,0);
+            panel.render.castShadows=false;
+            for (const z of [backZ+.028,FRONT-.028]) {
+                for(let i=0;i<15;i++) {
+                    const y=FLOOR+.021+i*.027, r=.014;
+                    const pt=(u,v)=>[x-e*.001,y+r*v,z+e*r*u];
+                    banks[i%6].push([pt(-1,-1),pt(1,-1),pt(1,1),pt(-1,1)]);
+                }
+            }
+        }
+        for(let i=0;i<30;i++) {
+            if (i === 0) continue; // Leave room for the fixed pointer.
+            const a=i*Math.PI/15,x=.086*Math.sin(a),y=wheelY+.086*Math.cos(a),z=wheelZ+.002,r=.009;
+            banks[i%6].push([[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z]]);
+        }
+        for(let i=0;i<24;i++) {
+            const x=(i-11.5)*.018,y=FLOOR+.01,z=FRONT+.036,r=.008;
+            banks[Math.min(i,23-i)%6].push([[x-r,y-r,z],[x+r,y-r,z],[x+r,y+r,z],[x-r,y+r,z]]);
+        }
+        const lights = banks.map((list,i)=>{
+            const mat=glow("Pusher chase "+i,"#ffc444");
+            mat.emissiveMap=lens; mat.opacityMap=lens; mat.opacityMapChannel="a"; mat.alphaTest=.28; mat.update();
+            quads(root,"Pusher chase lenses",mat,list);
+            return mat;
+        });
+        return { lights, payTable: face };
+    }
+    function chase(st,dt) {
+        st.win=Math.max(0,st.win-dt);
+        const mode=st.wheelT<1?2:st.win>0?1:0;
+        const phase=steady?.matches ? 0 : Math.floor(bulbClock*[6,12,16][mode])%6;
+        const key=mode*6+phase+(steady?.matches?18:0);
+        if(st.pattern===key) return;
+        st.pattern=key;
+        const palette=[["#ffbb28","#ff3445"],["#ffdb42","#42ffaa"],["#27eaff","#ff3da9"]][mode];
+        st.lights.forEach((m,i)=>{
+            const d=(i-phase+6)%6;
+            m.emissive.fromString(palette[i%2]);
+            m.emissiveIntensity=steady?.matches?1.6:[4,.28,.26,.36,.7,2][d]*(mode?1.55:1);
+            m.update();
+        });
+    }
+    const beaconRed=glow("Ruby beacon","#ff0816",1.25);
+    const beaconHot=glow("Beacon reflector","#ffb290",4);
+    const backing = artMat("Pusher drum wings",canvasTex("Gold star wings",512,620,g=>{
+        g.beginPath(); g.ellipse(256,219,254,216,0,Math.PI,2*Math.PI);
+        g.lineTo(510,620); g.lineTo(2,620); g.closePath(); g.clip();
+        rays(g,256,320,520,32,"#bd0826","#ef2331");
+        for(const x of [92,420]) for(let y=176;y<610;y+=102) {
+            star5(g,x,y,40,18); g.fillStyle="#ffe27a"; g.fill();
+        }
+        g.lineWidth=10; g.strokeStyle="#ffbb34"; g.beginPath();
+        g.ellipse(256,219,245,207,0,Math.PI,2*Math.PI); g.lineTo(501,620); g.stroke();
+    }),.65,true);
+    function beacon(root) {
+        const base=group(root,"Drum beacon");
+        for(const side of [-1,1]) {
+            const wing=solid(root,"Star wing","plane",backing,[side*.24,2.355,side*-.246],[.8,1,.97]);
+            wing.setLocalEulerAngles(90,side===1?0:180,0);
+            wing.render.castShadows=false;
+        }
+        base.setLocalPosition(.229,2.64,.119);
+        solid(base,"Beacon mount","cylinder",chrome,[0,0,0],[.15,.034,.15]);
+        solid(base,"Ruby glass","cylinder",beaconRed,[0,.064,0],[.122,.094,.122]);
+        solid(base,"Ruby crown","sphere",beaconRed,[0,.106,0],[.122,.075,.122]);
+        const rotor=group(base,"Rotating reflector");
+        solid(rotor,"Reflector","sphere",beaconHot,[0,.07,.057],[.046,.091,.024]).render.castShadows=false;
+        return rotor;
+    }
 
     function buildStation(cab, q) {
         const [s, sx] = STATIONS[q];
@@ -382,17 +493,20 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         box(root, "Pusher front edge trim", chrome, -half, half, FLOOR - .012, FLOOR + .001, FRONT - .006, FRONT);
         // Pusher block: slides under the back wall. Its top is the upper tier.
         const pusher = mover(group(root, "Pusher block"));
-        solid(pusher, "Pusher block body", "box", pusherRed, [0, S.H / 2, -S.L / 2], [S.W - .004, S.H, S.L]);
+        solid(pusher, "Pusher block body", "box", pusherRed, [0, (S.H - .002) / 2, -S.L / 2], [S.W - .004, S.H - .002, S.L]);
         solid(pusher, "Pusher block top", "box", steel, [0, S.H - .001, -S.L / 2], [S.W - .004, .002, S.L]);
-        solid(pusher, "Pusher block face plate", "box", chrome, [0, S.H / 2, -.002], [S.W - .004, S.H * .5, .004]);
+        solid(pusher, "Pusher block face plate", "box", chrome, [0, S.H / 2, 0], [S.W - .004, S.H * .5, .002]);
+        solid(pusher,"Pusher edge light","box",bulbA,[0,S.H*.5,.0015],[S.W-.012,.003,.001]).render.castShadows=false;
         box(root, "Pusher back wall", steel, -half, half, FLOOR + S.H + .004, FLOOR + .3, backZ - .02, backZ);
         box(root, "Pusher back wall trim", chrome, -half, half, FLOOR + .3, FLOOR + .308, backZ - .02, backZ + .004);
         // Chute carriage on its rail, and the bonus gate below it.
         box(root, "Pusher chute rail", chrome, -half, half, chuteY + .03, chuteY + .036, dropZ - .012, dropZ + .012);
         const chute = mover(group(root, "Pusher chute"));
         chute.setLocalPosition(0, chuteY, dropZ);
-        solid(chute, "Pusher chute body", "box", chrome, [0, .015, 0], [.05, .03, .04]);
-        solid(chute, "Pusher chute arrow", "box", gateGlow, [0, -.002, .022], [.008, .008, .004]);
+        solid(chute, "Pusher chute body", "box", turquoise, [0, .015, 0], [.05, .03, .04]);
+        const badge = solid(chute,"Pusher drop pointer","plane",marker,[0,.008,.023],[.058,1,.077]);
+        badge.setLocalEulerAngles(90,0,0);
+        badge.render.castShadows=false;
         box(root, "Pusher gate track", darkSteel, -R.gate.range - .03, R.gate.range + .03, gateY - .016, gateY - .012, dropZ - .015, dropZ + .015);
         const gate = mover(group(root, "Pusher gate"));
         gate.setLocalPosition(0, gateY, dropZ);
@@ -420,6 +534,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         for (const kind of KINDS) cache[kind] = { data: new Float32Array(MAX_PER[kind] * 16), count: 0 };
         return {
             cab, q, s, sx, num: q + 1, root, movers, rails, pusher, chute, gate, wheelPivot, strip, m, saveKey, cache,
+            ...dressStation(root,-s*sx,mover), pattern: -1, win: 0,
             dirty: false, stale: true, aim: 0, ghosts: [],
             wheelAngle: 0, wheelFrom: 0, wheelTo: 0, wheelT: 1, wheelResult: null, lastTickSeg: 0, spins: [],
             stripOut: 0, stripHold: 0
@@ -454,6 +569,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             root.addChild(lamp);
             return lamp;
         });
+        cab.rotor = beacon(root);
         cab.stations = STATIONS.map((_, q) => buildStation(cab, q));
         return cab;
     });
@@ -536,6 +652,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         [hidden]{display:none!important}
         .wrap{position:fixed;inset:0;pointer-events:none;font:600 15px/1.35 system-ui,Segoe UI,sans-serif;color:#fff3d0;z-index:40}
         .panel{position:absolute;left:18px;top:18px;background:rgba(14,20,51,.86);border:2px solid #e8b64a;border-radius:10px;padding:12px 16px;min-width:230px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+        .mirror .panel{left:auto;right:18px;transform-origin:top right}
         h2{margin:0 0 2px;font:400 26px/1 Sancreek,Georgia,serif;color:#ffd760;letter-spacing:.5px}
         .tag{font-size:11px;letter-spacing:1.5px;color:#f39a9a;margin-bottom:8px}
         .row{display:flex;justify-content:space-between;gap:16px}
@@ -545,9 +662,10 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         .pip.on{background:#e8eef4;box-shadow:0 0 6px #fff}
         .walls{color:#5cf08a}
         .help{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:rgba(14,20,51,.82);border-radius:8px;padding:8px 16px;white-space:nowrap;font-size:14px}
-        .toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);font:400 44px/1 Sancreek,Georgia,serif;color:#ffd760;text-shadow:0 3px 0 #7a1010,0 0 18px rgba(0,0,0,.6);opacity:0;transition:opacity .25s;white-space:nowrap}
-        .toast.show{opacity:1}
-        .note{font-size:11px;color:#c9c2a8;margin-top:8px;max-width:230px}
+        .toast{max-width:230px;text-align:center;font:400 21px/1.2 Sancreek,Georgia,serif;color:#ffd760;text-shadow:0 3px 0 #7a1010,0 0 18px rgba(0,0,0,.6);opacity:0;transition:opacity .25s;overflow-wrap:anywhere}
+        .toast.show{opacity:1;margin-top:8px}
+        @media(max-aspect-ratio: 17/10){.panel{transform:scale(.72);transform-origin:top left}}
+        @media(max-width:850px){.help{width:90%;text-align:center;white-space:normal;font-size:12px;bottom:5px}.panel{left:5px;top:5px;transform:scale(.6)}}
     </style>
     <div class="wrap" id="wrap" hidden>
         <div class="panel">
@@ -560,10 +678,9 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             <div class="row">Jackpot <b id="jackpot"></b></div>
             <div class="row walls" id="wallsRow" hidden>Walls Up <b id="walls"></b></div>
             <div class="row">Paid back so far <b id="rate"></b></div>
-            <div class="note">Tickets won at the booths buy tokens here. Every ticket the dispenser prints goes into your Prize Locker.</div>
+            <div class="toast" id="toast"></div>
         </div>
         <div class="help" id="help"></div>
-        <div class="toast" id="toast"></div>
     </div>`;
     const $ = id => ui.getElementById(id);
     const hud = { wrap: $("wrap"), tag: $("tag"), bank: $("bank"), hand: $("hand"), pips: $("pips"), won: $("won"), jackpot: $("jackpot"),
@@ -595,7 +712,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     const keyAbort = new AbortController();
     window.addEventListener("keyup", e => held.delete(e.code), { signal: keyAbort.signal });
     window.addEventListener("blur", () => held.clear(), { signal: keyAbort.signal });
-    const sfxGap = { land: 0, tray: 0, ticket: 0 };
+    const sfxGap = { prize: 0, drive: 0, slot: 0, land: 0, tray: 0, ticket: 0 };
 
     // A ticket in: the wallet takes it first, then the tokens drop into the hand. `then` runs after, if still playing.
     function insert(then = null) {
@@ -621,6 +738,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         const n = R.wheel.length, step = 360 / n;
         const now = ((st.wheelAngle % 360) + 360) % 360, target = spin.seg * step;
         st.wheelFrom = st.wheelAngle; st.wheelTo = st.wheelAngle + 3 * 360 + ((target - now + 360) % 360); st.wheelT = 0;
+        if (st === cur && active) audio.sfx("pusherWheel");
         st.wheelResult = spin; st.lastTickSeg = Math.floor(st.wheelAngle / step);
     }
     function dropOne() {
@@ -629,7 +747,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         const res = dropToken(cur.m, cur.aim);
         if (!res) return;
         dropWait = DROP_GAP; cur.dirty = true;
-        audio.sfx("coinSpin", { vel: .35 });
+        audio.sfx("pusherFeed");
         if (res.gate) {
             cur.ghosts.push({ x: res.x, y: chuteY - FLOOR - .01, vy: 0 });
             audio.sfx("bonusPing", { vel: .8, delay: .12 });
@@ -638,22 +756,25 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         paintHud();
     }
     function announce(spin) {
-        if (spin.value === "WALLS") { toast("WALLS UP!"); audio.sfx("raceBell", { vel: .7 }); }
-        else if (spin.value === "GOLD") { toast("GOLD TOKEN!"); audio.sfx("goldBell", { vel: .8 }); }
-        else { toast(spin.value + (spin.value === 1 ? " BONUS TOKEN" : " BONUS TOKENS")); audio.sfx(spin.value >= 10 ? "winBig" : "winSmall", { vel: .7 }); }
-        if (spin.jackpot) { toast("JACKPOT · " + spin.tickets + " TICKETS!", 3); audio.sfx("goldBell", { vel: 1, delay: .3 }); audio.sfx("winBig", { vel: 1, delay: .5 }); }
+        const v = spin.value;
+        const big = spin.jackpot || v === "50¢" || v === "GOLD" || v >= 5;
+        const label = v === "WALLS" ? "WALLS UP!" : v === "50¢" ? "50¢ DROP · 10 AT THE EDGE" :
+            v === "GOLD" ? "GOLD TOKEN!" : v + (v === 1 ? " BONUS TOKEN" : " BONUS TOKENS");
+        toast(spin.jackpot ? "JACKPOT · " + spin.tickets + " TICKETS! " + label : label, big ? 3 : 1.8);
+        if (big) audio.sfx("pusherFanfare", { vel: .85, jackpot: spin.jackpot });
+        else audio.sfx(v === "WALLS" ? "raceBell" : "winSmall", { vel: .7 });
     }
 
     // ---- Tokens to the instance buffers ------------------------------------------------------------------
     const local = new Mat4(), out = new Mat4(), q = new Quat(), qs = new Quat(), qt = new Quat();
-    const p = new Vec3(), axis = new Vec3(), ONE = new Vec3(1, 1, 1);
-    function put(buf, max, world, x, y, z, spin, tilt, tiltAxis) {
+    const p = new Vec3(), axis = new Vec3(), ONE = new Vec3(1, 1, 1), DOUBLE = new Vec3(2, 1, 2);
+    function put(buf, max, world, x, y, z, spin, tilt, tiltAxis, scale = ONE) {
         if (buf.count >= max) return;
         qs.setFromAxisAngle(Vec3.UP, spin * 57.29578);
         if (tilt) { axis.set(Math.cos(tiltAxis), 0, -Math.sin(tiltAxis)); qt.setFromAxisAngle(axis, tilt * 57.29578); q.mul2(qt, qs); }
         else q.copy(qs);
         p.set(x, y, z);
-        local.setTRS(p, q, ONE);
+        local.setTRS(p, q, scale);
         out.mul2(world, local);
         buf.data.set(out.data, buf.count * 16);
         buf.count++;
@@ -664,8 +785,8 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         for (const kind of KINDS) c[kind].count = 0;
         for (const k of st.m.board.tokens) {
             if (k.state === 2 || k.y < -.14) continue;
-            const [x, y, z] = toLocal(k.x, k.d, k.y + ht), kind = k.gold ? "gold" : k.star ? "star" : "silver";
-            put(c[kind], MAX_PER[kind], w, x, y, z, k.spin, k.tilt, k.tiltAxis);
+            const [x, y, z] = toLocal(k.x, k.d, k.y + ht), kind = k.half ? "half" : k.gold ? "gold" : k.star ? "star" : k.prize || "silver";
+            put(c[kind], MAX_PER[kind], w, x, y, z, k.half ? 0 : k.spin, k.tilt, k.tiltAxis, k.half ? DOUBLE : ONE);
         }
         for (const g of st.ghosts) { const [x, y, z] = toLocal(g.x, S.wall - S.r - .01, g.y); put(c.silver, MAX_PER.silver, w, x, y, z, 0, 0, 0); }
         st.stale = false;
@@ -729,16 +850,38 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             const face = player.z >= nearest.z ? 1 : -1;
             for (const st of nearest.stations) if (st.s === face) ran.add(st);
         }
+        sfxGap.prize -= dt;
+        sfxGap.drive -= dt; sfxGap.slot -= dt;
         sfxGap.land -= dt; sfxGap.tray -= dt; sfxGap.ticket -= dt;
         for (const st of ran) {
             const o = runMachine(st.m, dt);
             st.stale = true;
+            if (o.tray) st.win = o.tickets ? 1.6 : .7;
             if (o.tray || o.slot || o.bonusDrops) st.dirty = true;
             for (const spin of o.spins) startWheel(st, spin);
             if (st === cur && active) {
-                if (o.lands && sfxGap.land <= 0) { audio.sfx("glassClink", { vel: .22 }); sfxGap.land = .09; }
-                if (o.tray && sfxGap.tray <= 0) { audio.sfx("glassTink", { vel: .35 }); sfxGap.tray = .07; }
-                if (o.gold) audio.sfx("goldBell", { vel: .7 });
+                const stroke = st.m.board.time * 2 / S.period;
+                const speed = Math.abs(Math.sin(Math.PI * stroke));
+                if (sfxGap.drive <= 0) {
+                    audio.sfx("pusherDrive", { vel: .18 + .44 * speed, pitch: .75 + speed * .45 });
+                    sfxGap.drive = .26;
+                }
+                if (Math.floor(stroke) !== st.stroke) {
+                    if (st.stroke != null) audio.sfx("pusherStop", { vel: .55 });
+                    st.stroke = Math.floor(stroke);
+                }
+                if (o.bonusDrops) audio.sfx("pusherFeed", { vel: .5 });
+                if (o.slot && sfxGap.slot <= 0) { audio.sfx("pusherSlot"); sfxGap.slot = .16; }
+                if (o.lands && sfxGap.land <= 0) { audio.sfx("pusherCoin", { vel: .56 }); sfxGap.land = .09; }
+                if (o.tray && sfxGap.tray <= 0) { audio.sfx("pusherTray", { vel: Math.min(.85,.48+.09*o.tray) }); sfxGap.tray = .13; }
+                const prize = o.gold * R.goldPays + o.halves * R.halfPays + o.colored;
+                if (prize) {
+                    toast((o.halves ? "50¢ · " : "") + "+" + prize + " TICKETS");
+                    if (sfxGap.prize <= 0) {
+                        audio.sfx("pusherPrize", { vel: .9, big: prize >= 10 });
+                        sfxGap.prize = .42;
+                    }
+                }
                 if (o.stars) audio.sfx("bonusPing", { vel: .7 });
             }
         }
@@ -756,7 +899,9 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         const shown = [];
         for (const c of cabinets) {
             if (c.dist > DETAIL_RANGE && !(active && cur.cab === c)) continue;
+            if (!steady?.matches) c.rotor.rotateLocal(0,dt*(c.stations.some(st=>st.win>0 || st.wheelT<1)?420:125),0);
             for (const st of c.stations) {
+                chase(st,dt);
                 shown.push(st);
                 for (let i = st.ghosts.length - 1; i >= 0; i--) {
                     const g = st.ghosts[i];
@@ -771,6 +916,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
                     if (seg !== st.lastTickSeg) { st.lastTickSeg = seg; if (st === cur && active) audio.sfx("tick", { vel: .25 }); }
                     st.wheelPivot.setLocalEulerAngles(0, 0, st.wheelAngle);
                     if (st.wheelT === 1) {
+                        st.win = 1.6;
                         if (st.wheelResult && st === cur && active) announce(st.wheelResult);
                         st.wheelResult = null;
                         if (st.spins.length) startWheel(st, st.spins.shift());
@@ -849,6 +995,9 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     const near = player => !active && !!(nearSt = pick(player));
     function enter() {
         if (active || !nearSt) return;
+        hud.wrap.classList.toggle("mirror",nearSt.s*nearSt.sx>0);
+        for (const st of nearSt.cab.stations) st.payTable.enabled = st === nearSt || st.s !== nearSt.s;
+        nearSt.stroke = null;
         cur = viewSt = nearSt; active = true; won = 0; aimVel = 0; mouseAim = false;
         if (document.pointerLockElement) document.exitPointerLock?.();
         held.clear(); hud.wrap.hidden = false; readOwed(); paintHud();
@@ -857,6 +1006,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     }
     function leave() {
         if (!active) return;
+        for (const st of cur.cab.stations) st.payTable.enabled = true;
         active = false; held.clear(); hud.wrap.hidden = true; toastTimer = 0; hud.toast.classList.remove("show");
         cur.dirty = true; save(); payOwed();
     }
