@@ -22,6 +22,17 @@ export const festoonMasts = [...NORTH,...SOUTH];
 export const festoonCrossings = LINKS.filter(([a,b])=>a[1]<10!==b[1]<10).map(([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2]);
 
 const LAMP_TOP = MAST_H-.35, BUNT_TOP = MAST_H-1.05;
+const catenary=(p,q,sag)=>t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t-sag*4*t*(1-t),p[2]+(q[2]-p[2])*t];
+const spans=(p,q,spacing)=>Math.max(2,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])/spacing));
+/** Every lamp on the strings: { x, y, z } at the centre of the glass, for the BB gun (midway-toys.js). Same sums as geometry(). */
+export function festoonBulbs() {
+    const out = [];
+    for(const [a,b] of LINKS){
+        const cross=a[1]<10!==b[1]<10, p=[a[0],LAMP_TOP,a[1]], q=[b[0],LAMP_TOP,b[1]], pt=catenary(p,q,cross?1.25:.35), n=spans(p,q,.44);
+        for(let i=1;i<n;i++){const c=pt(i/n);out.push({x:c[0],y:c[1]-.15,z:c[2]});}
+    }
+    return out;
+}
 const MATS = {
     wood:"Oiled walnut", iron:"Blackened iron", gold:"Brushed honey brass", patina:"Tarnished brass",
     lamp:"Tungsten bulb", cherry:"Cherry festoon", teal:"Teal festoon lamp", twine:"Bale twine",
@@ -85,8 +96,6 @@ function geometry() {
         const H=MAST_H;
         face(flagColours[k%4],[[x,H+.93,z],[x+.7,H+.82,z],[x+.45,H+.72,z],[x+.7,H+.6,z],[x,H+.55,z]]);
     });
-    const catenary=(p,q,sag)=>t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t-sag*4*t*(1-t),p[2]+(q[2]-p[2])*t];
-    const spans=(p,q,spacing)=>Math.max(2,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])/spacing));
     const pennantColours=["red","cream","tealPaint","mustard","plum","cream"];
     for(const [a,b] of LINKS){
         const cross=a[1]<10!==b[1]<10;

@@ -200,6 +200,8 @@ export function cannotBuy(itemId, items, balance) {
 
 /** BBs a player has been given: 500 with the gun plus 2,000 a pack. */
 export const bbsGranted = items => (items.bb_gun > 0 ? BB_GUN_BBS : 0) + (items.extra_bbs || 0) * EXTRA_BBS;
+/** BBs still in the gun: what the wallet gave less what was fired (midway-toys.js keeps that count on the device). */
+export const bbsLeft = (items, fired = 0) => Math.max(0, bbsGranted(items || {}) - Math.max(0, fired || 0));
 
 // ---- A player's collection, from their per-game records -----------------------------------------
 // Stuffies won are kept in each game's record as `st: { stuffieId: count }` (applyRound in stats.mjs).

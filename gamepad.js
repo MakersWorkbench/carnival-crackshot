@@ -136,7 +136,7 @@ export function mountGamepad(handlers) {
         const edge = i => down[i] && !prev[i];
         // A and RT are both the left mouse button; it stays held until both are let go.
         const wasHeld = rtDown || !!prev[A], nowHeld = rt || down[A];
-        if (nowHeld && !wasHeld) handlers.action?.(true);
+        if (nowHeld && !wasHeld) handlers.action?.(true, { trigger: rt && !down[A] });   // trigger: RT alone, which fires a carried BB gun
         else if (!nowHeld && wasHeld) handlers.action?.(false);
         rtDown = rt;
         if (lt !== ltDown) { ltDown = lt; handlers.zoom?.(lt); }
@@ -148,6 +148,11 @@ export function mountGamepad(handlers) {
         if (edge(LB)) handlers.tab?.(-1);
         if (edge(RB)) handlers.tab?.(1);
         if (edge(L3)) handlers.hurry?.();
+        // The d-pad picks what you hold out on the midway (midway-toys.js): left the BB gun, right the skateboard, down to walk.
+        if (edge(12)) handlers.dpad?.("up");
+        if (edge(13)) handlers.dpad?.("down");
+        if (edge(14)) handlers.dpad?.("left");
+        if (edge(15)) handlers.dpad?.("right");
         for (let i = 0; i < down.length; i++) prev[i] = down[i];
     }
     function rumble(strong, weak, ms) {

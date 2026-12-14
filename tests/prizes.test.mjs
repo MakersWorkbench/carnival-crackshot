@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BOOTHS, STUFFIES, COLORS, COUNTER, COUNTER_BY_ID, awardFor, cannotBuy, bbsGranted, stuffiesOf, levelText } from "../prizes.mjs";
+import { BOOTHS, STUFFIES, COLORS, COUNTER, COUNTER_BY_ID, awardFor, cannotBuy, bbsGranted, bbsLeft, stuffiesOf, levelText } from "../prizes.mjs";
 import { GAME_IDS, applyRound, validateRound } from "../stats.mjs";
 
 test("every booth has three levels, rising thresholds and three named stuffies", () => {
@@ -83,4 +83,13 @@ test("buying: once each, Extra BBs need the gun and can repeat, and you need the
     assert.ok(cannotBuy("toString", {}, 1e9));
     assert.equal(bbsGranted({}), 0);
     assert.equal(bbsGranted({ bb_gun: 1, extra_bbs: 2 }), 4500);
+});
+
+test("BBs left: the wallet's BBs less those fired, never below none", () => {
+    assert.equal(bbsLeft({ bb_gun: 1 }, 0), 500);
+    assert.equal(bbsLeft({ bb_gun: 1 }, 120), 380);
+    assert.equal(bbsLeft({ bb_gun: 1, extra_bbs: 1 }, 600), 1900);
+    assert.equal(bbsLeft({ bb_gun: 1 }, 900), 0);
+    assert.equal(bbsLeft({}, 0), 0);
+    assert.equal(bbsLeft(null, -5), 0);
 });

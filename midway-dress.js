@@ -117,6 +117,17 @@ const POSTERS = {
     }],
     tired: ["TOO TIRED", "BadYear Stadium", "#1d3557", "#f1e2b0", (c, w) => {
         circle(c, w/2, 320, 130, "#111"); circle(c, w/2, 320, 70, "#555"); circle(c, w/2, 320, 40, "#1d3557");
+    }],
+    prizes: ["PRIZE COUNTER", "Trade your tickets", "#7d1420", "#ffd760", (c, w) => {
+        c.save(); c.translate(w/2, 300); c.rotate(-.18);
+        c.fillStyle = "#f3e3c3"; c.fillRect(-150, -62, 300, 124); c.fillStyle = "#c8202a"; c.fillRect(-140, -52, 280, 104);
+        for (const s of [-1, 1]) circle(c, s * 150, 0, 22, "#7d1420");
+        c.fillStyle = "#ffd760"; c.font = "bold 58px Georgia"; c.textAlign = "center"; c.fillText("ADMIT", 0, 20); c.restore();
+    }],
+    rare: ["RARE PRIZES", "In the glass case", "#14203d", "#ffd760", (c, w) => {
+        c.fillStyle = "#ffd760"; c.beginPath();
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 52 : 128; c.lineTo(w/2 + r * Math.cos(a), 300 + r * Math.sin(a)); }
+        c.fill(); circle(c, w/2, 300, 34, "#c8202a");
     }]
 };
 
@@ -457,6 +468,24 @@ export const BOOTHS = {
         battens: [-1, 1].map(d => ({ x: d * 4.6, z0: -6.6, z1: 3.0, ys: [3.5, 4.15], wood: "#14203d",
             lineup: [["ball"], ["bear", "#2a3f72", "#f2f0e8"], ["trophy"], ["bear", "#6fa8dc", "#2a3f72"], ["ball"], ["star", "#e3b04b"]] })),
         bunting: [-1.5, 1.8].map(z => ({ a: [-4.6, 5.0, z], b: [4.6, 5.0, z], sag: .38, count: 26, colors: ["#2a3f72", "#f2f0e8", "#6fa8dc"] }))
+    },
+    // Prize Counter (prize-counter.js; booth-local: open front at z 0, back wall z -4.5, side walls x ±6.1,
+    // pegboards on the side walls z -4.3..-1.25, roof deck y 4.6, header bulbs y 4.09 at the front, the glass case
+// x ±5.4 z -1.15..0 to y 1.14, A-frame price boards on the walk at x ±4.9..6.0 z .4..1.1).
+    prizes: {
+        name: "Prize Counter", seed: 61, fill: .2,
+        drops: [{ x0: -5.6, x1: 5.6, y: 4.5, z: -.55, n: 15, wood: "#14203d", offset: 0,
+            lineup: [["bear", "#c8202a", "#f3e3c3"], ["star", "#e3b04b"], ["bear", "#2a3f72", "#f2f0e8"], ["duck"], ["bear", "#6e4a2a", "#f3e3c3"], ["ball"], ["fish", "#ec8a2c"], ["bear", "#e6a3a6", "#f3e3c3"], ["parrot"]] },
+            { x0: -5.6, x1: 5.6, y: 4.52, z: -1.6, n: 13, wood: "#14203d", offset: 3, scale: 1.15,
+            lineup: [["bear", "#f2f0e8", "#c8202a"], ["star", "#c8202a"], ["bear", "#3d7a46", "#f3e3c3"], ["trophy"], ["bear", "#6fa8dc", "#2a3f72"], ["star", "#e3b04b"]] }],
+        battens: [-1, 1].map(d => ({ x: d * 5.86, z0: -4.2, z1: -.35, ys: [4.0], wood: "#14203d", step: .5,
+            lineup: [["bear", "#c8202a", "#f3e3c3"], ["star", "#e3b04b"], ["bear", "#2a3f72", "#f2f0e8"], ["ball"], ["bear", "#e6a3a6", "#f3e3c3"], ["duck"]] })),
+        bunting: [-1.1, -2.2].map(z => ({ a: [-6.0, 4.52, z], b: [6.0, 4.52, z], sag: .3, count: 30, colors: ["#c8202a", "#ffd760", "#2a3f72", "#f3e3c3"] })),
+        posters: [{ id: "prizes", pos: [-6.03, 1.72, -.68], yaw: 90, w: .6, h: .82 }, { id: "rare", pos: [6.03, 1.72, -.68], yaw: -90, w: .6, h: .82 }],
+        lights: [{ pos: [-3.2, 4.05, -2.1], range: 6.5, intensity: 1.7 }, { pos: [3.2, 4.05, -2.1], range: 6.5, intensity: 1.7 },
+            { pos: [0, 3.3, -1.2], range: 5.5, intensity: 1.2, color: [1, .9, .74] },
+            { pos: [-2.9, .98, -.5], range: 3.6, intensity: 2.1, color: [1, .88, .66] },   // the glass case
+            { pos: [2.9, .98, -.5], range: 3.6, intensity: 2.1, color: [1, .88, .66] }]
     },
     axemarks: {
         name: "Axe Marks The Spot", seed: 54, fill: .27,

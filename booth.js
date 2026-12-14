@@ -37,7 +37,9 @@ import { BOOTHS, STUFFIE_BY_ID, prizeRules } from "./prizes.mjs";
 import { lockerTabs } from "./locker.js";
 import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
 import { mountCoinPusher } from "./coin-pusher.js";
-import { hangFestoons } from "./avenue-festoons.js";
+import { mountPrizeCounter } from "./prize-counter.js";
+import { hangFestoons, festoonBulbs } from "./avenue-festoons.js";
+import { mountToys } from "./midway-toys.js";
 import { paceFrames } from "./frame-pacer.js";
 import { mountTouchControls, touchText, touchRules, isIOS, lowPower } from "./touch-controls.js";
 import { mountGamepad, padText, padRules } from "./gamepad.js";
@@ -678,6 +680,9 @@ export function mountBooth(app,controller) {
     const hall=mountHallBoard(app,world,group,solid,finish);
     // CC Token Pusher (prototype): a four-player machine in the middle of each midway's walkway.
     const pusher=mountCoinPusher(app,world,group,solid,finish,audio,fetchModel,()=>scores);
+    const prizeCounter=mountPrizeCounter(app,world,group,solid,finish,audio,fetchModel,()=>scores);
+    // The skateboard and BB gun, once won at the Prize Counter (midway-toys.js).
+    const toys=mountToys(app,{camera,prizeCounter,scores:()=>scores,audio,bulbs:festoonBulbs(),ground:platformHeight});
     const bead=solid(world,"Arcade shot glint","sphere",palette.ivory,[0,0,0],[.025,.025,.025]);
     bead.enabled=false;
     const shotFrom=new Vec3(), shotTo=new Vec3();
@@ -968,7 +973,7 @@ export function mountBooth(app,controller) {
     // Free look: the mouse turns the view (pointer lock) while walking the midway.
     let looking=false;
     function lockLook() {
-        if(atCounter||approaching||briefing||pusher.active||touch.active||pad.active||!canvas.requestPointerLock) return;
+        if(atCounter||approaching||briefing||pusher.active||prizeCounter.active||touch.active||pad.active||!canvas.requestPointerLock) return;
         // Ask for raw mouse input first (Chromium): it skips the OS pointer warp that can
         // hand back one huge movement on a fast flick. Fall back to a plain lock elsewhere.
         const plain=()=>{try {const p=canvas.requestPointerLock();p?.catch?.(()=>{});} catch {}};
@@ -1004,17 +1009,19 @@ export function mountBooth(app,controller) {
         if(down) {
             if(briefing) return;
             if(isPlaying()){touchFiring=true;touchButtons(held|1);}
-            else start();   // PLAY: step up to the booth you are at, or play again
+            else if(!(freeWalking()&&!walkupShown&&toys.fire())) start();   // FIRE the BB gun out on the midway, else PLAY: step up to the booth you are at, or play again
         } else if(touchFiring){touchFiring=false;touchButtons(held&~1);}
     }
     // Game controllers (gamepad.js). The pad drives the same virtual pointer as touch: RT or A is
     // the left button, LT the right, and the sticks steer the aim, so every booth works unchanged.
     let padFiring=false, padHurry=false;
     const pad=mountGamepad({
-        action:down=>{
+        action:(down,src)=>{
             if(down) {
                 audio.unlock();
-                if(briefing) return;   // A on an open card only closes it (confirm, below)
+                if(briefing) return;
+                // A on an open card only closes it (confirm, below)
+                if(src?.trigger && freeWalking() && toys.fire()) return;   // RT fires a carried BB gun on the midway
                 if(isPlaying()){padFiring=true;touchButtons(held|1);}
                 else start();
             } else if(padFiring){padFiring=false;touchButtons(held&~1);}
@@ -1031,6 +1038,7 @@ export function mountBooth(app,controller) {
         },
         music:()=>audio.toggleMusic(),
         hurry:()=>{padHurry=true;},
+        dpad:d=>{const m={left:"gun",right:"board",down:"walk"}[d];if(m&&freeWalking())toys.select(m);},
         change:active=>{
             if(!active){padFiring=false;padHurry=false;if(held)buttons(virtualPointer(0));}
             if(active&&document.pointerLockElement)document.exitPointerLock();
@@ -1087,6 +1095,7 @@ export function mountBooth(app,controller) {
     }
     const stepPos={x:0,z:0};let stepDist=0,stepLeft=false,prevDown=new Set(),prevReload=false;
     let ready=false, approaching=false, atCounter=false, recoil=0, flash=0, targetHit=false, walkingTime=0;
+    let toyRise=0, walkupShown=false;   // the skateboard's extra eye height; whether a PLAY walk-up is on screen (midway-toys.js)
     const player=new Vec3(mallardX+3.1,1.92,14.1);
     const model=new Asset("Blender-built carnival midway","container",{url:midwayUrl,filename:"midway.glb"});
     const loader=ui.getElementById("loader"), loaderBar=ui.getElementById("loader-bar"), loaderText=ui.getElementById("loader-text");
@@ -1130,7 +1139,7 @@ export function mountBooth(app,controller) {
     let midwayIn;
     const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded]
+    builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded]
         .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();}));
     showLoading();
     Promise.all(builds).then(async()=>{
@@ -1239,6 +1248,7 @@ export function mountBooth(app,controller) {
     function refreshHall(){hallAt=performance.now();scores.fetchBoard(true).then(board=>hall.update(board,scores.online));}
     const nearestMilk=()=>player.x>(stallX+milkX)/2;
     const nearestPaper=()=>!nearestMilk() && player.x>(stallX+mallardX)/2;
+    const freeWalking=()=>ready&&!atCounter&&!approaching&&!briefing&&!pusher.active&&!prizeCounter.active;
     const isPlaying=()=>atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
     function beginRound() {
         trigger.cancel();held=0;roundLogged=resultShown=false;resultWait=0;
@@ -1249,6 +1259,7 @@ export function mountBooth(app,controller) {
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<(derbyX+mallardX)/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing) return;
         if(ready && !atCounter && !approaching && pusher.near(player)) {audio.unlock();pusher.enter();return;}
+        if(ready && !atCounter && !approaching && prizeCounter.near(player)) {audio.unlock();prizeCounter.enter();return;}
         if(!atCounter && player.z>=18.1 && !nearRing())return;
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
@@ -1294,6 +1305,8 @@ export function mountBooth(app,controller) {
     on(window,"keydown",e=>{
         if(briefing) {if(e.code==="Escape")stepAway();return;}
         if(pusher.key(e)) return;
+        if(prizeCounter.key(e)) return;
+        if(toys.key(e,freeWalking())) return;
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
         if(e.code==="Tab" && !e.repeat) {e.preventDefault();showLocker();return;}
@@ -1360,8 +1373,8 @@ export function mountBooth(app,controller) {
         }
         if((e.buttons??0)!==held) buttons(e);
         if(pull.active) pullMove(e); else if(!strokeAim) aim(e);
-        pusher.pointer(e);
-        if((looking||dragging) && !approaching && !atCounter && !briefing && !pusher.active) {
+        pusher.pointer(e);prizeCounter.pointer(e);
+        if((looking||dragging) && !approaching && !atCounter && !briefing && !pusher.active && !prizeCounter.active) {
             const k=looking?.0022:.003, d=lookDelta(e.movementX||0,e.movementY||0);
             if(d){
                 panYaw=(panYaw+d[0]*k)%(2*Math.PI);
@@ -1380,7 +1393,9 @@ export function mountBooth(app,controller) {
     on(canvas,"pointercancel",()=>{pull.active=false;strokeAim=null;trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();held=0;aiming=false;dragging=false;});
     function primary(e) {
         if(pusher.active){if(!briefing){audio.unlock();pusher.click();}return;}
+        if(prizeCounter.active){if(!briefing){audio.unlock();prizeCounter.click();}return;}
         if(!atCounter && !approaching && ready) {
+            if(!briefing && looking && toys.fire()) return;
             if(briefing || looking) return;
             // Click to take the mouse for free look; dragging still works where pointer lock is refused.
             lockLook();
@@ -1514,7 +1529,7 @@ export function mountBooth(app,controller) {
     const waterCursor='url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27%232b3134%27 stroke-width=%273%27/%3E%3Ccircle cx=%279%27 cy=%279%27 r=%276%27 fill=%27none%27 stroke=%27white%27 stroke-width=%271.5%27/%3E%3C/svg%3E") 9 9, crosshair';
     function frame(dt) {
         pad.poll();
-        critters.tick();barn.tick(dt);for(const b of rings)b.tick(dt);pusher.tick(dt,player);milk.tick(dt);paper.tick(dt);darts.tick(dt);
+        critters.tick();barn.tick(dt);for(const b of rings)b.tick(dt);pusher.tick(dt,player);prizeCounter.tick(dt,player);milk.tick(dt);paper.tick(dt);darts.tick(dt);
         // Every game ends the same way: log the round once, then pop up the end card after a beat.
         const finished=atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="results";
         if(finished) {
@@ -1567,7 +1582,7 @@ export function mountBooth(app,controller) {
             const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?5.05:basketSelected&&basket===barn?17.2:basket.counterZ??(basket.id?16.7:dartsSelected?6.5:4.3)), delta=destination.clone().sub(player);
             if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
-        } else if(!playing && !atCounter && ready && !briefing && !pusher.active) {
+        } else if(!playing && !atCounter && ready && !briefing && !pusher.active && !prizeCounter.active) {
             // Walk where you look: W/S along the facing, A/D strafe, anywhere on the lot.
             // The touch move stick adds in: a part push walks slowly, pushed to the rim it hurries.
             // On touch: a push within 15° of straight goes straight, half a push already walks at
@@ -1587,15 +1602,26 @@ export function mountBooth(app,controller) {
             if(!px&&!pz) padHurry=false;
             const dx=Number(keys.has("KeyD")||keys.has("ArrowRight"))-Number(keys.has("KeyA")||keys.has("ArrowLeft"))+sx+px;
             const dz=Number(keys.has("KeyS")||keys.has("ArrowDown"))-Number(keys.has("KeyW")||keys.has("ArrowUp"))+sy+pz;
-            const run=keys.has("ShiftLeft")||keys.has("ShiftRight")||padHurry ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
+            const hurry=keys.has("ShiftLeft")||keys.has("ShiftRight")||padHurry;
+            if(toys.riding) {
+                // On the skateboard: push toward where you steer, coast when you let go (midway-toys.js).
+                const n=Math.max(1,Math.hypot(dx,dz)), bx=player.x, bz=player.z;
+                const [mx,mz]=toys.glide(dt,(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))/n,(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))/n,hurry);
+                player.x+=mx;player.z+=mz;
+                collideWalker(player);
+                toys.settle(player.x-bx,player.z-bz,dt);
+            } else {
+            const run=hurry ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
             const speed=dt*run/Math.max(1,Math.hypot(dx,dz));
             player.x+=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*speed;
             player.z+=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*speed;
             collideWalker(player);
             if(dx||dz)walkingTime+=dt*(run>4?12:9);
+            }
         }
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
-        camera.setPosition(player.x,player.y+eyeLift,player.z);
+        toyRise+=((freeWalking()?toys.rise:0)-toyRise)*Math.min(1,dt*8);
+        camera.setPosition(player.x,player.y+eyeLift+toyRise,player.z);
         if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,-8);
         else if(basketSelected && basket.eye && atCounter){camera.setPosition(basket.eye);camera.lookAt(basket.look);}
         else if(basketSelected && basket.viewZ && atCounter)camera.lookAt(basket.x,basket.viewY,basket.viewZ);
@@ -1612,7 +1638,7 @@ export function mountBooth(app,controller) {
         } else camera.lookAt(focusX,atCounter?2.14:2.72,atCounter&&!paperSelected?-3.15:0);
         if(!atCounter && !approaching) {
             const horizontal=Math.cos(panPitch);
-            camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+eyeLift+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
+            camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+eyeLift+toyRise+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
         }
         chaseTime=(chaseTime+dt)%1.55;
         for(const [mat,phase] of bulbs) {
@@ -1622,6 +1648,8 @@ export function mountBooth(app,controller) {
         }
         camera.camera.fov=Math.min(96,Math.max(atCounter?(basketSelected&&basket.fov||(derbySelected?55:47)):50,2*Math.atan((atCounter ? .68 : .56)/Math.max(.45,aspect))*180/Math.PI))*(1-(paperSelected ? .89 : derbySelected ? .61 : .4)*ads);
         pusher.view(camera);
+        prizeCounter.view(camera);
+        toys.tick(dt,{free:freeWalking(),player,bob:walkingTime,touch:touch.active,pad:pad.active});
         // Ski Slopes: the cursor slides the waiting ball across the deck, and drags it once grabbed.
         if(basketSelected && atCounter && basket.point)basket.point(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8));
         if(derbySelected && atCounter){
@@ -1689,26 +1717,29 @@ export function mountBooth(app,controller) {
             const p=pitcher.power;
             set(powerLabel,pitcher.powerLabel??(basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!"));
         }
-        message.hidden=playing||!!briefing||pusher.active;
-        reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing||pusher.active;
+        message.hidden=playing||!!briefing||pusher.active||prizeCounter.active;
+        reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing||pusher.active||prizeCounter.active;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
         const nearBooth=nearCritters() || nearRing() || nearBarn() || player.z<5.3 && [dartX,derbyX,mallardX,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
         const showPusherUp=ready && !atCounter && !approaching && !briefing && pusher.near(player);
-        const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing && !showPusherUp;
+        const showPrizeUp=ready && !atCounter && !approaching && !briefing && !showPusherUp && prizeCounter.near(player);
+        const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing && !showPusherUp && !showPrizeUp;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
-        const showWalkup=ready && (nearBooth||showHallUp||showPusherUp) && !atCounter && !approaching && !briefing;
-        set(walkupVerb,showHallUp?"to read":"to play");
-        set(walkupKey,touch.active?(showHallUp?"READ":"PLAY"):pad.active?pad.names.a:"E");
+        const showWalkup=ready && (nearBooth||showHallUp||showPusherUp||showPrizeUp) && !atCounter && !approaching && !briefing;
+        set(walkupVerb,showHallUp?"to read":showPrizeUp?"to trade":"to play");
+        set(walkupKey,touch.active?(showHallUp?"READ":showPrizeUp?"TRADE":"PLAY"):pad.active?pad.names.a:"E");
         if(showHallUp) set(walkupBooth,"Hall of Fame");
         else if(showPusherUp) set(walkupBooth,pusher.stationTitle);
+        else if(showPrizeUp) set(walkupBooth,prizeCounter.stationTitle);
         else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?(nearRing().stationName?.(player.x)??nearRing().title):nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<(derbyX+mallardX)/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
-        walkup.hidden=!showWalkup||pusher.active;
+        walkup.hidden=!showWalkup||pusher.active||prizeCounter.active;
         // After a round, Play again sits under the results at the counter.
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
         set(hud,critterSelected&&playing?critters.hud:basketSelected&&(playing||basket.inspecting)?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
         // ACTION reads PLAY (or READ) at a booth's walk-up and after a round, FIRE / SPRAY / THROW in play.
-        const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":null;
+        const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":toys.carrying&&freeWalking()?"FIRE":null;
+        walkupShown=showWalkup;
         touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing&&!(basketSelected&&basket.noZoom),reload:playing&&!critterSelected&&!paperSelected&&(!basketSelected||atWheel())&&!milkSelected&&!dartsSelected&&!derbySelected,
             mode:(paperSelected||critterSelected||atWheel())&&playing?selectedGun().mode:null,music:audio.musicOn});
         if(!ready)return;
@@ -1724,15 +1755,16 @@ export function mountBooth(app,controller) {
     if(new URLSearchParams(location.search).has("debug")) window.__crackshot={
         ducks:()=>ducks.filter(d=>d.available).map(d=>{const p=camera.camera.worldToScreen(d.hits[0].getPosition());return {row:d.row,x:p.x/canvas.clientWidth,y:p.y/canvas.clientHeight};}),
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
-        player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pusher,
+        player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pusher,prizeCounter,toys,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
-        app,optics,sun,pacer,audio
+        app,optics,sun,pacer,audio,scores,
+        skipWelcome:()=>{if(briefing==="welcome"){briefing=null;panel=null;card.hidden=true;}}   // tests only: walk the midway without signing in
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pusher.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

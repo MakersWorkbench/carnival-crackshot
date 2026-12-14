@@ -59,9 +59,18 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
         const oak=mat("End fence posts"), edge=mat("End fence rails");
         if (oak && edge) {
             const fences=group(root,"Stadium Walk end fences"), z0=39.02+WALK_SHIFT, z1=53.58+WALK_FAR;
+            // The west fence opens for the Prize Counter (prize-counter.js, front posts at z 43.72 and 55.88): its rails
+            // stop at the booth's corner posts and the posts in between go.
+            const gap=[43.72,55.88];
             for (const x of [-45.38,38.37]) {
-                for (let i=0; i<9; i++) solid(fences,"End fence post","box",oak,[x,.62,z0+i*(z1-z0)/8],[.13,1.25,.13]);
-                for (const y of [.42,.94]) solid(fences,"End fence rail","box",edge,[x,y,(z0+z1)/2],[.09,.13,z1-z0+.09]);
+                const open=x<0;
+                for (let i=0; i<9; i++) {
+                    const z=z0+i*(z1-z0)/8;
+                    if (open && z>gap[0]-.15 && z<gap[1]+.15) continue;
+                    solid(fences,"End fence post","box",oak,[x,.62,z],[.13,1.25,.13]);
+                }
+                for (const [a,b] of open ? [[z0,gap[0]],[gap[1],z1]] : [[z0,z1]])
+                    for (const y of [.42,.94]) solid(fences,"End fence rail","box",edge,[x,y,(a+b)/2],[.09,.13,b-a+.09]);
             }
         }
         const walk=group(root,"Promenade lamps");
