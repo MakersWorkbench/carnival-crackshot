@@ -47,7 +47,7 @@ const SAVE_PREFIX = "crackshot.pusher.v2.", OWED_PREFIX = "crackshot.pusher.owed
 const MAX_PER = { silver: 640, half: 48, gold: 48, star: 48, 3: 48, 5: 48, 10: 48 };   // tokens of each kind one station can show
 const DETAIL_RANGE = 16, SIM_RANGE = 12, LIGHT_RANGE = 22;
 const WHEEL_TIME = RULES.wheelTime;                            // seconds the bonus wheel spins
-const DROP_GAP = .3;                               // the chute takes this long to reload
+const DROP_GAP = .5;                               // the chute takes this long to reload
 
 const toLocal = (x, d, y) => [x, FLOOR + y, FRONT - d];
 
