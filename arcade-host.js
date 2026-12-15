@@ -46,6 +46,8 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     function painted(art, paint, ...args) { const run = () => { paint(art.g, art.w, art.h, ...args); art.upload(); }; run(); paints.push(run); return art; }
     document.fonts?.ready.then(() => paints.forEach(p => p()));
 
+    // k counts the copies of each machine (0, 1, 2…), so a rig can make each copy its own (the claw machines' themes)
+    const copies = {};
     const sites = placements.filter(p => rigs[p.id]).map(p => {
         const node = new Entity(p.id + " site");
         node.setLocalPosition(p.x, 0, p.z); node.setLocalEulerAngles(0, p.yaw, 0);
@@ -55,7 +57,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
             g.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Color(...colour), intensity, range, castShadows: false});
             g.setLocalPosition(x, y, z); node.addChild(g);
         }
-        return {...p, def: rigs[p.id], node, rig: null};
+        return {...p, k: (copies[p.id] = (copies[p.id] ?? -1) + 1), def: rigs[p.id], node, rig: null};
     });
     // Footprints in world space: the yaw is a multiple of 90 degrees, so each box stays a box.
     function worldBox([x0, x1, z0, z1], {x, z, yaw}) {
@@ -196,7 +198,11 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     function landed(p) {
         const n = p.out.tickets, stake = MACHINES[p.site.id].stake * (p.out.seats ?? 1);
         p.phase = "result"; p.shown = p.after ?? balance(); p.flash = 2.6;
-        if (n > 0) {
+        if (p.out.prize !== undefined) {
+            // a claw machine pays in plush, not tickets
+            if (p.out.prize) { sound("winBig"); if (!p.site.rig.quiet) hud.banner("Won the " + p.out.prizeName + "!"); }
+            else { sound("lose"); if (!p.site.rig.quiet) hud.banner(p.out.slip ? "It slipped…" : "So close…", true); }
+        } else if (n > 0) {
             sound(n >= 14 ? "winBig" : "winSmall");
             sound("ticketPrint", {vel: .45, delay: .35});
             if (!p.site.rig.quiet) hud.banner("+" + n + (n >= stake * 3 ? "!!" : "!"));
@@ -204,7 +210,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
             sound("lose");
             if (!p.site.rig.quiet) hud.banner("So close…", true);
         }
-        p.site.rig.celebrate?.(n);
+        p.site.rig.celebrate?.(n, p.out);
     }
     function leave() {
         const p = play;

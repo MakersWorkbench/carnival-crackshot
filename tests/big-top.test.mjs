@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {MACHINES,resolveGame,wheel,bins,lamp,chaseStar} from "../big-top.mjs";
+import {MACHINES,resolveGame,wheel,bins,lamp,chaseStar,clawSlots} from "../big-top.mjs";
+import {CLAW_MACHINES,CLAW_BY_ID} from "../prizes.mjs";
+import {artSvg} from "../prize-art.mjs";
 import {playArcade,sumLedger} from "../wallet.mjs";
 
-const cases={pegdrop:{choice:5},striker:{times:[900,220,340]},wheel:{choice:0},crane:{x:120,y:188},oracle:{},horses:{choice:0},chase:{times:[1608]},reels:{},blocks:{times:Array(10).fill(100)},punch:{choice:19}};
+const cases={pegdrop:{choice:5},striker:{times:[900,220,340]},wheel:{choice:0},crane:{x:120,y:188,machine:0},oracle:{},horses:{choice:0},chase:{times:[1608]},reels:{},blocks:{times:Array(10).fill(100)},punch:{choice:19}};
 for(const [id,input] of Object.entries(cases))test("Big Top settlement · "+id,()=>{
  const stake=MACHINES[id].stake;
  assert.ok(playArcade({balance:stake-1},id,{start:true}).error);
@@ -51,4 +53,29 @@ test("displayed odds and playfield agree",()=>{
     for(let v=0;v<6000;v+=7){const g=(lamp(v+7,serial)-lamp(v,serial)+32)%32;assert.ok(g<=1,"never skips a lamp")}
  }
  assert.ok(stars.size>15&&landing.size>15);
+});
+test("the claw wins the plush under it, from that machine's own five",()=>{
+ const start=playArcade({balance:4},"crane",{start:true});
+ const state={balance:0,...sumLedger(start.entries)};
+ const o=clawSlots[0],play=(input,r=.99)=>playArcade(state,"crane",{...input,serial:start.outcome.serial},()=>r);
+ for(const m of CLAW_MACHINES){
+  const end=play({x:Math.round(o.x),y:Math.round(o.y),machine:m.machine});
+  assert.equal(end.outcome.tickets,0);
+  assert.equal(end.outcome.target,0);
+  assert.equal(end.item,m.prizes[o.k].id);
+  assert.equal(CLAW_BY_ID[end.item].machine,m.machine);
+ }
+ // a weak grip slips: nothing is won
+ const slip=play({x:Math.round(o.x),y:Math.round(o.y),machine:1},0);
+ assert.equal(slip.outcome.slip,true);
+ assert.equal(slip.item,undefined);
+ // far from every plush: a miss
+ assert.equal(play({x:799,y:519,machine:0}).outcome.target,-1);
+ // the machine must be named and real
+ assert.ok(play({x:Math.round(o.x),y:Math.round(o.y)}).error);
+ assert.ok(play({x:Math.round(o.x),y:Math.round(o.y),machine:CLAW_MACHINES.length}).error);
+ // twenty different plush, each with its own picture
+ const ids=CLAW_MACHINES.flatMap(m=>m.prizes.map(p=>p.id));
+ assert.equal(new Set(ids).size,20);
+ for(const id of ids)assert.ok(artSvg(id),id);
 });

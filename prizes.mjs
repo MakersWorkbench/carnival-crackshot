@@ -198,6 +198,19 @@ export function cannotBuy(itemId, items, balance) {
     return null;
 }
 
+// ---- Claw machine plush -------------------------------------------------------------------------
+// Each of the four claw machines in the Big Top holds its own theme of five plush. A grab wins the plush
+// itself (the wallet adds it to the player's items as `claw_<kind>`), never tickets.
+export const CLAW_MACHINES = [
+    { theme: "Barnyard", prizes: [["cow", "Cow"], ["pig", "Piglet"], ["chick", "Chick"], ["sheep", "Sheep"], ["frog", "Frog"]] },
+    { theme: "Ocean", prizes: [["octopus", "Octopus"], ["whale", "Whale"], ["crab", "Crab"], ["turtle", "Sea turtle"], ["clownfish", "Striped fish"]] },
+    { theme: "Sweet Shop", prizes: [["cupcake", "Cupcake"], ["donut", "Donut"], ["strawberry", "Strawberry"], ["icecream", "Ice cream cone"], ["cookie", "Cookie"]] },
+    { theme: "Night Sky", prizes: [["star", "Star"], ["moon", "Moon"], ["alien", "Alien"], ["rocket", "Rocket"], ["ghost", "Ghost"]] }
+].map((m, machine) => ({ ...m, machine, prizes: m.prizes.map(([kind, name], k) => ({ id: "claw_" + kind, kind, name: name + " plush", machine, theme: m.theme, k })) }));
+/** Every claw plush in machine order: { id, kind, name, machine, theme, k }. */
+export const CLAW_PRIZES = CLAW_MACHINES.flatMap(m => m.prizes);
+export const CLAW_BY_ID = Object.fromEntries(CLAW_PRIZES.map(p => [p.id, p]));
+
 /** BBs a player has been given: 500 with the gun plus 2,000 a pack. */
 export const bbsGranted = items => (items.bb_gun > 0 ? BB_GUN_BBS : 0) + (items.extra_bbs || 0) * EXTRA_BBS;
 /** BBs still in the gun: what the wallet gave less what was fired (midway-toys.js keeps that count on the device). */

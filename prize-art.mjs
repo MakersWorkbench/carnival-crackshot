@@ -405,6 +405,54 @@ const PRIZE = {
         + S("M50 56Q48 66 56 66", "#3a3a44", 2.4) + R(20, 34, 20, 5, 2, "#5a5a66") + S("M14 70L30 64", "#7a4a20", 1.2)
 };
 
+// ---- Claw machine plush (prizes.mjs CLAW_MACHINES, ids "claw_<kind>") -------------------------
+const CLAW = {
+    // Barnyard
+    claw_cow: STUFF.milk_cow,
+    claw_pig: () => critter({ body: "#f5a3b8", muzzle: "#f27e9c", nose: "#d65a7c", ears: "point", earIn: "#d65a7c",
+        tail: S("M74 78Q86 76 82 68Q78 62 86 60", "#e07a96", 2.4) }) + `<circle cx="47.5" cy="46" r="1.2" fill="#7a2a40"/><circle cx="52.5" cy="46" r="1.2" fill="#7a2a40"/>`,
+    claw_chick: STUFF.basket_chick,
+    claw_sheep: STUFF.basket_sheep,
+    claw_frog: STUFF.frogbog_frog,
+    // Ocean
+    claw_octopus: () => [18, 32, 46, 60, 74].map((x, i) => P(`M${x - 6} 60Q${x - 8} 84 ${x - 2 + (i % 2 ? 6 : -6)} 92Q${x + 6} 86 ${x + 6} 60Z`, "#a15cd1")).join("")
+        + E(46, 44, 30, 28, "#b66be0") + C(30, 70, 2, "#e8c8f6") + C(58, 72, 2, "#e8c8f6") + face(46, 46, 8, 3.4, 4),
+    claw_whale: () => P("M74 52Q86 36 96 30Q92 46 98 58Q86 58 74 60Z", "#3d74c9") + P("M8 56Q8 28 44 28Q78 28 80 56Q78 80 44 80Q8 80 8 56Z", "#4a86dc")
+        + F("M12 62Q40 76 76 62Q72 78 44 79Q16 78 12 62Z", "#cfe2fb") + seam("M16 66Q44 78 74 66") + S("M36 26Q34 14 28 10M36 26Q40 14 46 10", "#7ab8f2", 2)
+        + eye(26, 50, 3.4) + smile(20, 60, 3) + cheeks(30, 30, 58),
+    claw_crab: STUFF.derby_crab,
+    claw_turtle: () => E(22, 78, 9, 6, "#7cc35e") + E(78, 78, 9, 6, "#7cc35e") + E(20, 54, 12, 11, "#86cf66") + E(86, 64, 6, 4, "#7cc35e")
+        + E(54, 62, 32, 24, "#3f8a3a") + P(star(54, 60, 14, 9, 6, 0), "#5aa64a") + seam("M24 64Q54 78 84 64")
+        + eyes(16, 25, 51, 2.6) + smile(20, 58, 2.6),
+    claw_clownfish: () => fish({ body: "#f5872a", fin: "#e06a1a", marks: F("M34 34Q30 52 34 70Q40 72 42 70Q38 52 42 34Q38 32 34 34Z", "#fff")
+        + F("M54 34Q50 52 54 70Q60 72 62 70Q58 52 62 34Q58 32 54 34Z", "#fff") }),
+    // Sweet Shop
+    claw_cupcake: () => P("M24 56L32 92H68L76 56Z", "#f2c46a") + S("M38 58L40 90M50 58V90M62 58L60 90", "#c98a36", 1.4)
+        + P("M18 58Q14 42 30 38Q32 22 50 22Q68 22 70 38Q86 42 82 58Q50 66 18 58Z", "#f59ac0") + C(50, 18, 6, "#e0352e")
+        + F("M34 40h4v2h-4zM56 34h4v2h-4zM62 48h4v2h-4zM42 50h4v2h-4z", "#5ac0e8") + face(50, 74, 7, 3, 4),
+    claw_donut: () => `<g>${C(50, 52, 34, "#d99a52")}${P("M20 46Q24 22 50 20Q76 22 80 46Q82 60 72 58Q66 70 54 64Q44 72 36 62Q22 66 20 46Z", "#f07ab0")}</g>`
+        + `<circle cx="50" cy="44" r="9" fill="#2b1810" opacity=".22"/>` + C(50, 44, 8, "#f6dfb8") + F("M30 36h5v2h-5zM62 30h5v2h-5zM68 46h5v2h-5zM38 54h5v2h-5zM56 56h5v2h-5z", "#fff6a0")
+        + eyes(40, 60, 70, 3) + smile(50, 76, 3) + cheeks(34, 66, 74),
+    claw_strawberry: () => P("M50 92Q18 74 18 46Q18 28 50 30Q82 28 82 46Q82 74 50 92Z", "#e83a3e")
+        + P("M30 30Q36 14 50 24Q64 14 70 30Q60 26 50 34Q40 26 30 30Z", "#4cae4a") + S("M50 24V12", "#3a8a3a", 2.4)
+        + [[30, 46], [70, 46], [40, 76], [60, 76], [26, 60], [74, 60], [50, 84]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.4" ry="2.2" fill="#ffe27a"/>`).join("") + face(50, 52, 8, 3.2, 4),
+    claw_icecream: () => P("M30 52L50 96L70 52Z", "#e3a85a") + S("M36 60L58 80M64 60L42 80M40 52L60 70M60 52L44 66", "#b97a32", 1.2)
+        + P("M24 54Q18 40 30 34Q30 14 50 14Q70 14 70 34Q82 40 76 54Q50 62 24 54Z", "#a8e0c8") + C(56, 10, 5, "#e0352e") + face(50, 38, 8, 3.2, 4),
+    claw_cookie: () => C(50, 52, 36, "#d9a35e") + [[34, 34], [62, 30], [74, 54], [30, 64], [56, 76], [44, 46]].map(([x, y]) => E(x, y, 4, 3.4, "#5a3420")).join("") + face(50, 54, 9, 3.4, 5),
+    // Night Sky
+    claw_star: () => P(star(50, 54, 42, 19), "#f6d23a") + seam(star(50, 54, 33, 15)) + face(50, 54, 7, 3.2, 4),
+    claw_moon: () => P("M62 10Q30 14 26 50Q30 86 62 92Q40 76 40 50Q40 24 62 10Z", "#f2e08a") + C(70, 26, 3, "#fff6c8") + C(80, 52, 2, "#fff6c8")
+        + `<circle cx="36" cy="44" r="2.8" fill="#1b1210"/>` + smile(36, 56, 3) + `<ellipse cx="32" cy="52" rx="2.6" ry="1.6" fill="#ff7a8a" opacity=".45"/>` + S("M66 70l4 4m0-4l-4 4", "#fff6c8", 1.4),
+    claw_alien: () => E(36, 88, 9, 6, "#7bd65a") + E(64, 88, 9, 6, "#7bd65a") + E(50, 72, 18, 16, "#86e064") + S("M38 16Q34 6 28 6M62 16Q66 6 72 6", "#5aa83e", 2)
+        + C(28, 6, 4, "#ff6ab0") + C(72, 6, 4, "#ff6ab0") + E(50, 38, 28, 24, "#8ee86c") + E(39, 38, 7, 9, "#1b1210", -20) + E(61, 38, 7, 9, "#1b1210", 20)
+        + C(37, 34, 2, "#fff") + C(59, 34, 2, "#fff") + smile(50, 52, 4),
+    claw_rocket: () => P("M34 66L18 86L36 80Z", "#e0352e") + P("M66 66L82 86L64 80Z", "#e0352e") + P("M44 84Q50 100 56 84Z", "#f6a43a")
+        + P("M50 6Q72 26 68 64L64 84H36L32 64Q28 26 50 6Z", "#e8ecf2") + P("M50 6Q60 14 64 24H36Q40 14 50 6Z", "#e0352e")
+        + C(50, 44, 10, "#5ab4f0") + eyes(46, 54, 43, 2.2) + smile(50, 48, 2),
+    claw_ghost: () => P("M20 88V46Q20 14 50 14Q80 14 80 46V88Q72 80 65 88Q58 80 50 88Q42 80 35 88Q28 80 20 88Z", "#f4f2fa")
+        + E(12, 54, 8, 5, "#f4f2fa", -30) + E(88, 54, 8, 5, "#f4f2fa", 30) + face(50, 44, 9, 3.6, 5)
+};
+
 // ---- Lookup -----------------------------------------------------------------------------------
 const cache = new Map();
 function draw(fn, v) {
@@ -412,12 +460,13 @@ function draw(fn, v) {
     const body = fn(v);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${defs.join("")}</defs>${body}</svg>`;
 }
-/** The SVG for a stuffie (any id, colours included) or a counter prize, or null. */
+/** The SVG for a stuffie (any id, colours included), a counter prize or a claw machine plush, or null. */
 export function artSvg(id) {
     const s = STUFFIE_BY_ID[id];
     if (s && STUFF[s.base]) return draw(STUFF[s.base], s.colorKey);
     if (STUFF[id]) return draw(STUFF[id]);
     if (PRIZE[id]) return draw(PRIZE[id]);
+    if (CLAW[id]) return draw(CLAW[id]);
     return null;
 }
 /** A data: URL for an <img>, cached. */

@@ -110,7 +110,8 @@ export function playArcade(state, game, input, random = Math.random, now = Date.
         if(extra>state.balance)return {error:"Not enough tickets for extra stations"};
         const entries=extra?[{at:now,kind:"stake",source:game,amount:-extra}]:[];
         entries.push({at:now,kind:"win",source:game,amount:outcome.tickets});
-        return {entries,outcome};
+        // a claw machine wins the plush itself: every store adds `item` to the player's prizes
+        return outcome.prize?{entries,outcome,item:outcome.prize}:{entries,outcome};
     }
     if (state.balance < machine.stake) return { error: "You need " + (machine.stake - state.balance) + " more tickets to play" };
     if(top)return {entries:[{at:now,kind:"stake",source:game,amount:-machine.stake}],outcome:{serial:(state.serial??0)+1,pot:state.pot??20}};

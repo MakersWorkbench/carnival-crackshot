@@ -26,7 +26,7 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}
  nav{display:flex;gap:5px;pointer-events:auto}
  nav button{font:800 14px system-ui;padding:8px 11px;border-radius:10px;border:2px solid transparent;color:#fff;text-shadow:0 1px 3px #000}
  nav button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 10px gold}
- #win{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;
+ #win{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;width:max-content;max-width:90vw;text-align:center;
    font:400 clamp(34px,8vh,84px)/1 Sancreek,Georgia,serif;color:#ffe27a;text-shadow:0 0 18px #ff8a00,0 4px 0 #6b1d0e;transition:transform .35s cubic-bezier(.2,1.6,.4,1),opacity .25s}
  #win.show{transform:translate(-50%,-50%) scale(1);opacity:1}
  #win.lose{color:#c9bfd6;text-shadow:0 3px 0 #2a1a35}

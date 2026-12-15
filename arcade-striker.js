@@ -3,10 +3,10 @@
 // gets three swings. Each swing is a hold: pressing the left mouse button heaves the mallet up over the player's head
 // and starts the shared power bar from empty; it fills and drains while the button is held, with the power the wallet
 // reads from how long it was held (big-top.mjs power(): a triangle wave, empty to full in STRIKE_MS / 2). Letting go
-// brings the mallet down with the power the bar showed. A swing in the gold (95+, the top 5%) rings the bell. Each
+// brings the mallet down with the power the bar showed. A swing in the gold (98+, a 20 ms sliver at the very top of the bar) rings the bell. Each
 // swing slams the mallet onto the strike pad, the lever kicks, and the camera follows the puck up the rods past the
 // tier lamps. There is no dial on the machine: the bar is the only meter. The best of the three pays:
-// 50+ 1, 80+ 5, 95+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
+// 50+ 1, 80+ 5, 98+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-striker.glb?url";
 import { power, STRIKE_MS } from "./big-top.mjs";
@@ -15,13 +15,13 @@ import { lettering, star } from "./big-top-print.js";
 const STAKE = 5, SWINGS = 3;
 const PY0 = .475, PYTOP = 4.238;                         // the puck's rest height and its centre when it hits the bell
 const ART0 = .74, ART1 = 4.22;
-const TIERS = [0, 25, 50, 65, 80, 90, 95];
+const BELL = 98, TIERS = [0, 25, 50, 65, 80, 90, BELL];
 const NAMES = ["PIPSQUEAK", "WEAKLING", "GOOD ARM", "MUSCLES", "IRON ARM", "MIGHTY", "CHAMPION"];
 const COL = ["#3a7bff", "#21b8d8", "#1fc66a", "#a6d21a", "#f2b418", "#ff7a1a", "#ff2a3a"];
-const pays = p => p >= 95 ? 15 : p >= 80 ? 5 : p >= 50 ? 1 : 0;
+const pays = p => p >= BELL ? 15 : p >= 80 ? 5 : p >= 50 ? 1 : 0;
 const tierOf = p => { let k = 0; for (let i = 0; i < TIERS.length; i++) if (p >= TIERS[i]) k = i; return k; };
-const py = p => PY0 + Math.min(p / 95, 1) * (PYTOP - PY0);
-const lampY = k => k < 6 ? py(TIERS[k]) : py(94);
+const py = p => PY0 + Math.min(p / BELL, 1) * (PYTOP - PY0);
+const lampY = k => k < 6 ? py(TIERS[k]) : py(BELL - 1);
 const G = 7.2;                                          // the puck's gravity: a little floaty, so a big hit hangs
 // mallet poses: grip position and pitch about x (handle along +y at 0; a positive pitch tips the head back toward
 // the player). Held, it hangs over the pad (READY); charging heaves it up over the head (OVER, the head behind and
@@ -93,7 +93,7 @@ function sign(g, w, h) {
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffeec2";
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .25);
     g.font = "700 " + Math.round(w * .06) + "px " + SANS; g.fillText("3 SWINGS · BEST ONE PAYS", w / 2, h * .32, w * .86);
-    [["95+  RING THE BELL", 15, 6], ["80+  IRON ARM", 5, 4], ["50+  GOOD ARM", 1, 2], ["0–49", 0, 0]].forEach(([t, n, k], i) => {
+    [["98+  RING THE BELL", 15, 6], ["80+  IRON ARM", 5, 4], ["50+  GOOD ARM", 1, 2], ["0–49", 0, 0]].forEach(([t, n, k], i) => {
         const y = h * (.45 + i * .1);
         g.fillStyle = COL[k]; g.fillRect(w * .08, y - w * .065, w * .06, w * .07);
         g.textAlign = "left"; g.fillStyle = "#ffeec2"; g.font = "800 " + Math.round(w * .06) + "px " + SANS; g.fillText(t, w * .18, y, w * .5);
@@ -141,7 +141,7 @@ function rigStriker(ctx) {
 
     function hit() {
         // the swing lands: the lever kicks, the puck launches toward its height (a bell hit aims just past the bell)
-        const p = scores[scores.length - 1], h = py(p) - PY0 + (p >= 95 ? .08 : 0);
+        const p = scores[scores.length - 1], h = py(p) - PY0 + (p >= BELL ? .08 : 0);
         v = Math.sqrt(2 * G * Math.max(h, .004)); u = Math.max(u, 0); flying = true; reached = -1; bounces = 0;
         tierLit.fill(0);
         leverV = 900; ctx.sound("malletThump", {vel: .4 + p / 160}); ctx.sound("strikerRise", {vel: p / 100});
@@ -186,7 +186,7 @@ function rigStriker(ctx) {
             // the shared power bar: the live reading while the button is held, the swing's own while it plays out
             if (mode !== "aim" || (!swing && live == null)) return null;
             const v = swing ? swing.p : live;
-            return {value: v / 100, gold: .05, label: swing ? (v >= 95 ? "★ " + v + " — RING THE BELL! ★" : "POWER " + v) : "POWER " + v, hit: !!swing && swing.t < .6};
+            return {value: v / 100, gold: (100.5 - BELL) / 100, label: swing ? (v >= BELL ? "★ " + v + " — RING THE BELL! ★" : "POWER " + v) : "POWER " + v, hit: !!swing && swing.t < .6};
         },
         start() {
             reset(); set("aim"); clock = 0;

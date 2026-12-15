@@ -11,7 +11,7 @@
 // Stuffies and prizes not won yet are black silhouettes; the count under each picture is how many you have.
 // Buying asks twice: the first click turns the button into "Trade 600?", the second buys.
 // Design: Vault/Project/Prizes, tickets and prestige design.md, sections 4 and 9.
-import { BOOTHS, COUNTER, COUNTER_BY_ID, LEVEL_NAMES, STUFFIES, STUFFIE_BY_ID, cannotBuy, levelText } from "./prizes.mjs";
+import { BOOTHS, CLAW_BY_ID, CLAW_MACHINES, COUNTER, COUNTER_BY_ID, LEVEL_NAMES, STUFFIES, STUFFIE_BY_ID, cannotBuy, levelText } from "./prizes.mjs";
 import { artUrl } from "./prize-art.mjs";
 import { entryText } from "./wallet.mjs";
 import { profileOf, TIER_NAMES } from "./prestige.mjs";
@@ -92,6 +92,12 @@ export function lockerTabs(scores, { repaint, sfx = () => { } }) {
             };
             if (prize.repeat && have) extra.tag = have + "×";
             rows.push(row(prize.name, n(prize.price) + " tickets", extra));
+        } else if (CLAW_BY_ID[pickPrize]) {
+            // claw machine plush are won at the machine, never traded for
+            const p = CLAW_BY_ID[pickPrize], have = items[p.id] || 0;
+            rows.push(row(p.name, have ? "Won " + have + "×" : "Not won yet", {
+                pick: true, img: artUrl(p.id), locked: !have, note: "Win it at the " + p.theme + " claw machine · it can't be traded for"
+            }));
         } else rows.push(row("Pick a prize to see it and trade your tickets for it.", "", { pick: true }));
         const tile = p => {
             const have = items[p.id] || 0;
@@ -102,7 +108,14 @@ export function lockerTabs(scores, { repaint, sfx = () => { } }) {
         };
         rows.push({ type: "shelves", groups: [
             { title: "Prizes", items: COUNTER.filter(p => !p.rare).map(tile) },
-            { title: "Rare prizes · 1,000 tickets and up", items: COUNTER.filter(p => p.rare).map(tile) }
+            { title: "Rare prizes · 1,000 tickets and up", items: COUNTER.filter(p => p.rare).map(tile) },
+            ...CLAW_MACHINES.map(m => ({ title: "Claw Machine · " + m.theme, items: m.prizes.map(p => {
+                const have = items[p.id] || 0;
+                return {
+                    img: artUrl(p.id), earned: have > 0, count: have ? have + "×" : "Win it", title: p.name + " · won at the " + m.theme + " claw machine",
+                    selected: p.id === pickPrize, onClick: () => { confirm = null; pickPrize = p.id; repaint(); }
+                };
+            }) }))
         ] });
         return notice(rows);
     }
