@@ -4,7 +4,7 @@
 // lifts her head, her eyes open and her hands circle the crystal ball. Touching the crystal (or the button) asks
 // for the reading; while the wallet answers the ball swirls, then a fortune card feeds out of the chrome dispenser onto
 // its tray, the player picks it up and holds it in the middle of their view (arcade-hud.js shows it). There are no
-// screens on the machine: the board on the counter is painted. 40 cards, each with its own win of 0–40 tickets
+// screens on the machine: the board on the counter is painted. 100 cards, each with its own win of 0–40 tickets
 // (big-top.mjs fortunes, fortuneWins).
 import { Mat4, Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-oracle.glb?url";
@@ -105,7 +105,7 @@ function sign(g, w, h) {
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .26);
     g.font = "700 " + Math.round(w * .058) + "px " + SANS; g.fillText(N + " FORTUNES · WIN 0–" + JACKPOT + " TICKETS", w / 2, h * .33, w * .86);
     const lucky = [...new Set(fortuneWins.filter(n => n > 0 && n < JACKPOT))].sort((a, b) => b - a);
-    [["JACKPOT CARD", fortuneWins.filter(n => n >= JACKPOT).length + " in " + N, "WIN " + JACKPOT, 2], ["LUCKY CARDS", (PAYING - fortuneWins.filter(n => n >= JACKPOT).length) + " in " + N, lucky.join(" · "), 1],
+    [["JACKPOT CARD", fortuneWins.filter(n => n >= JACKPOT).length + " in " + N, "WIN " + JACKPOT, 2], ["LUCKY CARDS", (PAYING - fortuneWins.filter(n => n >= JACKPOT).length) + " in " + N, lucky.length > 3 ? lucky.at(-1) + "–" + lucky[0] : lucky.join(" · "), 1],
      ["JUST A FORTUNE", (N - PAYING) + " in " + N, 0, 0]].forEach(([t, odds, n, k], i) => {
         const y = h * (.47 + i * .13);
         g.fillStyle = TIER[k].col; g.fillRect(w * .08, y - w * .075, w * .07, w * .09);
