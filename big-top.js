@@ -1,7 +1,7 @@
 import {Kit} from "./darts-pub.js";
 import {inks,printSet,star} from "./big-top-print.js";
 import {mechanism} from "./big-top-motion.js";
-import {Texture,VertexIterator} from "playcanvas";
+import {Color,Entity,LIGHTTYPE_OMNI,Texture,VertexIterator} from "playcanvas";
 import {batchStatic} from "./static-batch.js";
 import {MACHINES,colors} from "./big-top.mjs";
 import {paint} from "./big-top-art.js";
@@ -17,6 +17,7 @@ import {fortuneTeller} from "./arcade-oracle.js";
 import {punchBoard} from "./arcade-punch.js";
 import {cyclone} from "./arcade-chase.js";
 import {luckyReels} from "./arcade-reels.js";
+import {paintMural} from "./big-top-mural.js";
 
 // Machines rebuilt as physical Blender models (arcade-host.js). The rest still use the painted cabinets below.
 const RIGS={pegdrop:pegboard,wheel:bigWheel,drums:fourStar,crane:clawCrane,horses:horseDerby,striker:highStriker,oracle:fortuneTeller,punch:punchBoard,chase:cyclone,reels:luckyReels};
@@ -110,6 +111,41 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     const x=38.5+2.54*j,z=center+a*3.75;
     kit.quad(carpet,[[x,.033,z-1.3],[x,.033,z+1.3],[x+2.54,.033,z+1.3],[x+2.54,.033,z-1.3]]);
  }
+ // Canvas walls on the three sides away from the midway (the open front faces the midway at x 38.4). They hang just
+ // outside the valances, the pillars and the deck edge, so nothing shares their plane; the back wall rises into the
+ // gable a little above the roof line, so no sky shows between the roof's end and the wall.
+ const WALL_Z=8.72,BACK_X=71.84,ridge=z=>Math.max(4.8,7.42-.321*Math.abs(z));
+ for(const side of [-1,1]){
+    const z=center+side*WALL_Z;
+    for(let i=0;i<33;i++){
+       const x0=38.37+i*1.04,x1=i===32?BACK_X:x0+1.04;
+       kit.quad(i%2?red:ivory,[[x0,0,z],[x1,0,z],[x1,4.8,z],[x0,4.8,z]]);
+    }
+    blockBoxes.push([38.2,BACK_X+.2,z-.15,z+.15]);
+ }
+ for(let i=0;i<17;i++){
+    const z0=-WALL_Z+i*WALL_Z*2/17,z1=z0+WALL_Z*2/17;
+    kit.quad(i%2?ivory:red,[[BACK_X,0,center+z0],[BACK_X,0,center+z1],[BACK_X,ridge(z1),center+z1],[BACK_X,ridge(z0),center+z0]]);
+ }
+ blockBoxes.push([BACK_X-.15,BACK_X+.15,center-WALL_Z-.2,center+WALL_Z+.2]);
+ // The mural, 8 cm in front of the back wall and behind the end arch of lamps and the pillars.
+ const mural=print("Midway mural",2048,640,c=>paintMural(c,2048,640));
+ mural.emissive.set(.78,.78,.78);mural.update();
+ part(root,mural,BACK_X-.08,3.05,center,13,1,4.06,"plane").setLocalEulerAngles(90,-90,0);
+ // Work lights: a shaded bulb on a drop cord over each aisle and the middle island, and two washes on the mural.
+ const shade=mat("Lamp shade","#2f5c3a",.05),glow=mat("Work lamp bulb","#fff3d2",2.4);
+ const work=(x,y,z,range,intensity,fixture=true)=>{
+    const e=new Entity("Tent work light");e.setPosition(x,y,z);
+    e.addComponent("light",{type:LIGHTTYPE_OMNI,color:new Color(1,.88,.7),intensity,range,castShadows:false});
+    root.addChild(e);
+    if(!fixture)return;
+    const roof=7.32-.321*Math.abs(z-center);
+    part(root,black,x,(y+.3+roof)/2,z,.018,roof-y-.3,.018,"cylinder");
+    part(root,shade,x,y+.2,z,.46,.2,.46,"cone");
+    part(root,glow,x,y+.07,z,.15,.15,.15,"sphere");
+ };
+ for(const x of [42.53,50.85,59.17,67.49])for(const dz of [-4.1,0,4.1])work(x,dz?4.25:4.5,center+dz,8.5,dz?1.9:1.5);
+ for(const dz of [-4.2,4.2])work(BACK_X-1.6,5,center+dz,6.5,1.1,false);
  for(let j=0;j<5;j++)for(let k=0;k<34;k++){
     const z=(k-16.5)*.49,y=4.08+1.55*(1-((k-16.5)/17)**2);
     kit.add(trim[(j+k)%4],"tri",[38.37+j*8.32,y-.07,center+z],[.43,.43,.43],[0,90,0]);
@@ -220,8 +256,9 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  for(let j=0;j<10;j++){
     const x=41.3+j*3.05;
     cabinet(j===6?2:tent(j),x,42.92,1);cabinet(j===2?0:tent((j+4)%10),x,56.78,-1);
+    // The middle island's two rows stand back to back 2.7 m apart, so the deep four-drum cabinets clear the machine behind.
     if(j===0||j===4)cabinet(6,x,49.8,1);
-    else{cabinet(tent((j+6)%10),x,49.03,-1);cabinet(tent((j+2)%10),x,50.57,1)}
+    else{cabinet(tent((j+6)%10),x,48.45,-1);cabinet(tent((j+2)%10),x,51.15,1)}
  }
  for(const [i,x,z] of [[4,-10,10.75],[7,22,10.75],[8,12,50.3],[6,24,50.3]])cabinet(i,x,z,1);
  cabinet(1,15.2,10.75,1);

@@ -41,7 +41,15 @@ test("displayed odds and playfield agree",()=>{
  }
  assert.equal(resolveGame("blocks",{times:[100,100]},Math.random).tickets,0);
  assert.equal(resolveGame("blocks",{times:[100]},Math.random),null);
- assert.equal(resolveGame("striker",{times:[100,400,200]},Math.random).tickets,15);
+ // High Striker: a ringer (98+) pays 15 and ends the round, so it can only be the last swing; otherwise three
+ // swings, the best paying 90+ 3, 80+ 2.
+ assert.equal(resolveGame("striker",{times:[100,200,400]},Math.random).tickets,15);
+ assert.equal(resolveGame("striker",{times:[400]},Math.random).tickets,15);
+ assert.equal(resolveGame("striker",{times:[100,400,200]},Math.random),null);
+ assert.equal(resolveGame("striker",{times:[100,200]},Math.random),null);
+ assert.equal(resolveGame("striker",{times:[100,360,200]},Math.random).tickets,3);
+ assert.equal(resolveGame("striker",{times:[340,100,200]},Math.random).tickets,2);
+ assert.equal(resolveGame("striker",{times:[300,100,200]},Math.random).tickets,0);
  assert.equal(resolveGame("chase",{times:[1608]},Math.random,47).tickets,47);
  // Each round moves the star and changes the chase: the same stop time lands differently from round to round.
  const stars=new Set(),landing=new Set();

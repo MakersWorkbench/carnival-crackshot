@@ -6,6 +6,7 @@ import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-pegboard.glb?url";
 import { bins } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
+import { pic, drawPic } from "./arcade-pics.js";
 
 const H = .085, ROW0 = 2.42, DV = .165, PUCK_R = .05, PUCK_Z = .035, CARRIAGE_Y = 2.62, BIN_BOT = .48;
 const LIFT = PUCK_R + .0095;                     // the puck resting on a peg shaft
@@ -48,6 +49,34 @@ function sign(g, w, h) {
     g.textAlign = "center"; g.fillStyle = "#c9b6e6"; g.font = "600 " + Math.round(w * .06) + "px system-ui";
     g.fillText("Every drop is a fair chance", w / 2, h * .92);
 }
+// The playfield board behind the pegs: blue stripes, one per peg column, edged with gold pinstripes, a sunburst
+// glow from the top and a scatter of faint stars. Canvas x runs across the board (u 0..1), y down from the top.
+function board(g, w, h) {
+    const cw = w / 11;
+    for (let i = 0; i < 11; i++) {
+        const grd = g.createLinearGradient(i * cw, 0, (i + 1) * cw, 0);
+        const c = i % 2 ? ["#1a3a8e", "#2452b8", "#1a3a8e"] : ["#10245e", "#163276", "#10245e"];
+        grd.addColorStop(0, c[0]); grd.addColorStop(.5, c[1]); grd.addColorStop(1, c[2]);
+        g.fillStyle = grd; g.fillRect(i * cw, 0, cw + 1, h);
+    }
+    g.fillStyle = "#e5b456"; for (let i = 1; i < 11; i++) g.fillRect(i * cw - 1.5, 0, 3, h);
+    g.fillStyle = "#ffffff22"; for (let i = 0; i < 11; i++) g.fillRect(i * cw + cw * .18, 0, 2, h);
+    g.save(); g.translate(w / 2, -h * .05);
+    for (let k = 0; k < 18; k++) { g.rotate(Math.PI / 18); g.fillStyle = k % 2 ? "#ffd7600e" : "#ffffff08"; g.beginPath(); g.moveTo(0, 0); g.lineTo(-w * .12, h * 1.2); g.lineTo(w * .12, h * 1.2); g.fill(); }
+    g.restore();
+    const glow = g.createRadialGradient(w / 2, 0, 0, w / 2, 0, h * .7); glow.addColorStop(0, "#5a7aff40"); glow.addColorStop(1, "#5a7aff00");
+    g.fillStyle = glow; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) star(g, 10 + (i * 137) % (w - 20), 12 + (i * 89) % (h - 24), 3 + i % 3, "#fff6c8" + (i % 2 ? "30" : "50"));
+    const shade = g.createLinearGradient(0, 0, w, 0);
+    shade.addColorStop(0, "#00000055"); shade.addColorStop(.12, "#00000000"); shade.addColorStop(.88, "#00000000"); shade.addColorStop(1, "#00000055");
+    g.fillStyle = shade; g.fillRect(0, 0, w, h);
+}
+// Each face of the puck: white, with the TMWB emblem in the middle.
+function puckArt(g, w, h) {
+    g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#d8d4c8"; g.lineWidth = w * .02; g.beginPath(); g.arc(w / 2, h / 2, w * .46, 0, 7); g.stroke();
+    drawPic(g, "tmwb", w / 2, h / 2, w * .78);
+}
 // The bin plaques: 11 cells; `hot` is the bin being celebrated, `on` its blink state.
 function binArt(g, w, h, site, hot = -1, on = false, lose = false) {
     const cw = w / 11;
@@ -87,8 +116,8 @@ export const pegboard = {
     id: "pegdrop", model: "arcade-pegboard", url: modelUrl,
     boxes: [[-1.5, 1.5, -.55, .5], [1.02, 1.44, .73, 1.17]],
     zone: [-1.6, 1.6, .45, 2.3],
-    shared: {"Art marquee": [1024, 320, marquee, 1.15], "Art sign": [270, 350, sign, .8]},
-    own: {"Art bins": [1100, 200, binArt, .9], "Art pedestal": [384, 240, pedestal, 1.1]},
+    shared: {"Art marquee": [1024, 320, marquee, 1.15], "Art sign": [270, 350, sign, .8], "Art board": [512, 640, board, .45]},
+    own: {"Art bins": [1100, 200, binArt, .9], "Art pedestal": [384, 240, pedestal, 1.1], "Art puck": [256, 256, puckArt, .4]},
     make: rigPegboard
 };
 
@@ -102,6 +131,7 @@ function rigPegboard(ctx) {
     let say = "", lastPed = "";
     const ped = (big, small, tone) => { const key = big + small + tone; if (key !== lastPed) { lastPed = key; ctx.repaint("Art pedestal", big, small, tone); } };
     const binsPaint = (hot, on, lose) => ctx.repaint("Art bins", hot, on, lose);
+    pic("tmwb", () => { try { ctx.repaint("Art puck"); } catch { /* keeps the plain white face */ } });
 
     function placePuck() {
         puck.setLocalPosition(puckX, puckY, PUCK_Z);
@@ -109,14 +139,20 @@ function rigPegboard(ctx) {
         puck.setLocalScale(puckScale, puckScale, puckScale);
     }
     function press() { pressT = 0; ctx.sound("buttonPress"); }
-    // Builds the bounce list from the wallet's path: row 0 is reached by the release fall.
+    // Builds the bounce list from the wallet's path: row 0 is reached by the release fall. The pins have a little
+    // spring and the puck a little bounce, so no two drops look alike: each hop's height and sideways kick vary
+    // (e > 1 throws the puck out sideways early, o swings it a touch wide), and now and then the puck rattles on a
+    // pin, a quick hop in place, before it falls off one side.
     function plan(p) {
         hops = [];
         let x = xs(p[0]), y = ROW0 + LIFT;
+        const add = (x0, y0, x1, y1, T, row, last, e = 1, o = 0, soft = false) =>
+            hops.push({x0, y0, x1, y1, T, vy: (y1 - y0 + G * T * T / 2) / T, row, last, e, o, soft});
         for (let i = 1; i <= 10; i++) {
             const last = i === 10, x1 = xs(p[i]), y1 = last ? BIN_BOT + PUCK_R : ROW0 - i * DV + LIFT;
-            const T = last ? .42 : .2 + Math.random() * .09;
-            hops.push({x0: x, y0: y, x1, y1, T, vy: (y1 - y + G * T * T / 2) / T, row: i, last});
+            if (!last && Math.random() < .2) add(x, y, x, y, .1 + Math.random() * .06, i - 1, false, 1, 0, true);
+            const T = last ? .42 : .19 + Math.random() * .15;
+            add(x, y, x1, y1, T, i, last, 1 + Math.random() * .9, (Math.random() - .3) * .16);
             x = x1; y = y1;
         }
     }
@@ -126,8 +162,8 @@ function rigPegboard(ctx) {
         starSpeed = 2.4; chase = 3;
         ped("GOOD LUCK!", "DROPPING FROM SLOT " + (k + 1), "drop");
     }
-    function hit(row) {
-        const v = .4 + Math.random() * .5;
+    function hit(row, soft = false) {
+        const v = (soft ? .2 : .4) + Math.random() * (soft ? .2 : .5);
         ctx.sound("pegClack", {vel: v, row, pitch: .96 + Math.random() * .08});
         flash = .09;
     }
@@ -218,11 +254,11 @@ function rigPegboard(ctx) {
                 while (h && puckT >= h.T) {
                     puckT -= h.T; puckX = h.x1; puckY = h.y1; hopAt++;
                     if (h.last) { puckState = "binned"; settle = 0; ctx.sound("puckLand", {vel: .8}); flash = .2; break; }
-                    hit(h.row);
+                    hit(h.row, h.soft);
                     h = hops[hopAt];
                 }
                 if (puckState === "hop" && h) {
-                    const u = puckT / h.T, nx = h.x0 + (h.x1 - h.x0) * u;
+                    const u = puckT / h.T, nx = h.x0 + (h.x1 - h.x0) * (1 - (1 - u) ** h.e + h.o * Math.sin(Math.PI * u));
                     puckSpin -= (nx - puckX) / PUCK_R;
                     puckX = nx; puckY = h.y0 + h.vy * puckT - G * puckT * puckT / 2;
                 }

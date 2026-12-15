@@ -7,7 +7,7 @@ export const fruit=["🤡","🦆","🍎","TMWB"];
 // Madame Opaline's 100 cards. Each card carries its own win (fortuneWins, same order): two cards in 100 are the 40-ticket
 // jackpot. New cards go on the end, so a card's number never changes.
 export const fortunes=["A brass bell will call you home.","Look for a friend in the front row.","A small detour brings a great story.","The moon has saved you a seat.","Trust the rhythm of the lights.","A red ribbon marks tomorrow’s luck.","Your next good idea arrives on wheels.","The brightest star is in your pocket.","A stranger’s laugh will lift your week.","What you lost will turn up in a coat pocket.","Ride the tallest ride before you leave.","Your patience is about to pay in full.","A letter with good news is on its way.","Say yes to the next small adventure.","The calliope plays your song tonight.","Someone near you is proud of you.","Share your popcorn and luck will follow.","A door you thought was closed is open.","The ferris wheel sees farther than you think.","Fortune favours the steady hand.","A happy accident is waiting for you.","Your lucky number is closer than it looks.","Keep the ticket stub; it means more later.","A bold move this week will be remembered.","Tonight the stars are leaning your way.","Laughter will open the gate you need.","You will win a prize you did not expect.","The crystal shows a full pocket of tickets!","A quiet morning brings a loud success.","Follow the music to find your friends.","An old song will bring back a good memory.","You are luckier than you were yesterday.","A golden coin hides in plain sight.","The next game you play will remember you.","Your kindness comes back to you doubled.","Cotton candy days are just ahead.","A spin of the wheel will change your mood.","The clouds part; the road ahead is clear.","Madame Opaline smiles on you tonight.","Mind the mirrors; not every path is real.","The carousel horse knows your name.","A kind word today becomes a big favour.","Your shadow is taller than your doubts.","Luck rains on you like confetti!","Take the long way past the lights.","A pocket full of tickets jingles nearby.","Someone is saving you the last caramel apple.","Like the tightrope walker, look ahead.","Your aim is truer than you know.","A lantern in the window waits for you.","The strongman tips his hat to you.","Fireworks are in your near future.","An empty hand is ready to catch luck.","Count the bulbs; one of them is yours.","A good deal waits at the prize counter.","Tomorrow’s weather favours the bold.","The lion tamer trusts you with a secret.","A coin toss will go your way.","The organ grinder nods in approval.","Your next ring toss lands true.","Old friends are closer than they seem.","A paper crown suits you perfectly.","Keep walking; the best booth is ahead.","The crystal clears: luck is on your side!","A crunch of peanut shells means good news.","Your smile is the best ticket here.","The clown behind you is not to be trusted.","The midway lights spell out your name.","A forgotten tune returns with a gift.","Patience: the slowest horse still finishes.","The golden ticket has your name on it!","You will soon find what you are looking for.","Beware of geese at the petting zoo.","A small kindness earns a large reward.","The juggler drops one ball, but not you.","A sweet surprise is wrapped in paper.","Your laugh echoes through the big top.","Spin again; the wheel is warming up.","A friend will share a winning secret.","The night is young and so is your luck.","Mind your step near the funhouse.","A prize from the top shelf is yours.","Your hunch about tomorrow is right.","The crystal is cloudy; ask again soon.","A twist of fate brings a twist of taffy.","Someone is telling a good story about you.","The band will play an encore for you.","A tall hat hides a short secret.","Your luck turns with the carousel.","Good things come to those who play twice.","A quick step today saves a long wait.","The barker calls you a winner.","A lucky penny lies heads up nearby.","The fog lifts by the next full moon.","Your ticket roll grows thicker this week.","The acrobat lands; so will your plan.","The tent flaps whisper of change.","Even Madame Opaline is impressed.","An unexpected visitor brings a gift.","The sawdust remembers every winner."];
-export const fortuneWins=[0,1,0,2,0,1,0,6,0,1,0,2,0,1,0,0,1,0,2,4,0,1,0,0,2,0,1,40,0,1,0,2,0,1,2,0,1,0,1,0,0,1,0,10,0,2,1,0,1,0,0,4,0,1,2,0,0,1,0,6,0,1,0,10,0,1,0,2,1,0,40,1,0,4,0,0,0,1,2,1,0,6,0,0,1,0,2,0,0,1,0,2,1,0,1,1,0,1,0,0];
+export const fortuneWins=[0,1,1,2,0,1,0,6,0,1,1,2,0,1,0,0,1,2,2,4,0,1,0,0,2,1,1,40,0,1,0,2,0,1,2,1,1,0,1,0,0,1,2,10,0,2,1,0,1,0,1,4,0,1,2,0,0,1,1,6,0,1,0,10,0,1,2,2,1,0,40,1,0,4,0,1,0,1,2,1,0,6,0,1,1,0,2,0,0,1,2,2,1,0,1,1,0,1,0,0];
 // The old painted crane panel's toys (big-top-art.js, big-top-motion.js); the claw machines themselves use clawSlots.
 export const toys=Array.from({length:15},(_,i)=>({x:120+i%5*130+Math.sin(i*7)*31,y:168+Math.floor(i/5)*118+Math.cos(i*3)*20,value:[4,8,15,4,8][i%5]}));
 // The visible, playable top layer of each claw machine, in field units.
@@ -17,13 +17,13 @@ export const CLAW_FIELD=[.0015,.00122],CLAW_REACH=.075;
 export const drumStops=[0,2,5,0,1,10,2,0,3,25,0,4];
 export const topGames={
  pegdrop:["Big Top Drop",5,"8 · 0 · 3 · 6 · 0 · 18 · 0 · 6 · 3 · 0 · 8","Slide across the top and release to drop"],
- striker:["High Striker",5,"0–49 Weakling 0  •  50+ 1  •  80+ 5  •  98+ Champion 15","Hold, then let go in the gold • best of 3 pays"],
+ striker:["High Striker",5,"0–79 0  •  80+ Iron Arm 2  •  90+ Mighty 3  •  98+ Ringer 15","Hold, then let go in the gold • 3 tries to ring the bell"],
  wheel:["Big Wheel",5,"Red 11/24 → 9   Blue 7/24 → 15   Jade 4/24 → 26   Gold 2/24 → 52","Pick a color below • drag down to spin"],
  crane:["Claw Crane",4,"Win the plush you grab · each machine has its own five · a miss or a slip wins nothing","Steer, let the claw settle, then DROP within 15s"],
- oracle:["Fortune Teller",2,"100 fortune cards · win 0–40 tickets · 50 of 100 cards pay · 2 jackpot cards pay 40","Touch the crystal to read your fortune"],
+ oracle:["Fortune Teller",2,"100 fortune cards · win 0–40 tickets · 62 of 100 cards pay · 2 jackpot cards pay 40","Touch the crystal to read your fortune"],
  horses:["Horse Derby",5,"#1 40% → 11   #2 25% → 18   #3 20% → 22   #4 10% → 45   #5 5% → 90","Choose your horse before the bell"],
  chase:["Cyclone",4,"Center 20–60 · ±1 lamp 8 · ±2 lamps 3 · Other 0","Stop on the star • pot grows by 1 per miss"],
- reels:["Lucky Reels",4,"Any pair 3 · Triples 14 / 20 / 30 / 60 · Other 0","Pull the lever • center line pays once"],
+ reels:["Lucky Reels",4,"Any pair 3 · Three stuffies 14 / 20 / 30 · Three TMWB jackpot 60 · Other 0","Pull the lever • center line pays once"],
  blocks:["Stacker",4,"Row 6 bank 6 · Risk it for 24 at row 10 · Miss 0","Lock over the last row • keep the overlap"],
  drums:["Four Star Spin",5,"One drum • 0 / 1 / 2 / 3 / 4 / 5 / 10 / 25 tickets","Drag down on one drum • center arrow pays"],
  punch:["Knock-Out",3,"10 blanks · 6 × 2 · 3 × 6 · 1 × 24 • fresh board each play","Punch one paper seal"]
@@ -117,9 +117,12 @@ export function resolveGame(id,input,random,pot=20){
        const s=lamp(t[0],input.serial),d=fromStar(s,input.serial);
        return result([pot,8,3][d]||0,{slot:s,star:chaseStar(input.serial),jackpot:d===0});
     }
-    if(id==="striker"&&t.length===3){
-       const best=Math.max(...t.map(power));
-       return result(best>=98?15:best>=80?5:best>=50?1:0,{best});
+    if(id==="striker"&&t.length<=3){
+       // up to three swings; a ringer ends the round, so only the last swing may ring and fewer than three must
+       const p=t.map(power),rung=p[p.length-1]>=98;
+       if(p.slice(0,-1).some(v=>v>=98)||(t.length<3&&!rung))break;
+       const best=Math.max(...p);
+       return result(best>=98?15:best>=90?3:best>=80?2:0,{best});
     }
     if(id==="blocks"){
        const rows=stack(t),lost=rows.findIndex(r=>r.right<=r.left);

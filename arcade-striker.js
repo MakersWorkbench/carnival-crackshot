@@ -5,8 +5,8 @@
 // reads from how long it was held (big-top.mjs power(): a triangle wave, empty to full in STRIKE_MS / 2). Letting go
 // brings the mallet down with the power the bar showed. A swing in the gold (98+, a 20 ms sliver at the very top of the bar) rings the bell. Each
 // swing slams the mallet onto the strike pad, the lever kicks, and the camera follows the puck up the rods past the
-// tier lamps. There is no dial on the machine: the bar is the only meter. The best of the three pays:
-// 50+ 1, 80+ 5, 98+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
+// tier lamps. There is no dial on the machine: the bar is the only meter. A ringer ends the round at once; otherwise the
+// best of the three pays: 80+ (Iron Arm) 2, 90+ (Mighty) 3, 98+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-striker.glb?url";
 import { power, STRIKE_MS } from "./big-top.mjs";
@@ -18,7 +18,7 @@ const ART0 = .74, ART1 = 4.22;
 const BELL = 98, TIERS = [0, 25, 50, 65, 80, 90, BELL];
 const NAMES = ["PIPSQUEAK", "WEAKLING", "GOOD ARM", "MUSCLES", "IRON ARM", "MIGHTY", "CHAMPION"];
 const COL = ["#3a7bff", "#21b8d8", "#1fc66a", "#a6d21a", "#f2b418", "#ff7a1a", "#ff2a3a"];
-const pays = p => p >= BELL ? 15 : p >= 80 ? 5 : p >= 50 ? 1 : 0;
+const pays = p => p >= BELL ? 15 : p >= 90 ? 3 : p >= 80 ? 2 : 0;
 const tierOf = p => { let k = 0; for (let i = 0; i < TIERS.length; i++) if (p >= TIERS[i]) k = i; return k; };
 const py = p => PY0 + Math.min(p / BELL, 1) * (PYTOP - PY0);
 const lampY = k => k < 6 ? py(TIERS[k]) : py(BELL - 1);
@@ -92,8 +92,8 @@ function sign(g, w, h) {
     lettering(g, "HIGH STRIKER", w / 2, h * .09, w * .13, w * .86, "#ffd760");
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffeec2";
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .25);
-    g.font = "700 " + Math.round(w * .06) + "px " + SANS; g.fillText("3 SWINGS · BEST ONE PAYS", w / 2, h * .32, w * .86);
-    [["98+  RING THE BELL", 15, 6], ["80+  IRON ARM", 5, 4], ["50+  GOOD ARM", 1, 2], ["0–49", 0, 0]].forEach(([t, n, k], i) => {
+    g.font = "700 " + Math.round(w * .06) + "px " + SANS; g.fillText("3 TRIES TO RING THE BELL", w / 2, h * .32, w * .86);
+    [["98+  RING THE BELL", 15, 6], ["90+  MIGHTY", 3, 5], ["80+  IRON ARM", 2, 4], ["0–79", 0, 0]].forEach(([t, n, k], i) => {
         const y = h * (.45 + i * .1);
         g.fillStyle = COL[k]; g.fillRect(w * .08, y - w * .065, w * .06, w * .07);
         g.textAlign = "left"; g.fillStyle = "#ffeec2"; g.font = "800 " + Math.round(w * .06) + "px " + SANS; g.fillText(t, w * .18, y, w * .5);
@@ -134,8 +134,9 @@ function rigStriker(ctx) {
     const pose = (a, b, t) => ({p: a.p.map((x, i) => x + (b.p[i] - x) * t), a: a.a + (b.a - a.a) * t});
     const putMallet = m => { mallet.setLocalPosition(m.p[0], m.p[1], m.p[2]); mallet.setLocalEulerAngles(m.a, 0, 0); };
     const best = () => scores.length ? Math.max(...scores) : 0;
+    const over = () => times.length >= SWINGS || best() >= BELL;    // a ringer ends the round
     const busy = () => !!swing || flying;
-    const canSwing = () => mode === "aim" && !busy() && times.length < SWINGS;
+    const canSwing = () => mode === "aim" && !busy() && !over();
     const heldMs = () => Math.round(clamp(charge.t * 1000, 0, 60000));
     const held = () => pose(READY, pose(OVER, OVER1, strain), ease(raise));
 
@@ -159,7 +160,7 @@ function rigStriker(ctx) {
         times.push(t); scores.push(p); charge = null;
         swing = {t: 0, p, from: grab < 1 ? pose(RACK, held(), ease(grab)) : held()};
         ctx.sound("malletSwing", {vel: .5 + p / 200});
-        return times.length === SWINGS ? {times: times.slice()} : null;
+        return over() ? {times: times.slice()} : null;
     }
     // the on-screen button and the keys have no hold, so for them one press heaves and the next lets go
     const toggle = () => { if (charge) return release(); heave(); return null; };
@@ -192,11 +193,11 @@ function rigStriker(ctx) {
             reset(); set("aim"); clock = 0;
             ctx.sound("roundStart");
         },
-        ready: () => mode === "aim" && !busy() && times.length < SWINGS,
+        ready: () => mode === "aim" && !busy() && !over(),
         say(p) {
-            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + " — " + NAMES[tierOf(scores[scores.length - 1])] + "!" : charge ? "Let go in the gold!" : "Swing " + (times.length + 1) + " of 3 — hold the left mouse button, let go in the gold";
-            if (p.phase === "sending" || p.phase === "show") return "Swing 3: " + (scores[2] ?? "") + "!";
-            if (p.phase === "result" && out) return out.tickets > 0 ? "Best " + best() + " — " + out.tickets + " tickets!" : "Best " + best() + ". Need 50 to win. Again?";
+            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + " — " + NAMES[tierOf(scores[scores.length - 1])] + "!" : charge ? "Let go in the gold!" : "Swing " + (times.length + 1) + " of 3 — hold the left mouse button, let go in the gold to ring the bell";
+            if (p.phase === "sending" || p.phase === "show") return best() >= BELL ? "DING! A ringer!" : "Swing " + times.length + ": " + (scores[scores.length - 1] ?? "") + "!";
+            if (p.phase === "result" && out) return out.tickets > 0 ? "Best " + best() + " — " + out.tickets + " tickets!" : "Best " + best() + ". Need 80 to win. Again?";
             return "";
         },
         act: toggle,
@@ -207,7 +208,7 @@ function rigStriker(ctx) {
             else if ((type === "pointerup" || type === "pointercancel") && charge) { const i = release(); if (i) ctx.commit(i); }
         },
         result(o) { out = o; },
-        done: () => !!out && mode === "aim" && times.length === SWINGS && !busy() && modeT > .5,
+        done: () => !!out && mode === "aim" && over() && !busy() && modeT > .5,
         celebrate(n) {
             show = {t: 0, n, count: 0};
             if (n >= 15) { ctx.sound("goldBell", {delay: .15}); bellV += 300; }
@@ -227,7 +228,7 @@ function rigStriker(ctx) {
             if (charge && Math.floor(charge.t / beat - .5) !== Math.floor((charge.t - dt) / beat - .5)) ctx.sound("tick", {vel: .14, pitch: 1.6});
 
             // ---- the mallet in the player's hands: up from the rack, riding the power, slammed onto the pad
-            const holding = mode === "aim" && (times.length < SWINGS || !!swing);
+            const holding = mode === "aim" && (!over() || !!swing);
             grab = clamp(grab + (holding ? dt : -dt) / .45, 0, 1);
             fp += ((mode === "aim" ? 1 : 0) - fp) * Math.min(1, dt * 3);
             raise = clamp(raise + (charge ? dt / HEAVE : -dt / .25), 0, 1);

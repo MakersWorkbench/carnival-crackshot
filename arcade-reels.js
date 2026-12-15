@@ -8,60 +8,31 @@
 import modelUrl from "./models/arcade-reels.glb?url";
 import { MACHINES } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
+import { pic, drawPic } from "./arcade-pics.js";
 
 const N = 20, STEP = 360 / N, RX = [-.26, 0, .26], RY = 1.71, RZ = -.2;
-const PAYS = [14, 20, 30, 60], NAMES = ["CHERRIES", "BELLS", "BARS", "SEVENS"];
-// what is printed round every reel, by symbol: 0 cherry, 1 bell, 2 BAR, 3 seven
+const PAYS = [14, 20, 30, 60], NAMES = ["GOLDIES", "PRIZE COWS", "LOBSTERS", "TMWB"];
+// what is printed round every reel, by symbol: 0 Goldie, 1 Bessie the Prize Cow, 2 Big Red the Lobster, 3 the TMWB emblem
 const STRIP = [[0, 1, 2, 0, 3, 1, 0, 2, 1, 0, 1, 2, 0, 1, 3, 0, 2, 1, 0, 2], [1, 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 1, 3, 2, 0, 1, 0, 2, 1, 0], [2, 0, 1, 3, 0, 2, 1, 0, 2, 1, 3, 0, 1, 2, 0, 1, 2, 0, 3, 1]];
 const LEVER = [.66, 1.62, -.2], KNOB = [.72, 2.28, -.2];
 const mod = (a, n) => ((a % n) + n) % n;
 const STAKE = MACHINES.reels?.stake ?? 4;
 
-// ---- painted symbols, drawn in a square of side s centred at (x, y)
-function cherry(g, x, y, s) {
-    g.strokeStyle = "#2f7a1c"; g.lineWidth = s * .06; g.lineCap = "round";
-    g.beginPath(); g.moveTo(x - s * .2, y + s * .1); g.quadraticCurveTo(x - s * .12, y - s * .25, x + s * .08, y - s * .36); g.stroke();
-    g.beginPath(); g.moveTo(x + s * .2, y + s * .14); g.quadraticCurveTo(x + s * .18, y - s * .18, x + s * .08, y - s * .36); g.stroke();
-    g.fillStyle = "#3fa02a"; g.beginPath(); g.ellipse(x + s * .2, y - s * .36, s * .14, s * .06, -.4, 0, 7); g.fill();
-    for (const [cx, cy] of [[x - s * .2, y + s * .18], [x + s * .2, y + s * .22]]) {
-        const grd = g.createRadialGradient(cx - s * .06, cy - s * .06, s * .02, cx, cy, s * .2);
-        grd.addColorStop(0, "#ff8a8a"); grd.addColorStop(.35, "#e3122a"); grd.addColorStop(1, "#7a0414");
-        g.fillStyle = grd; g.beginPath(); g.arc(cx, cy, s * .19, 0, 7); g.fill();
-        g.fillStyle = "#ffffffcc"; g.beginPath(); g.ellipse(cx - s * .07, cy - s * .08, s * .045, s * .03, -.6, 0, 7); g.fill();
-    }
-}
-function bell(g, x, y, s) {
-    const grd = g.createLinearGradient(x - s * .35, 0, x + s * .35, 0);
-    grd.addColorStop(0, "#9a5a00"); grd.addColorStop(.3, "#ffe070"); grd.addColorStop(.55, "#f5b81c"); grd.addColorStop(1, "#8a4a00");
-    g.fillStyle = grd; g.strokeStyle = "#4a2600"; g.lineWidth = s * .035;
-    g.beginPath(); g.moveTo(x - s * .36, y + s * .26);
-    g.quadraticCurveTo(x - s * .26, y + s * .16, x - s * .24, y - s * .08);
-    g.quadraticCurveTo(x - s * .22, y - s * .4, x, y - s * .4);
-    g.quadraticCurveTo(x + s * .22, y - s * .4, x + s * .24, y - s * .08);
-    g.quadraticCurveTo(x + s * .26, y + s * .16, x + s * .36, y + s * .26);
-    g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = "#c98a10"; g.fillRect(x - s * .38, y + s * .24, s * .76, s * .07); g.strokeRect(x - s * .38, y + s * .24, s * .76, s * .07);
-    g.fillStyle = "#6a3a00"; g.beginPath(); g.arc(x, y + s * .36, s * .07, 0, 7); g.fill();
-    g.fillStyle = "#4a2600"; g.beginPath(); g.arc(x, y - s * .44, s * .05, 0, 7); g.fill();
-}
-function bar(g, x, y, s) {
-    const w = s * .9, h = s * .42;
-    g.fillStyle = "#c99a2e"; g.beginPath(); g.roundRect(x - w / 2 - s * .03, y - h / 2 - s * .03, w + s * .06, h + s * .06, s * .08); g.fill();
-    g.fillStyle = "#14100e"; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, s * .06); g.fill();
-    g.fillStyle = "#fff6dc"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "900 " + Math.round(h * .78) + "px Georgia, serif"; g.fillText("BAR", x, y + h * .04, w * .86);
-}
-function seven(g, x, y, s) {
-    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
-    g.font = "900 " + Math.round(s * 1.05) + "px Sancreek, Georgia, serif";
-    g.lineWidth = s * .14; g.strokeStyle = "#f1c34a"; g.strokeText("7", x, y + s * .06);
-    g.lineWidth = s * .06; g.strokeStyle = "#3a0408"; g.strokeText("7", x, y + s * .06);
-    const grd = g.createLinearGradient(0, y - s * .4, 0, y + s * .5); grd.addColorStop(0, "#ff4a4a"); grd.addColorStop(1, "#9a0010");
-    g.fillStyle = grd; g.fillText("7", x, y + s * .06);
-}
-const SYMBOL = [cherry, bell, bar, seven];
+// ---- the symbols: three of the booth games' stuffies, and the TMWB emblem for the jackpot (arcade-pics.js loads
+// the pictures; until they arrive a faint star stands in, and the reels and signs repaint once they do)
+const PICS = ["fish_goldfish", "milk_cow", "derby_lobster", "tmwb"];
 function symbolAt(g, k, x, y, s, sx = 1) {
-    g.save(); g.translate(x, y); g.scale(sx, 1); SYMBOL[k](g, 0, 0, s); g.restore();
+    g.save(); g.translate(x, y); g.scale(sx, 1);
+    if (k === 3) {
+        // the jackpot sits on a gold medallion so it reads as the top prize from across the tent
+        const grd = g.createRadialGradient(-s * .12, -s * .14, s * .04, 0, 0, s * .52);
+        grd.addColorStop(0, "#fff6c8"); grd.addColorStop(.7, "#f5c63a"); grd.addColorStop(1, "#9a6206");
+        g.fillStyle = grd; g.beginPath(); g.arc(0, 0, s * .5, 0, 7); g.fill();
+        g.strokeStyle = "#6a3a00"; g.lineWidth = s * .04; g.stroke();
+        g.fillStyle = "#ffffff"; g.beginPath(); g.arc(0, 0, s * .4, 0, 7); g.fill();
+        drawPic(g, PICS[3], 0, 0, s * .72);
+    } else drawPic(g, PICS[k], 0, 0, s * 1.08);
+    g.restore();
 }
 
 // The rim strip: u runs across the reel, v runs round it from 9° below the front, so stop i is the band
@@ -87,7 +58,7 @@ function marquee(g, w, h) {
     star(g, w * .08, h * .5, h * .2, "#ffd760"); star(g, w * .92, h * .5, h * .2, "#ffd760");
     lettering(g, "LUCKY REELS", w / 2, h * .5, h * .56, w * .74, "#ffe27a");
 }
-function award(g, w, h) {
+function award(g, w, h, site) {
     g.fillStyle = "#1b0e0a"; g.fillRect(0, 0, w, h);
     g.strokeStyle = "#e5b456"; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
     const cell = (w - 20) / 5;
@@ -103,7 +74,7 @@ function award(g, w, h) {
     g.fillStyle = "#fff0c8"; g.font = "800 " + Math.round(h * .17) + "px system-ui"; g.fillText("ANY PAIR", cx, h * .4);
     g.font = "900 " + Math.round(h * .24) + "px system-ui"; g.fillText("3", cx, h * .8);
 }
-function sign(g, w, h) {
+function sign(g, w, h, site) {
     g.fillStyle = "#2a0c10"; g.fillRect(0, 0, w, h);
     g.strokeStyle = "#f1bd6c"; g.lineWidth = 6; g.strokeRect(9, 9, w - 18, h - 18);
     lettering(g, "LUCKY REELS", w / 2, h * .2, h * .16, w * .84, "#ffd760");
@@ -130,8 +101,9 @@ export const luckyReels = {
     boxes: [[-.76, .82, -.72, .46]],
     zone: [-.95, .95, .46, 1.9],
     glow: [[0, 2.02, .1, 1.3, .9, [1, .94, .82]], [0, 1.75, .75, 1.0, 1.6, [1, .9, .78]]],
-    shared: {"Art marquee": [768, 212, marquee, 1.15], "Art award": [1024, 170, award, .9], "Art sign": [512, 320, sign, .8]},
+    shared: {"Art marquee": [768, 212, marquee, 1.15]},
     own: {
+        "Art award": [1024, 170, award, .9], "Art sign": [512, 320, sign, .8],
         "Art reel 0": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 0, ...a), .6],
         "Art reel 1": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 1, ...a), .6],
         "Art reel 2": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 2, ...a), .6],
@@ -149,6 +121,9 @@ function rigReels(ctx) {
     });
     let spun = false, won = 0, out = null, show = null, drag = null, pull = 0, pulling = 0, lastJack = "", tick = 0;
     const jack = (big, small, tone) => { const key = big + small + tone; if (key !== lastJack) { lastJack = key; ctx.repaint("Art jackpot", big, small, tone); } };
+    // the symbol pictures load once for every copy; each copy repaints its reels and signs as each one arrives
+    const fresh = n => { try { ctx.repaint(n); } catch { /* keeps the last good paint */ } };
+    for (const id of PICS) pic(id, () => { for (let i = 0; i < 3; i++) if (!show) fresh("Art reel " + i); fresh("Art award"); fresh("Art sign"); });
 
     function spin() {
         if (spun) return null;
@@ -265,7 +240,7 @@ function rigReels(ctx) {
                     const c = Math.min(show.n, Math.floor(show.t / .08));
                     if (c !== show.count) { show.count = c; ctx.sound("scorePop", {vel: .22, pitch: 1 + c / show.n * .5}); }
                     const s = lineUp(), triple = s && s[0] === s[1] && s[1] === s[2];
-                    jack("WIN " + show.count, triple ? "★ THREE " + NAMES[s[0]] + " ★" : "A PAIR PAYS!", "win");
+                    jack("WIN " + show.count, triple ? (s[0] === 3 ? "★ TMWB JACKPOT ★" : "★ THREE " + NAMES[s[0]] + " ★") : "A PAIR PAYS!", "win");
                 } else jack("NO MATCH", "SO CLOSE · PULL AGAIN", "lose");
                 if (show.t > 3.2) show = null;
             }
