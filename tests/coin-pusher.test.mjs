@@ -76,7 +76,7 @@ test("some advancing coins ride over coins ahead", () => {
         Object.assign(back, {d: .123, y: 0, vx: 0, vd: -.1, vy: 0});
         step(b); if (back.y >= SPEC.t) climbed++;
     }
-    assert.ok(climbed > 100 && climbed < 180, `climbed ${climbed} of 400`);
+    assert.ok(climbed > 35 && climbed < 70, `climbed ${climbed} of 400`);
 });
 
 test("a pushed stack moves together without swaying apart", () => {

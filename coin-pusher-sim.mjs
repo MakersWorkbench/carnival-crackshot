@@ -241,12 +241,12 @@ export function step(board) {
                 const dx = k.x - o.x, dd = k.d - o.d, q = dx * dx + dd * dd;
                 const span = contact(k,o);
                 if (q >= span * span || q < 1e-12) return;
-                // About 35% of advancing coins can ride over a coin directly in front of them.
+                // About 13% of advancing coins can ride over a coin directly in front of them.
                 // The stable per-pair roll avoids rerolling the same contact every physics step.
                 const front = k.d < o.d ? k : o, back = front === k ? o : k;
                 if (back.vd < -.015 && Math.abs(dx) < r && front.y < (STACK_UP - 1) * t && !back.edge && !front.edge) {
                     const chance = (Math.sin(back.spin * 19.19 + front.spin * 43.73) * 43758.5453 + 43758.5453) % 1;
-                    if (chance < .35) { back.y = front.y + t; back.vy = 0; return; }
+                    if (chance < .13) { back.y = front.y + t; back.vy = 0; return; }
                 }
                 const dist = Math.sqrt(q), push = (span - dist) * .5 / dist;
                 k.x += dx * push; k.d += dd * push;
