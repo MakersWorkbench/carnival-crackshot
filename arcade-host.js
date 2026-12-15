@@ -156,7 +156,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
             const a = cam.screenToWorld(x, y, cam.nearClip, new Vec3()), b = cam.screenToWorld(x, y, cam.farClip, new Vec3());
             const inv = new Mat4().copy(play.site.node.getWorldTransform()).invert();
             const o = inv.transformPoint(a), d = inv.transformPoint(b).sub(o).normalize();
-            play.site.rig.pointer?.(type, {o, d, buttons: e.buttons, phase: play.phase});
+            play.site.rig.pointer?.(type, {o, d, buttons: e.buttons, button: e.button, phase: play.phase});
         }
     });
     let camEntity = null;

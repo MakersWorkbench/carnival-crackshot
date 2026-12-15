@@ -1,9 +1,11 @@
 // High Striker: a 6 m strength tester in the middle of the midway (wallet id "striker"). Model:
 // Assets/Ticket Arcade/build_striker.py. The player stakes, picks the mallet up in both hands (first person) and
-// gets three swings. The shared power bar and the gauge needle fill and empty with the power the wallet reads from
-// the swing's time (big-top.mjs power(): a triangle wave, empty to full in STRIKE_MS / 2), and the mallet rises and
-// sinks with it. A swing in the gold (95+, the top 5%) rings the bell. Each swing slams the mallet onto the strike
-// pad, the lever kicks, and the camera follows the puck up the rods past the tier lamps. The best of the three pays:
+// gets three swings. Each swing is a hold: pressing the left mouse button heaves the mallet up over the player's head
+// and starts the shared power bar from empty; it fills and drains while the button is held, with the power the wallet
+// reads from how long it was held (big-top.mjs power(): a triangle wave, empty to full in STRIKE_MS / 2). Letting go
+// brings the mallet down with the power the bar showed. A swing in the gold (95+, the top 5%) rings the bell. Each
+// swing slams the mallet onto the strike pad, the lever kicks, and the camera follows the puck up the rods past the
+// tier lamps. There is no dial on the machine: the bar is the only meter. The best of the three pays:
 // 50+ 1, 80+ 5, 95+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-striker.glb?url";
@@ -21,14 +23,15 @@ const tierOf = p => { let k = 0; for (let i = 0; i < TIERS.length; i++) if (p >=
 const py = p => PY0 + Math.min(p / 95, 1) * (PYTOP - PY0);
 const lampY = k => k < 6 ? py(TIERS[k]) : py(94);
 const G = 7.2;                                          // the puck's gravity: a little floaty, so a big hit hangs
-// mallet poses: grip position and pitch about x (handle along +y at 0). Held, it hangs over the pad at no power
-// (READY0) and rises to eye level at full power (READY1); HIT puts the head's face on the pad.
+// mallet poses: grip position and pitch about x (handle along +y at 0; a positive pitch tips the head back toward
+// the player). Held, it hangs over the pad (READY); charging heaves it up over the head (OVER, the head behind and
+// above the eye), straining a little further back as the power climbs (OVER1); HIT puts the head's face on the pad.
 const RACK = {p: [.7, .295, .74], a: 0}, HIT = {p: [0, .7, 1.51], a: -94};
-const READY0 = {p: [0, 1.08, 1.5], a: -118}, READY1 = {p: [0, 1.22, 1.55], a: -58};
+const READY = {p: [0, 1.08, 1.5], a: -118}, OVER = {p: [.03, 1.5, 2.04], a: 12}, OVER1 = {p: [.03, 1.56, 2.1], a: 26};
+const HEAVE = .32;                                      // seconds to get the mallet up over the head
 // where each forearm leaves its hand, in the mallet's frame (build_striker.py prints these), and each shoulder
 // from the camera's eye
 const WRIST_L = [-.0065, .0297, .0741], WRIST_R = [.0065, .1247, .0741], SHOULDER = [.19, -.27, -.07];
-const DIAL = 2.4;                                       // degrees of needle per point of power
 const SANS = "system-ui, sans-serif";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = u => u * u * (3 - 2 * u);
@@ -97,72 +100,44 @@ function sign(g, w, h) {
         g.textAlign = "right"; g.fillStyle = n ? "#ffd760" : "#b8b0d8"; g.font = "900 " + Math.round(w * .07) + "px " + SANS; g.fillText(n ? "WIN " + n : "—", w * .92, y);
     });
     g.textAlign = "center"; g.fillStyle = "#c9c0f0"; g.font = "600 " + Math.round(w * .052) + "px " + SANS;
-    g.fillText("Stop the power bar in the gold", w / 2, h * .9);
+    g.fillText("Hold, then let go in the gold", w / 2, h * .9);
 }
-// The swing-timing dial: power zones round a 240° arc, the three swing scores below, and a message.
-function gauge(g, w, h, site, tally = [], msg = "", win = false) {
-    const cx = w / 2, cy = h * .522, R = w * .43;
-    const grd = g.createRadialGradient(cx, cy, 10, cx, cy, w * .7); grd.addColorStop(0, win ? "#fff2b0" : "#24204a"); grd.addColorStop(1, win ? "#e08a10" : "#0c0a1c");
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    const ang = p => (-90 + (p - 50) * DIAL) * Math.PI / 180;
-    for (let k = 0; k < 7; k++) {
-        const a0 = ang(TIERS[k]), a1 = ang(k < 6 ? TIERS[k + 1] : 100);
-        g.beginPath(); g.arc(cx, cy, R, a0, a1); g.arc(cx, cy, R * .72, a1, a0, true); g.closePath(); g.fillStyle = COL[k]; g.fill();
-    }
-    g.lineWidth = 3; g.strokeStyle = "#ffffff";
-    for (let p = 0; p <= 100; p += 10) {
-        const a = ang(p); g.beginPath(); g.moveTo(cx + Math.cos(a) * R * .7, cy + Math.sin(a) * R * .7); g.lineTo(cx + Math.cos(a) * R * .6, cy + Math.sin(a) * R * .6); g.stroke();
-    }
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "900 26px " + SANS; g.fillStyle = "#ffffff";
-    for (const p of [0, 50, 80, 100]) { const a = ang(p); g.fillText(p === 100 ? "BELL" : p, cx + Math.cos(a) * R * .48, cy + Math.sin(a) * R * .48); }
-    // the tally: three score windows in the free wedge under the dial
-    for (let i = 0; i < SWINGS; i++) {
-        const x = cx + (i - 1) * w * .2, y = h * .84, v = tally[i];
-        g.fillStyle = v == null ? "#ffffff18" : COL[tierOf(v)]; g.fillRect(x - w * .085, y - h * .06, w * .17, h * .12);
-        g.fillStyle = "#ffffff"; g.font = "900 " + Math.round(h * .08) + "px " + SANS; g.fillText(v == null ? "–" : String(v), x, y + 2);
-    }
-    if (msg) {
-        g.font = "900 " + Math.round(h * .07) + "px " + SANS; g.fillStyle = win ? "#3a0f00" : "#ffe27a";
-        g.fillText(msg, cx, h * .955, w * .92);
-    }
-}
-
 export const highStriker = {
     id: "striker", model: "arcade-striker", url: modelUrl,
     boxes: [[-.95, .95, -.75, 1.05]],
     zone: [-1.1, 1.1, 1.05, 2.4],
     shared: {"Art scale": [256, 1856, scale, .55], "Art title": [1024, 314, title, 1.15], "Art housing": [512, 466, housing, .6],
         "Art sign": [330, 462, sign, .8]},
-    own: {"Art gauge": [512, 548, gauge, .9]},
     make: rigStriker
 };
 
 function rigStriker(ctx) {
     const node = n => ctx.node(n);
-    const lever = node("Lever"), puck = node("Puck"), bell = node("Bell"), needle = node("Needle"), mallet = node("Mallet");
+    const lever = node("Lever"), puck = node("Puck"), bell = node("Bell"), mallet = node("Mallet");
     const tiers = [0, 1, 2, 3, 4, 5, 6].map(k => node("Tier " + k)), beacon = node("Beacon");
     const hands = [node("Hand L"), node("Hand R")], arms = [node("Arm L"), node("Arm R")], body = [...hands, ...arms];
     for (const n of body) n.enabled = false;
     const root = mallet.parent, va = new Vec3(), vb = new Vec3();
-    const puckHome = puck.getLocalPosition().clone(), needleHome = needle.getLocalPosition().clone();
+    const puckHome = puck.getLocalPosition().clone();
     const glowMat = n => { const m = ctx.ownMaterial(n); return m ? {m, base: m.emissive.clone(), at: 1} : null; };
     const tierMat = tiers.map((t, k) => glowMat("Tier " + k)), beaconMat = glowMat("Beacon");
     const tierLit = [0, 0, 0, 0, 0, 0, 0];
     const home = mallet.getLocalPosition(); RACK.p = [home.x, home.y, home.z];
     let mode = "idle", modeT = 0, clock = 0, times = [], scores = [], out = null, show = null;
     let swing = null, u = 0, v = 0, flying = false, reached = -1, rang = 0, bounces = 0;
-    let leverA = 0, leverV = 0, bellA = 0, bellV = 0, look = 0, needleP = 0, lastGauge = "";
-    let grab = 0, fp = 0, heldP = 0, live = null, eye = [0, 1.66, 2.3];
+    let leverA = 0, leverV = 0, bellA = 0, bellV = 0, look = 0;
+    let grab = 0, fp = 0, live = null, eye = [0, 1.66, 2.3];
+    let charge = null, raise = 0, strain = 0;               // charge: the hold in progress {t: seconds held}
 
     const set = m => { mode = m; modeT = 0; };
     const glow = (g, x) => { if (g && Math.abs(g.at - x) > .02) { g.at = x; g.m.emissive.copy(g.base).mulScalar(x); g.m.update(); } };
-    const gaugeSay = (...args) => { const key = JSON.stringify(args); if (key !== lastGauge) { lastGauge = key; ctx.repaint("Art gauge", ...args); } };
     const pose = (a, b, t) => ({p: a.p.map((x, i) => x + (b.p[i] - x) * t), a: a.a + (b.a - a.a) * t});
     const putMallet = m => { mallet.setLocalPosition(m.p[0], m.p[1], m.p[2]); mallet.setLocalEulerAngles(m.a, 0, 0); };
     const best = () => scores.length ? Math.max(...scores) : 0;
     const busy = () => !!swing || flying;
-    const held = x => pose(READY0, READY1, clamp(x, 0, 1));
+    const canSwing = () => mode === "aim" && !busy() && times.length < SWINGS;
+    const heldMs = () => Math.round(clamp(charge.t * 1000, 0, 60000));
+    const held = () => pose(READY, pose(OVER, OVER1, strain), ease(raise));
 
     function hit() {
         // the swing lands: the lever kicks, the puck launches toward its height (a bell hit aims just past the bell)
@@ -172,87 +147,97 @@ function rigStriker(ctx) {
         leverV = 900; ctx.sound("malletThump", {vel: .4 + p / 160}); ctx.sound("strikerRise", {vel: p / 100});
         if (p >= 80) ctx.sound("railHum", {vel: .5, dur: .4});
     }
-    function doSwing() {
-        if (mode !== "aim" || busy() || times.length >= SWINGS) return null;
-        const t = Math.round(clamp(clock * 1000, 0, 60000)), p = power(t);
-        times.push(t); scores.push(p);
-        swing = {t: 0, p, from: grab < 1 ? pose(RACK, held(heldP / 100), ease(grab)) : held(heldP / 100)};
+    function heave() {
+        // the button goes down: up over the head, and the bar starts from empty
+        if (!canSwing() || charge || grab < 1) return;
+        charge = {t: 0}; ctx.sound("malletSwing", {vel: .2, pitch: .7});
+    }
+    function release(t = charge ? heldMs() : null) {
+        // the button comes up: the mallet comes down with what the bar shows (t is how long it was held, in ms)
+        if (!canSwing() || t == null) return null;
+        const p = power(t);
+        times.push(t); scores.push(p); charge = null;
+        swing = {t: 0, p, from: grab < 1 ? pose(RACK, held(), ease(grab)) : held()};
         ctx.sound("malletSwing", {vel: .5 + p / 200});
-        gaugeSay(scores, "SWING " + times.length + ": " + p, false);
         return times.length === SWINGS ? {times: times.slice()} : null;
     }
+    // the on-screen button and the keys have no hold, so for them one press heaves and the next lets go
+    const toggle = () => { if (charge) return release(); heave(); return null; };
     function reset() {
-        times = []; scores = []; out = null; show = null; swing = null; flying = false; u = 0; v = 0; reached = -1;
+        times = []; scores = []; out = null; show = null; swing = null; flying = false; u = 0; v = 0; reached = -1; charge = null;
         tierLit.fill(0); putMallet(RACK);
     }
 
     return {
-        movers: [lever, puck, bell, needle, mallet, ...tiers, beacon, ...body],
+        movers: [lever, puck, bell, mallet, ...tiers, beacon, ...body],
         light: [0, 2.6, 1.6],
-        action: "Swing!",
+        get action() { return charge ? "Let go!" : "Hold to swing"; },
         camera(aspect) {
             // outside a round: the whole tower; in a round: first person over the pad, looking up after the puck
             const vf = 50, t = Math.tan(vf * Math.PI / 360);
-            const f = look, d = Math.max(3.1, 1.08 / (t * aspect)), u = ease(fp);
+            const f = look, d = Math.max(3.1, 1.08 / (t * aspect)), u = ease(fp), r = ease(raise) * (1 - f);
             const farEye = [0, 1.45 + .4 * f, d + 1.4 * f], farAt = [-.12 * (1 - f), 1.2 + 3.1 * f, -.3];
-            const nearEye = [0, 1.66 + .14 * f, 2.3 + .7 * f], nearAt = [0, .95 + 3.2 * f, .62 - .9 * f];
+            // charging, the eyes come up with the mallet so the hands and handle stay at the top of the view
+            const nearEye = [0, 1.66 + .14 * f, 2.3 + .7 * f], nearAt = [0, .95 + 3.2 * f + .55 * r, .62 - .9 * f];
             eye = farEye.map((x, i) => x + (nearEye[i] - x) * u);
             return {eye, target: farAt.map((x, i) => x + (nearAt[i] - x) * u), fov: vf};
         },
         power() {
-            // the shared power bar: the live reading while aiming, the swing's own while it plays out
-            if (mode !== "aim" || (!swing && (live == null || grab < 1))) return null;
+            // the shared power bar: the live reading while the button is held, the swing's own while it plays out
+            if (mode !== "aim" || (!swing && live == null)) return null;
             const v = swing ? swing.p : live;
             return {value: v / 100, gold: .05, label: swing ? (v >= 95 ? "★ " + v + " — RING THE BELL! ★" : "POWER " + v) : "POWER " + v, hit: !!swing && swing.t < .6};
         },
-        enter() { gaugeSay([], "INSERT " + STAKE + " TICKETS", false); },
         start() {
             reset(); set("aim"); clock = 0;
             ctx.sound("roundStart");
-            gaugeSay([], "SWING AT THE PEAK!", false);
         },
         ready: () => mode === "aim" && !busy() && times.length < SWINGS,
         say(p) {
-            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + "!" : "Swing " + (times.length + 1) + " of 3 — stop the bar in the gold";
+            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + " — " + NAMES[tierOf(scores[scores.length - 1])] + "!" : charge ? "Let go in the gold!" : "Swing " + (times.length + 1) + " of 3 — hold the left mouse button, let go in the gold";
             if (p.phase === "sending" || p.phase === "show") return "Swing 3: " + (scores[2] ?? "") + "!";
             if (p.phase === "result" && out) return out.tickets > 0 ? "Best " + best() + " — " + out.tickets + " tickets!" : "Best " + best() + ". Need 50 to win. Again?";
             return "";
         },
-        act: doSwing,
-        key(code, p) { if (p.phase === "aim" && (code === "KeyF" || code === "ArrowUp")) { const i = doSwing(); if (i) ctx.commit(i); } },
+        act: toggle,
+        key(code, p) { if (p.phase === "aim" && (code === "KeyF" || code === "ArrowUp")) { const i = toggle(); if (i) ctx.commit(i); } },
+        pointer(type, ray) {
+            if (ray.phase !== "aim") return;
+            if (type === "pointerdown" && (ray.button ?? 0) === 0) heave();
+            else if ((type === "pointerup" || type === "pointercancel") && charge) { const i = release(); if (i) ctx.commit(i); }
+        },
         result(o) { out = o; },
         done: () => !!out && mode === "aim" && times.length === SWINGS && !busy() && modeT > .5,
         celebrate(n) {
             show = {t: 0, n, count: 0};
             if (n >= 15) { ctx.sound("goldBell", {delay: .15}); bellV += 300; }
         },
-        leave() { reset(); set("idle"); grab = 0; fp = 0; for (const n of body) n.enabled = false; gaugeSay([], "INSERT " + STAKE + " TICKETS", false); },
+        leave() { reset(); set("idle"); grab = 0; fp = 0; raise = 0; for (const n of body) n.enabled = false; },
         update(dt, time, active) {
             modeT += dt;
             if (mode === "aim") {
                 clock += dt;
+                if (charge) charge.t += dt;
                 // nobody walks away mid-round with a stake hanging: swing for them before the 60 s limit
-                if (clock > 57 && !busy() && times.length < SWINGS && ctx.playing?.phase === "aim") { const i = doSwing(); if (i) ctx.commit(i); }
-            }
-            // ---- the needle: live power while aiming, parked on the swing's reading while it plays out
-            live = mode === "aim" && times.length < SWINGS ? power(Math.round(clock * 1000)) : null;
-            const target = swing ? swing.p : live ?? (mode === "aim" ? best() : ctx.playing ? 0 : 50 + 46 * Math.sin(time * 1.3));   // idle: a lazy sweep
-            needleP += (target - needleP) * Math.min(1, dt * (live != null && !swing ? 30 : 8));
-            needle.setLocalPosition(needleHome); needle.setLocalEulerAngles(0, 0, (50 - needleP) * DIAL);
+                if (clock > 57 && canSwing() && ctx.playing?.phase === "aim") { const i = release(charge ? heldMs() : Math.round(clock * 1000)); if (i) ctx.commit(i); }
+            } else charge = null;
+            // ---- the power bar runs only while the button is held, from empty at the press
+            live = charge ? power(heldMs()) : null;
             const beat = STRIKE_MS / 1000;                      // a tick each time the bar tops out
-            if (live != null && !busy() && grab >= 1 && Math.floor(clock / beat - .5) !== Math.floor((clock - dt) / beat - .5)) ctx.sound("tick", {vel: .14, pitch: 1.6});
+            if (charge && Math.floor(charge.t / beat - .5) !== Math.floor((charge.t - dt) / beat - .5)) ctx.sound("tick", {vel: .14, pitch: 1.6});
 
             // ---- the mallet in the player's hands: up from the rack, riding the power, slammed onto the pad
             const holding = mode === "aim" && (times.length < SWINGS || !!swing);
             grab = clamp(grab + (holding ? dt : -dt) / .45, 0, 1);
             fp += ((mode === "aim" ? 1 : 0) - fp) * Math.min(1, dt * 3);
-            if (live != null) heldP += (live - heldP) * Math.min(1, dt * 30);
-            let P = held(heldP / 100);
+            raise = clamp(raise + (charge ? dt / HEAVE : -dt / .25), 0, 1);
+            strain += ((live ?? 0) / 100 - strain) * Math.min(1, dt * 12);
+            let P = held();
             if (swing) {
                 swing.t += dt;
-                const s = swing.t, a = swing.from, cock = {p: [a.p[0], a.p[1] + .05, a.p[2] + .04], a: a.a + 18};
-                if (s < .07) P = pose(a, cock, ease(s / .07));
-                else if (s < .16) P = pose(cock, HIT, ((s - .07) / .09) ** 2);
+                const s = swing.t, a = swing.from, cock = {p: [a.p[0], a.p[1] + .04, a.p[2] + .03], a: a.a + 10};
+                if (s < .05) P = pose(a, cock, ease(s / .05));
+                else if (s < .16) P = pose(cock, HIT, ((s - .05) / .11) ** 2);
                 else if (s < .5) P = HIT;
                 else if (s < .85) P = pose(HIT, P, ease((s - .5) / .35));
                 else swing.home = true;
@@ -282,15 +267,12 @@ function rigStriker(ctx) {
                 if (y >= PYTOP && v > 0) {
                     u = PYTOP - PY0; v = -v * .3; rang = 1;
                     ctx.sound("strikerBell"); ctx.sound("goldBell", {vel: .5, delay: .05}); bellV += 420;
-                    gaugeSay(scores, "★ DING! CHAMPION! ★", true);
                 }
                 if (u <= 0 && v < 0) {
                     u = 0;
                     if (-v > 1.2 && bounces < 2) { v = -v * .22; bounces++; ctx.sound("tick", {vel: .5}); leverV += 120; }
                     else {
                         v = 0; flying = false; modeT = 0; ctx.sound("malletThump", {vel: .15});
-                        const p = scores[scores.length - 1];
-                        if (p < 95) gaugeSay(scores, NAMES[tierOf(p)] + (pays(p) ? " · PAYS " + pays(p) : ""), false);
                     }
                 }
             }
@@ -313,14 +295,13 @@ function rigStriker(ctx) {
             }
             glow(beaconMat, rang > 0 || (show && show.n >= 15) ? (Math.floor(time * 10) % 2 ? 6 : .6) : 1 + .3 * Math.sin(time * 3));
 
-            // ---- the payout show on the gauge
+            // ---- the payout show: a pop for each ticket counted while the bulbs strobe
             if (show) {
                 show.t += dt;
                 if (show.n > 0) {
                     const c = Math.min(show.n, Math.floor(show.t / .07));
                     if (c !== show.count) { show.count = c; ctx.sound("scorePop", {vel: .25, pitch: 1 + c / show.n * .5}); }
-                    gaugeSay(scores, "WIN " + show.count + "!", true);
-                } else gaugeSay(scores, "BEST " + best() + " · NEED 50", false);
+                }
                 if (show.t > 3.2) show = null;
             }
 
