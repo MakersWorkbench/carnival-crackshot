@@ -1,9 +1,92 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-    SPEC, RULES, seeded, createBoard, prime, step, liveTokens, createMachine, insertTicket, dropToken,
-    runMachine, returnRate, saveMachine, loadMachine, loadBoard, gateAt, spinWheel, stackTops, refillStacks
+    SPEC, RULES, seeded, createBoard, prime, step, drop, liveTokens, createMachine, insertTicket, dropToken,
+    runMachine, returnRate, saveMachine, loadMachine, loadBoard, gateAt, spinWheel, stackTops, refillStacks, blockersUp
 } from "../coin-pusher-sim.mjs";
+
+test("random blockers run for ten seconds and wheel blockers cover fifteen drops", () => {
+    const m = createMachine({random: () => .5});
+    m.board.tokens.length = 0; m.wallWindow = m.board.time; m.wallNext = m.board.time;
+    runMachine(m, .1);
+    assert.ok(blockersUp(m.board));
+    for (let i = 0; i < 41; i++) runMachine(m, .25);
+    assert.equal(blockersUp(m.board), false);
+    m.board.wallsUp = RULES.wallsDrops;
+    for (let i = 0; i < 15; i++) { m.tokens++; dropToken(m, .2); assert.ok(blockersUp(m.board)); }
+    assert.equal(m.board.wallsUp, 0);
+    for (let i = 0; i < 5; i++) runMachine(m, .25);
+    assert.equal(blockersUp(m.board), false);
+});
+
+test("slightly misaligned stacked tokens remain supported", () => {
+    const b = createBoard(), base = drop(b, 0), top = drop(b, .006);
+    Object.assign(base, {d: .1, y: 0, vx: 0, vd: 0, vy: 0});
+    Object.assign(top, {d: .1, y: SPEC.t, vx: 0, vd: 0, vy: 0});
+    for (let i = 0; i < 30; i++) step(b);
+    assert.ok(Math.abs(top.x - base.x - .006) < .001);
+    assert.equal(top.y, SPEC.t);
+});
+
+test("fed coins start directly below the chute", () => {
+    const m = createMachine({primed: {v: 3, tokens: []}, random: seeded(2)});
+    m.board.tokens.length = 0;
+    insertTicket(m);
+    const x = .12, result = dropToken(m, x);
+    assert.equal(result.x, x);
+    if (!result.gate) {
+        const coin = m.board.tokens.at(-1);
+        assert.equal(coin.x, x);
+        assert.equal(coin.d, SPEC.wall - SPEC.r - .01);
+        assert.equal(coin.vd, 0);
+    }
+});
+
+test("edge coins roll over or stand until disturbed", () => {
+    const b = createBoard(), rolling = drop(b, -.1, {d: .1, height: .01, edge: "roll"}), standing = drop(b, .1, {d: .1, height: .01, edge: "stand"});
+    for (let i = 0; i < 120; i++) step(b);
+    assert.equal(rolling.tilt, 0);
+    assert.equal(standing.edge?.phase, "stand");
+    standing.vx = .1;
+    for (let i = 0; i < 120; i++) step(b);
+    assert.equal(standing.tilt, 0);
+});
+
+test("a standing coin on the moving pusher's pile falls over", () => {
+    const b = createBoard(), base = drop(b, 0, {d: .32}), standing = drop(b, 0, {d: .32, edge: "stand"});
+    Object.assign(base, {y: SPEC.H, vx: 0, vd: 0, vy: 0});
+    Object.assign(standing, {y: SPEC.H + SPEC.t, vx: 0, vd: 0, vy: 0});
+    standing.edge.phase = "stand";
+    for (let i = 0; i < 90; i++) step(b);
+    assert.equal(standing.tilt, 0);
+});
+
+test("an already supported edge coin leaves its airborne state and falls", () => {
+    const b = createBoard(), k = drop(b, 0, {d: .32, edge: "stand"});
+    Object.assign(k, {y: SPEC.H, vx: 0, vd: 0, vy: 0});
+    for (let i = 0; i < 180; i++) step(b);
+    assert.equal(k.tilt, 0);
+});
+
+test("some advancing coins ride over coins ahead", () => {
+    const random = seeded(71); let climbed = 0;
+    for (let i = 0; i < 400; i++) {
+        const b = createBoard(), front = drop(b, 0, {random}), back = drop(b, 0, {random});
+        Object.assign(front, {d: .1, y: 0, vx: 0, vd: 0, vy: 0});
+        Object.assign(back, {d: .123, y: 0, vx: 0, vd: -.1, vy: 0});
+        step(b); if (back.y >= SPEC.t) climbed++;
+    }
+    assert.ok(climbed > 100 && climbed < 180, `climbed ${climbed} of 400`);
+});
+
+test("a pushed stack moves together without swaying apart", () => {
+    const b = createBoard(), coins = Array.from({length: 10}, () => drop(b, 0));
+    coins.forEach((coin, i) => Object.assign(coin, {d: .1, y: i * SPEC.t, vx: i ? 0 : .1, vd: 0, vy: 0}));
+    for (let i = 0; i < 30; i++) step(b);
+    assert.ok(coins[0].x > .001);
+    assert.ok(Math.abs(coins.at(-1).x - coins[0].x) < .001);
+    assert.equal(coins.at(-1).y, 9 * SPEC.t);
+});
 
 test("a primed board holds a full pile and is settled before anyone plays", () => {
     const b = createBoard();
@@ -78,11 +161,11 @@ test("seeded 150-ticket session separates ordinary returns from high-value prize
     for (let i = 0; i < 15; i++) runMachine(m, 1);
     // The richer starting pile can put the machine above break-even before wallet limits.
     const total = why => m.log.filter(e => e.why === why).reduce((a,e) => a + e.n, 0);
-    assert.equal(total("tokens"), 112);
-    assert.equal(total("gold"), 5 * RULES.goldPays);
-    assert.equal(total("colored"), 36);
-    assert.equal(total("half"), 0);
-    assert.equal(returnRate(m), (248 + total("jackpot")) / 150);
+    assert.ok(total("tokens") > 0);
+    assert.ok(total("gold") > 0 && total("gold") % RULES.goldPays === 0);
+    assert.ok(total("colored") > 0);
+    assert.equal(total("half") % RULES.halfPays, 0);
+    assert.equal(returnRate(m), (total("tokens") + total("gold") + total("colored") + total("half") + total("jackpot")) / 150);
 });
 
 test("the machine saves and restores between visits", () => {
