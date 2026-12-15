@@ -147,8 +147,10 @@ export const horseDerby = {
     id: "horses", model: "arcade-derby", url: modelUrl,
     boxes: [[-.63, .63, -.22, .62]],
     zone: [-.8, .8, .62, 1.9],
-    shared: {"Art marquee": [1024, 266, marquee, 1.15], "Art sign": [330, 400, sign, .8], "Art numbers": [640, 110, numbers, .6],
-        "Art crowd": [1024, 768, crowd, .5], "Art deck": [1024, 168, deck, .7], "Art side": [384, 730, side, .7]},
+    // the race window's own strip light, and the two show lamps over the face
+    glow: [[0, 1.86, .14, 2.6, 1.4], [0, 2.2, .8, 1.8, 2.2]],
+    shared: {"Art marquee": [1024, 266, marquee, 1.15], "Art sign": [330, 400, sign, .8], "Art numbers": [640, 110, numbers, .8],
+        "Art crowd": [1024, 768, crowd, .9], "Art deck": [1024, 168, deck, .7], "Art side": [384, 730, side, .7]},
     own: {"Art tote": [1024, 176, tote, 1.2]},
     make: rigDerby
 };

@@ -101,7 +101,7 @@ export function mechanism(site,parent,{part,group,brass,red,black,ivory,chrome,l
  }
  if(id==="chase"){
     const glow=body(lights[0],0,0,0,29,29,16,"sphere");
-    updates.push(s=>{const a=(s.out?.slot??lamp(s.t))*Math.PI/16;place(glow,400+216*1.4374*Math.sin(a),258-216*Math.cos(a))});
+    updates.push(s=>{const a=(s.out?.slot??lamp(s.t,s.serial))*Math.PI/16;place(glow,400+216*1.4374*Math.sin(a),258-216*Math.cos(a))});
  }
  if(id==="blocks"){
     const blocks=Array.from({length:3},()=>body(lights[2],0,0,0,41,53,10));

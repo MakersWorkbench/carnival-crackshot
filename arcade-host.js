@@ -10,10 +10,12 @@
 // A rig module exports {id, model, boxes, zone, shared:{art name: [w, h, paint]}, own:{...}, make(ctx)}:
 //   boxes: footprints [x0, x1, z0, z1] in machine space (+z is the front, where the player stands)
 //   zone:  [x0, x1, z0, z1] where the player must stand to get the prompt
+//   glow:  optional always-on lamps built into the machine, [x, y, z, intensity, range, colour?] in machine space
+//          (keep the range short: each one is a clustered light for as long as the tent is loaded)
 //   shared art is painted once for every copy; own art gets one canvas per copy (displays, flashing bins)
 //   make(ctx) returns the rig: {camera(aspect), update(dt, time, active), start(), act(), choose(i), pointer(type, ray),
 //   key(code), result(outcome), done(), say(), action, choices(), leave()}
-import { Asset, BLEND_NORMAL, CULLFACE_NONE, Entity, LIGHTTYPE_OMNI, Mat4, StandardMaterial, Texture, Vec3 } from "playcanvas";
+import { Asset, BLEND_NORMAL, Color, CULLFACE_NONE, Entity, LIGHTTYPE_OMNI, Mat4, StandardMaterial, Texture, Vec3 } from "playcanvas";
 import { MACHINES } from "./big-top.mjs";
 import { arcadeHud } from "./arcade-hud.js";
 import { batchStatic } from "./static-batch.js";
@@ -48,6 +50,11 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         const node = new Entity(p.id + " site");
         node.setLocalPosition(p.x, 0, p.z); node.setLocalEulerAngles(0, p.yaw, 0);
         root.addChild(node);
+        for (const [x, y, z, intensity, range, colour = [1, .92, .8]] of rigs[p.id].glow || []) {
+            const g = new Entity("Built-in lamp");
+            g.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Color(...colour), intensity, range, castShadows: false});
+            g.setLocalPosition(x, y, z); node.addChild(g);
+        }
         return {...p, def: rigs[p.id], node, rig: null};
     });
     // Footprints in world space: the yaw is a multiple of 90 degrees, so each box stays a box.
@@ -133,7 +140,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     // ---- the round ----
     let play = null, nearSite = null, time = 0;
     const lamp = new Entity("Arcade machine light");
-    lamp.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Vec3(1, .9, .75), intensity: 1.35, range: 5.5, castShadows: false});
+    lamp.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Color(1, .9, .75), intensity: 1.35, range: 5.5, castShadows: false});
     lamp.enabled = false; root.addChild(lamp);
     const balance = () => scores()?.account?.wallet?.balance ?? 0;
     const hud = arcadeHud({
@@ -269,7 +276,8 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
             say: p.say || s.rig.say?.(p) || m.hint, go: label,
             disabled: p.busy || p.phase === "sending" || p.phase === "show" || (p.phase === "aim" && s.rig.ready && !s.rig.ready()),
             hot: p.phase === "idle" || p.phase === "result" || (p.phase === "aim" && !!s.rig.ready?.()),
-            choices: s.rig.choices?.(p) || null
+            choices: s.rig.choices?.(p) || null,
+            power: s.rig.power?.(p) || null
         });
     }
     return {

@@ -1,15 +1,17 @@
-// Madame Opaline, the Fortune Teller (wallet id "oracle"): a 2.15 m cabinet with an animated figure behind glass.
+// Madame Opaline, the Fortune Teller (wallet id "oracle"): a 2.9 m cabinet with an animated figure behind glass, her head
+// at the player's eye level.
 // Model: Assets/Ticket Arcade/build_oracle.py. The player stakes 2 tickets and she wakes: the lights flicker, she
 // lifts her head, her eyes open and her hands circle the crystal ball. Touching the crystal (or the button) asks
-// for the reading; while the wallet answers the ball swirls, then a fortune card slides out of the slot and the
-// scroll window shows it. The card's tier pays: Ordinary 0, Silver 6, Gold 35 (big-top.mjs "oracle").
+// for the reading; while the wallet answers the ball swirls, then a fortune card feeds out of the chrome dispenser onto
+// its tray and the screen shows it. 40 cards, each with its own win of 0–40 tickets (big-top.mjs fortunes, fortuneWins).
 import modelUrl from "./models/arcade-oracle.glb?url";
-import { fortunes } from "./big-top.mjs";
+import { fortunes, fortuneWins } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
-const STAKE = 2, CARD_OUT = .12;
-const TIER = [{name: "ORDINARY", ink: "#6a5a8a", col: "#c9c0f0"}, {name: "SILVER", ink: "#4a5a74", col: "#dfe8f4"}, {name: "GOLD", ink: "#7a4a00", col: "#ffd760"}];
-const tierOf = n => n >= 35 ? 2 : n > 0 ? 1 : 0;
+const STAKE = 2, CARD_OUT = .2, JACKPOT = Math.max(...fortuneWins);   // the model is scaled 1.33: .15 m of travel at build scale
+const PAYING = fortuneWins.filter(n => n > 0).length, N = fortunes.length;
+const TIER = [{name: "ORDINARY", ink: "#6a5a8a", col: "#c9c0f0"}, {name: "LUCKY", ink: "#4a5a74", col: "#dfe8f4"}, {name: "JACKPOT", ink: "#7a4a00", col: "#ffd760"}];
+const tierOf = n => n >= JACKPOT ? 2 : n > 0 ? 1 : 0;
 const SANS = "system-ui, sans-serif", SERIF = "Sancreek, Georgia, serif", HAND = "Georgia, 'Times New Roman', serif";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const ease = u => u * u * (3 - 2 * u);
@@ -98,13 +100,15 @@ function sign(g, w, h) {
     lettering(g, "FORTUNES", w / 2, h * .09, w * .13, w * .86, "#ffd760");
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffeec2";
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .26);
-    g.font = "700 " + Math.round(w * .058) + "px " + SANS; g.fillText("EVERY READING PRINTS A CARD", w / 2, h * .33, w * .86);
-    [["GOLD CARD", "2 in 100", 35, 2], ["SILVER CARD", "18 in 100", 6, 1], ["ORDINARY", "80 in 100", 0, 0]].forEach(([t, odds, n, k], i) => {
+    g.font = "700 " + Math.round(w * .058) + "px " + SANS; g.fillText(N + " FORTUNES · WIN 0–" + JACKPOT + " TICKETS", w / 2, h * .33, w * .86);
+    const lucky = [...new Set(fortuneWins.filter(n => n > 0 && n < JACKPOT))].sort((a, b) => b - a);
+    [["JACKPOT CARD", fortuneWins.filter(n => n >= JACKPOT).length + " in " + N, "WIN " + JACKPOT, 2], ["LUCKY CARDS", (PAYING - fortuneWins.filter(n => n >= JACKPOT).length) + " in " + N, lucky.join(" · "), 1],
+     ["JUST A FORTUNE", (N - PAYING) + " in " + N, 0, 0]].forEach(([t, odds, n, k], i) => {
         const y = h * (.47 + i * .13);
         g.fillStyle = TIER[k].col; g.fillRect(w * .08, y - w * .075, w * .07, w * .09);
         g.textAlign = "left"; g.fillStyle = "#ffeec2"; g.font = "800 " + Math.round(w * .064) + "px " + SANS; g.fillText(t, w * .2, y - w * .02, w * .46);
         g.fillStyle = "#b8b0d8"; g.font = "600 " + Math.round(w * .046) + "px " + SANS; g.fillText(odds, w * .2, y + w * .04);
-        g.textAlign = "right"; g.fillStyle = n ? "#ffd760" : "#b8b0d8"; g.font = "900 " + Math.round(w * .075) + "px " + SANS; g.fillText(n ? "WIN " + n : "—", w * .92, y);
+        g.textAlign = "right"; g.fillStyle = n ? "#ffd760" : "#b8b0d8"; g.font = "900 " + Math.round(w * .075) + "px " + SANS; g.fillText(n || "—", w * .92, y, w * .3);
     });
     g.textAlign = "center"; g.fillStyle = "#c9c0f0"; g.font = "italic 600 " + Math.round(w * .052) + "px " + HAND;
     g.fillText("Touch the crystal to begin", w / 2, h * .9);
@@ -132,6 +136,7 @@ function tarot(g, w, h) {
 }
 // the scroll window on the counter: a greeting, the mists, or the reading itself
 function scroll(g, w, h, site, kind = "idle", card = 0, tier = 0) {
+    const n = fortuneWins[card] ?? 0;
     parchment(g, w, h);
     g.strokeStyle = "#7a4a1a"; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16);
     g.textAlign = "center"; g.textBaseline = "middle";
@@ -139,7 +144,7 @@ function scroll(g, w, h, site, kind = "idle", card = 0, tier = 0) {
         g.fillStyle = "#4a1a5a"; g.font = "italic 700 " + Math.round(h * .2) + "px " + HAND;
         g.fillText("Madame Opaline sees all…", w / 2, h * .38, w * .9);
         g.fillStyle = "#7a2a1a"; g.font = "800 " + Math.round(h * .14) + "px " + SANS;
-        g.fillText("★ YOUR FORTUNE · " + STAKE + " TICKETS ★", w / 2, h * .7, w * .9);
+        g.fillText("★ " + STAKE + " TICKETS · WIN 0–" + JACKPOT + " ★", w / 2, h * .7, w * .9);
         return;
     }
     if (kind === "wake") {
@@ -158,10 +163,11 @@ function scroll(g, w, h, site, kind = "idle", card = 0, tier = 0) {
     const lines = wrap(g, "“" + fortunes[card] + "”", w * .86);
     lines.forEach((l, i) => g.fillText(l, w / 2, h * (.36 + (i - (lines.length - 1) / 2) * .2), w * .9));
     g.fillStyle = T.ink; g.font = "900 " + Math.round(h * .15) + "px " + SANS;
-    g.fillText(tier ? "★ " + T.name + " CARD · WIN " + (tier === 2 ? 35 : 6) + " ★" : "an ordinary fortune", w / 2, h * .8, w * .9);
+    g.fillText(tier === 2 ? "★ JACKPOT · WIN " + n + " TICKETS ★" : tier ? "★ WIN " + n + (n === 1 ? " TICKET" : " TICKETS") + " ★" : "WIN 0 TICKETS · ask again", w / 2, h * .8, w * .9);
 }
 // the fortune card: printed when it slides out
 function cardArt(g, w, h, site, card = -1, tier = 0) {
+    const n = fortuneWins[card] ?? 0;
     const T = TIER[tier];
     parchment(g, w, h, tier === 2 ? "#ffe9a0" : tier === 1 ? "#eef2f8" : "#f3e2b8");
     g.strokeStyle = T.ink; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
@@ -174,16 +180,18 @@ function cardArt(g, w, h, site, card = -1, tier = 0) {
     lines.forEach((l, i) => g.fillText(l, w / 2, h * (.4 + (i - (lines.length - 1) / 2) * .11), w * .82));
     if (tier) { for (const s of [-1, 1]) star(g, w / 2 + s * w * .3, h * .78, w * .06, T.col === "#ffd760" ? "#e0a020" : "#9aa8c0"); }
     g.fillStyle = T.ink; g.font = "900 " + Math.round(w * .1) + "px " + SANS;
-    g.fillText(tier ? T.name : "MADAME OPALINE", w / 2, h * .78, w * .5);
-    if (tier) { g.font = "900 " + Math.round(w * .085) + "px " + SANS; g.fillText("WIN " + (tier === 2 ? 35 : 6) + " TICKETS", w / 2, h * .88, w * .8); }
+    g.fillText(tier ? T.name : "MADAME OPALINE", w / 2, h * .76, w * .5);
+    g.font = "900 " + Math.round(w * .085) + "px " + SANS; g.fillText("WIN " + n + (n === 1 ? " TICKET" : " TICKETS"), w / 2, h * .88, w * .8);
+    g.font = "700 " + Math.round(w * .05) + "px " + SANS; g.fillStyle = "#3a144099"; g.fillText("No. " + (card + 1) + " of " + N, w / 2, h * .95, w * .5);
 }
 
 export const fortuneTeller = {
     id: "oracle", model: "arcade-oracle", url: modelUrl,
-    boxes: [[-.56, .56, -.42, .42]],
-    zone: [-.8, .8, .42, 1.6],
+    boxes: [[-.7, .7, -.52, .78]],
+    zone: [-1.0, 1.0, .78, 2.0],
+    glow: [[0, 2.1, .2, .9, 1.1, [1, .86, .72]]],          // a warm lamp under the valance lights her face through the glass
     shared: {"Art title": [1024, 176, title, 1.1], "Art sign": [330, 456, sign, .8], "Art tarot": [384, 196, tarot, .35]},
-    own: {"Art face": [256, 256, face, .12], "Art scroll": [512, 218, scroll, .55], "Art card": [192, 256, cardArt, .4]},
+    own: {"Art face": [256, 256, face, .12], "Art scroll": [512, 218, scroll, .55], "Art card": [224, 256, cardArt, .45]},
     make: rigOracle
 };
 
@@ -220,12 +228,12 @@ function rigOracle(ctx) {
     paint(scrollKey, "Art scroll", "idle"); paint(cardKey, "Art card", -1, 0);
     return {
         movers: [head, jewel, armL, armR, ball, card, eye, ...flames],
-        light: [0, 2.2, 1.3],
+        light: [0, 2.7, 1.7],
         action: "Touch the crystal",
         camera(aspect) {
             const vf = 42, t = Math.tan(vf * Math.PI / 360);
-            const f = look, d = Math.max(1.75, .62 / (t * aspect));
-            return {eye: [0, 1.42 - .1 * f, d - .35 * f], target: [0, 1.2 - .18 * f, -.05 + .2 * f], fov: vf};
+            const f = look, d = Math.max(2.25, .82 / (t * aspect));
+            return {eye: [0, 1.85 - .18 * f, d - .5 * f], target: [0, 1.6 - .3 * f, -.06 + .36 * f], fov: vf};
         },
         start() {
             out = null; show = null; set("wake");
@@ -236,7 +244,7 @@ function rigOracle(ctx) {
         say(p) {
             if (p.phase === "aim") return mode === "wake" ? "Madame Opaline stirs…" : "Touch the crystal to hear your fortune";
             if (p.phase === "sending" || p.phase === "show") return mode === "print" ? "Your card is printing…" : "The mists are parting…";
-            if (p.phase === "result" && out) return out.tickets >= 35 ? "A GOLD card! 35 tickets!" : out.tickets ? "A Silver card — 6 tickets!" : "An ordinary fortune. Ask again?";
+            if (p.phase === "result" && out) return out.tickets >= JACKPOT ? "The JACKPOT card! " + out.tickets + " tickets!" : out.tickets ? "A lucky card: " + out.tickets + (out.tickets === 1 ? " ticket!" : " tickets!") : "Just a fortune this time. Ask again?";
             return "";
         },
         act: read,
@@ -246,7 +254,7 @@ function rigOracle(ctx) {
         done: () => mode === "shown" && modeT > .5,
         celebrate(n) {
             show = {t: 0, n};
-            if (n >= 35) { ctx.sound("goldBell", {delay: .1}); ctx.sound("starFlourish", {delay: .5}); }
+            if (n >= JACKPOT) { ctx.sound("goldBell", {delay: .1}); ctx.sound("starFlourish", {delay: .5}); }
             else if (n > 0) ctx.sound("bonusPing", {delay: .1});
         },
         leave() { out = null; show = null; set("idle"); paint(scrollKey, "Art scroll", "idle"); },
@@ -316,7 +324,7 @@ function rigOracle(ctx) {
                 f.setLocalEulerAngles(0, 0, 6 * Math.sin(time * 3.1 + i * 1.7));
             });
             glow(flameMat, 1 + .25 * Math.sin(time * 17) + .15 * Math.sin(time * 29));
-            const goldShow = show && show.n >= 35;
+            const goldShow = show && show.n >= JACKPOT;
             glow(eyeMat, goldShow ? (Math.floor(time * 10) % 2 ? 5 : .6) : mode === "read" ? 2.5 + Math.sin(time * 12) : .8 + .4 * Math.sin(time * 1.1));
             glow(jewelMat, mode === "read" || goldShow ? 2.5 + Math.sin(time * 10) : 1 + .3 * Math.sin(time * 2.3));
 
@@ -324,7 +332,7 @@ function rigOracle(ctx) {
             if (show) { show.t += dt; if (show.t > 3.2) show = null; }
 
             // ---- bulbs: a slow chase idle, a flicker when she wakes, racing while she reads, a strobe for a win
-            if (show && show.n > 0) { const s = Math.floor(phase * (show.n >= 35 ? 16 : 10)) % 2; ctx.bulbs(s ? 2.8 : .2, s ? .2 : 2.8); }
+            if (show && show.n > 0) { const s = Math.floor(phase * (show.n >= JACKPOT ? 16 : 10)) % 2; ctx.bulbs(s ? 2.8 : .2, s ? .2 : 2.8); }
             else if (mode === "wake") { const on = Math.sin(modeT * 37) + Math.sin(modeT * 23) > (modeT < .8 ? .4 : -2); ctx.bulbs(on ? 1.4 : .1, on ? 1.4 : .1); }
             else if (mode === "read" || mode === "print") { const s = Math.floor(phase * 9) % 2; ctx.bulbs(s ? 1.8 : .3, s ? .3 : 1.8); }
             else if (show) ctx.bulbs(.3, .3);

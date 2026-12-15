@@ -1,9 +1,9 @@
 import {burst,inks,symbol,lettering,star} from "./big-top-print.js";
-import {bins,wheel,colors,fruit,fortunes,toys,stack,blockX,lamp,power,MACHINES} from "./big-top.mjs";
+import {bins,wheel,colors,fruit,fortunes,toys,stack,blockX,lamp,fromStar,power,MACHINES} from "./big-top.mjs";
 const ink="#13132e",gold="#ffcb52",cream="#fff4cf",mint="#53fbd1",red="#ff4265",tau=2*Math.PI;
 const clamp=x=>Math.min(1,Math.max(0,x));
 export function paint(c,s){
- const {id,t=0,x=400,y=240,choice=0,out,p=0,times=[],pot=20,station=0}=s;
+ const {id,t=0,x=400,y=240,choice=0,out,p=0,times=[],pot=20,station=0,serial}=s;
  
  function rect(x,y,w,h,color,r=8){
     c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();
@@ -110,9 +110,9 @@ export function paint(c,s){
     }
  }else if(id==="chase"){
     c.translate(400,0);c.scale(1.4374,1);c.translate(-400,0);
-    const slot=out?.slot??lamp(Math.floor(t));
+    const slot=out?.slot??lamp(Math.floor(t),serial);
     for(let i=0;i<32;i++){
-       const a=i*tau/32,u=400+216*Math.sin(a),v=258-216*Math.cos(a),d=Math.min(i,32-i);
+       const a=i*tau/32,u=400+216*Math.sin(a),v=258-216*Math.cos(a),d=fromStar(i,serial);
        dot(u,v,21,i===slot?cream:d===0?gold:d<=2?red:"#574471");dot(u,v,16,i===slot?mint:ink);
        word(d===0?"★":d===1?8:d===2?3:"·",u,v,22,i===slot?ink:cream);
     }

@@ -30,13 +30,22 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer}) {
    font:400 clamp(34px,8vh,84px)/1 Sancreek,Georgia,serif;color:#ffe27a;text-shadow:0 0 18px #ff8a00,0 4px 0 #6b1d0e;transition:transform .35s cubic-bezier(.2,1.6,.4,1),opacity .25s}
  #win.show{transform:translate(-50%,-50%) scale(1);opacity:1}
  #win.lose{color:#c9bfd6;text-shadow:0 3px 0 #2a1a35}
+ #power{position:absolute;left:50%;bottom:calc(clamp(14px,4vh,36px) + 64px);transform:translateX(-50%);width:min(380px,64vw);text-align:center;font:600 13px system-ui,sans-serif;text-shadow:0 1px 2px #100b0a;pointer-events:none}
+ #power .track{position:relative;height:16px;margin-top:4px;border-radius:9px;box-shadow:0 0 0 2px #231817,0 0 0 3px #d9a64e,0 4px 12px #0009;overflow:hidden;
+   background:linear-gradient(90deg,#f6d22a 0%,#d9d52c 30%,#57c443 52%,#2aa83e 78%,#f08a24 82%,#d8312a 100%)}
+ #power .rest{position:absolute;top:0;bottom:0;right:0;background:#1d1210d9}
+ #power .gold{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,#ffe27a 0 4px,#f5a623 4px 8px);box-shadow:inset 0 0 0 2px #fff6c8,0 0 10px #ffd760}
+ #power .tick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 5px #ffe27a}
+ #power.hit .track{animation:flash .12s 3}
+ @keyframes flash{50%{box-shadow:0 0 0 2px #231817,0 0 0 3px #fff,0 0 22px #ffe27a}}
  @media(max-width:630px){#say{max-width:100%;width:100%}#title{display:none}}
  </style><div id="field"></div><header><span class="tag" id="balance"></span><span class="tag" id="title"></span><button id="leave">Leave ×</button></header>
- <div id="win"></div><footer><span class="tag" id="say"></span><nav hidden></nav><button id="go"></button></footer>`;
+ <div id="win"></div><div id="power" hidden><span id="power-label"></span><div class="track"><div class="gold"></div><div class="rest"></div><div class="tick"></div></div></div><footer><span class="tag" id="say"></span><nav hidden></nav><button id="go"></button></footer>`;
     document.body.append(host);
     host.hidden = true;
     const el = q => shadow.querySelector(q);
     const field = el("#field"), go = el("#go"), nav = el("nav"), say = el("#say"), balance = el("#balance"), win = el("#win");
+    const power = el("#power"), powerRest = el("#power .rest"), powerGold = el("#power .gold"), powerLabel = el("#power-label"), powerTick = el("#power .tick");
     go.onclick = () => onGo();
     el("#leave").onclick = () => onLeave();
     let shown = {}, winTimer = 0;
@@ -64,6 +73,16 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer}) {
                 b.onclick = () => onChoice(i);
                 return b;
             }));
+        }
+        // The shared power bar (the booths' meter): {value 0..1, label, gold: width of the top band, hit: flash}
+        const pw = next.power;
+        power.hidden = !pw;
+        if (pw) {
+            powerRest.style.width = (100 - pw.value * 100).toFixed(1) + "%";
+            powerGold.hidden = powerTick.hidden = !pw.gold;
+            if (pw.gold) { powerGold.style.width = (pw.gold * 100).toFixed(1) + "%"; powerTick.style.left = (100 - pw.gold * 100).toFixed(1) + "%"; }
+            if (pw.label !== shown.power?.label) powerLabel.textContent = pw.label || "";
+            power.classList.toggle("hit", !!pw.hit);
         }
         shown = {...next, key};
     }

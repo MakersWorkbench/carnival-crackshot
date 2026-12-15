@@ -15,9 +15,11 @@ import {horseDerby} from "./arcade-derby.js";
 import {highStriker} from "./arcade-striker.js";
 import {fortuneTeller} from "./arcade-oracle.js";
 import {punchBoard} from "./arcade-punch.js";
+import {cyclone} from "./arcade-chase.js";
+import {luckyReels} from "./arcade-reels.js";
 
 // Machines rebuilt as physical Blender models (arcade-host.js). The rest still use the painted cabinets below.
-const RIGS={pegdrop:pegboard,wheel:bigWheel,drums:fourStar,crane:clawCrane,horses:horseDerby,striker:highStriker,oracle:fortuneTeller,punch:punchBoard};
+const RIGS={pegdrop:pegboard,wheel:bigWheel,drums:fourStar,crane:clawCrane,horses:horseDerby,striker:highStriker,oracle:fortuneTeller,punch:punchBoard,chase:cyclone,reels:luckyReels};
 
 export function clearGrove(midway){
  const seen=new Set();
@@ -128,6 +130,8 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  });
  wainscot.emissive.set(.32,.32,.32);wainscot.update();
  function cabinet(i,x,z,dir){
+    // Cyclone is modelled as one playing side: two copies back to back make one cabinet with a player on each face.
+    if(ids[i]==="chase"){placements.push({id:"chase",x,z,yaw:0},{id:"chase",x,z,yaw:180});return}
     if(RIGS[ids[i]]){placements.push({id:ids[i],x,z,yaw:dir===1?0:180});return}
     if(i>=10)return;   // the punch board has no painted cabinet: it waits for its rig
     const id=ids[i],{ink,field,crown,bill,side}=models[i];
@@ -210,11 +214,14 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  }
  // The 6 m High Striker (index 1) is too tall for the tent: its four tent slots go to the punch board (index 10),
  // and one striker stands in the middle of the first avenue (one per midway), clear of the festoon strings' crossings.
+ // The two-sided Cyclones stand in the middle island (columns 0 and 4, a player on each aisle); the Big Wheel and
+ // Peg Drop they displace take the wall slots the Cyclones used to have, so every game keeps its count.
  const tent=i=>i===1?10:i;
  for(let j=0;j<10;j++){
     const x=41.3+j*3.05;
-    cabinet(tent(j),x,42.92,1);cabinet(tent((j+4)%10),x,56.78,-1);
-    cabinet(tent((j+6)%10),x,49.03,-1);cabinet(tent((j+2)%10),x,50.57,1);
+    cabinet(j===6?2:tent(j),x,42.92,1);cabinet(j===2?0:tent((j+4)%10),x,56.78,-1);
+    if(j===0||j===4)cabinet(6,x,49.8,1);
+    else{cabinet(tent((j+6)%10),x,49.03,-1);cabinet(tent((j+2)%10),x,50.57,1)}
  }
  for(const [i,x,z] of [[4,-10,10.75],[7,22,10.75],[8,12,50.3],[6,24,50.3]])cabinet(i,x,z,1);
  cabinet(1,15.2,10.75,1);

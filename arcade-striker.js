@@ -1,27 +1,33 @@
 // High Striker: a 6 m strength tester in the middle of the midway (wallet id "striker"). Model:
-// Assets/Ticket Arcade/build_striker.py. The player stakes and gets three swings. The gauge needle sweeps the
-// power the wallet reads from the swing's time (big-top.mjs power(): a triangle wave peaking every 1.8 s), so a
-// swing on the needle's peak rings the bell. Each swing whips the mallet out of its rack onto the strike pad, the
-// lever kicks, and the puck flies up the rods past the tier lamps. The best of the three pays: 50+ 2, 80+ 6,
-// 97+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
+// Assets/Ticket Arcade/build_striker.py. The player stakes, picks the mallet up in both hands (first person) and
+// gets three swings. The shared power bar and the gauge needle fill and empty with the power the wallet reads from
+// the swing's time (big-top.mjs power(): a triangle wave, empty to full in STRIKE_MS / 2), and the mallet rises and
+// sinks with it. A swing in the gold (95+, the top 5%) rings the bell. Each swing slams the mallet onto the strike
+// pad, the lever kicks, and the camera follows the puck up the rods past the tier lamps. The best of the three pays:
+// 50+ 1, 80+ 5, 95+ rings the bell for 15. The numbers below mirror the build script, in the machine's own space.
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-striker.glb?url";
-import { power } from "./big-top.mjs";
+import { power, STRIKE_MS } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
 const STAKE = 5, SWINGS = 3;
 const PY0 = .475, PYTOP = 4.238;                         // the puck's rest height and its centre when it hits the bell
 const ART0 = .74, ART1 = 4.22;
-const TIERS = [0, 25, 50, 65, 80, 90, 97];
+const TIERS = [0, 25, 50, 65, 80, 90, 95];
 const NAMES = ["PIPSQUEAK", "WEAKLING", "GOOD ARM", "MUSCLES", "IRON ARM", "MIGHTY", "CHAMPION"];
 const COL = ["#3a7bff", "#21b8d8", "#1fc66a", "#a6d21a", "#f2b418", "#ff7a1a", "#ff2a3a"];
-const pays = p => p >= 97 ? 15 : p >= 80 ? 6 : p >= 50 ? 2 : 0;
+const pays = p => p >= 95 ? 15 : p >= 80 ? 5 : p >= 50 ? 1 : 0;
 const tierOf = p => { let k = 0; for (let i = 0; i < TIERS.length; i++) if (p >= TIERS[i]) k = i; return k; };
-const py = p => PY0 + Math.min(p / 97, 1) * (PYTOP - PY0);
-const lampY = k => k < 6 ? py(TIERS[k]) : py(96);
+const py = p => PY0 + Math.min(p / 95, 1) * (PYTOP - PY0);
+const lampY = k => k < 6 ? py(TIERS[k]) : py(94);
 const G = 7.2;                                          // the puck's gravity: a little floaty, so a big hit hangs
-// mallet poses: grip position and pitch about x (handle along +y at 0)
-const RACK = {p: [.7, .295, .74], a: 0}, WIND = {p: [0, .7, 1.51], a: 14}, HIT = {p: [0, .7, 1.51], a: -94};   // HIT puts the head's face on the pad
+// mallet poses: grip position and pitch about x (handle along +y at 0). Held, it hangs over the pad at no power
+// (READY0) and rises to eye level at full power (READY1); HIT puts the head's face on the pad.
+const RACK = {p: [.7, .295, .74], a: 0}, HIT = {p: [0, .7, 1.51], a: -94};
+const READY0 = {p: [0, 1.08, 1.5], a: -118}, READY1 = {p: [0, 1.22, 1.55], a: -58};
+// where each forearm leaves its hand, in the mallet's frame (build_striker.py prints these), and each shoulder
+// from the camera's eye
+const WRIST_L = [-.0065, .0297, .0741], WRIST_R = [.0065, .1247, .0741], SHOULDER = [.19, -.27, -.07];
 const DIAL = 2.4;                                       // degrees of needle per point of power
 const SANS = "system-ui, sans-serif";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -75,7 +81,7 @@ function housing(g, w, h) {
     lettering(g, "TEST YOUR", w / 2, h * .28, h * .2, w * .86, "#ffeec2");
     lettering(g, "STRENGTH", w / 2, h * .56, h * .25, w * .9, "#ffd760");
     g.font = "800 " + Math.round(h * .085) + "px " + SANS; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffffff";
-    g.fillText("SWING ON THE PEAK!", w / 2, h * .84, w * .9);
+    g.fillText("HIT IN THE GOLD!", w / 2, h * .84, w * .9);
 }
 function sign(g, w, h) {
     g.fillStyle = "#14102a"; g.fillRect(0, 0, w, h);
@@ -84,14 +90,14 @@ function sign(g, w, h) {
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffeec2";
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .25);
     g.font = "700 " + Math.round(w * .06) + "px " + SANS; g.fillText("3 SWINGS · BEST ONE PAYS", w / 2, h * .32, w * .86);
-    [["97+  RING THE BELL", 15, 6], ["80+  IRON ARM", 6, 4], ["50+  GOOD ARM", 2, 2], ["0–49", 0, 0]].forEach(([t, n, k], i) => {
+    [["95+  RING THE BELL", 15, 6], ["80+  IRON ARM", 5, 4], ["50+  GOOD ARM", 1, 2], ["0–49", 0, 0]].forEach(([t, n, k], i) => {
         const y = h * (.45 + i * .1);
         g.fillStyle = COL[k]; g.fillRect(w * .08, y - w * .065, w * .06, w * .07);
         g.textAlign = "left"; g.fillStyle = "#ffeec2"; g.font = "800 " + Math.round(w * .06) + "px " + SANS; g.fillText(t, w * .18, y, w * .5);
         g.textAlign = "right"; g.fillStyle = n ? "#ffd760" : "#b8b0d8"; g.font = "900 " + Math.round(w * .07) + "px " + SANS; g.fillText(n ? "WIN " + n : "—", w * .92, y);
     });
     g.textAlign = "center"; g.fillStyle = "#c9c0f0"; g.font = "600 " + Math.round(w * .052) + "px " + SANS;
-    g.fillText("Swing when the needle peaks", w / 2, h * .9);
+    g.fillText("Stop the power bar in the gold", w / 2, h * .9);
 }
 // The swing-timing dial: power zones round a 240° arc, the three swing scores below, and a message.
 function gauge(g, w, h, site, tally = [], msg = "", win = false) {
@@ -136,6 +142,9 @@ function rigStriker(ctx) {
     const node = n => ctx.node(n);
     const lever = node("Lever"), puck = node("Puck"), bell = node("Bell"), needle = node("Needle"), mallet = node("Mallet");
     const tiers = [0, 1, 2, 3, 4, 5, 6].map(k => node("Tier " + k)), beacon = node("Beacon");
+    const hands = [node("Hand L"), node("Hand R")], arms = [node("Arm L"), node("Arm R")], body = [...hands, ...arms];
+    for (const n of body) n.enabled = false;
+    const root = mallet.parent, va = new Vec3(), vb = new Vec3();
     const puckHome = puck.getLocalPosition().clone(), needleHome = needle.getLocalPosition().clone();
     const glowMat = n => { const m = ctx.ownMaterial(n); return m ? {m, base: m.emissive.clone(), at: 1} : null; };
     const tierMat = tiers.map((t, k) => glowMat("Tier " + k)), beaconMat = glowMat("Beacon");
@@ -144,6 +153,7 @@ function rigStriker(ctx) {
     let mode = "idle", modeT = 0, clock = 0, times = [], scores = [], out = null, show = null;
     let swing = null, u = 0, v = 0, flying = false, reached = -1, rang = 0, bounces = 0;
     let leverA = 0, leverV = 0, bellA = 0, bellV = 0, look = 0, needleP = 0, lastGauge = "";
+    let grab = 0, fp = 0, heldP = 0, live = null, eye = [0, 1.66, 2.3];
 
     const set = m => { mode = m; modeT = 0; };
     const glow = (g, x) => { if (g && Math.abs(g.at - x) > .02) { g.at = x; g.m.emissive.copy(g.base).mulScalar(x); g.m.update(); } };
@@ -152,10 +162,11 @@ function rigStriker(ctx) {
     const putMallet = m => { mallet.setLocalPosition(m.p[0], m.p[1], m.p[2]); mallet.setLocalEulerAngles(m.a, 0, 0); };
     const best = () => scores.length ? Math.max(...scores) : 0;
     const busy = () => !!swing || flying;
+    const held = x => pose(READY0, READY1, clamp(x, 0, 1));
 
     function hit() {
         // the swing lands: the lever kicks, the puck launches toward its height (a bell hit aims just past the bell)
-        const p = scores[scores.length - 1], h = py(p) - PY0 + (p >= 97 ? .08 : 0);
+        const p = scores[scores.length - 1], h = py(p) - PY0 + (p >= 95 ? .08 : 0);
         v = Math.sqrt(2 * G * Math.max(h, .004)); u = Math.max(u, 0); flying = true; reached = -1; bounces = 0;
         tierLit.fill(0);
         leverV = 900; ctx.sound("malletThump", {vel: .4 + p / 160}); ctx.sound("strikerRise", {vel: p / 100});
@@ -165,7 +176,8 @@ function rigStriker(ctx) {
         if (mode !== "aim" || busy() || times.length >= SWINGS) return null;
         const t = Math.round(clamp(clock * 1000, 0, 60000)), p = power(t);
         times.push(t); scores.push(p);
-        swing = {t: 0, p}; ctx.sound("malletSwing", {vel: .5 + p / 200});
+        swing = {t: 0, p, from: grab < 1 ? pose(RACK, held(heldP / 100), ease(grab)) : held(heldP / 100)};
+        ctx.sound("malletSwing", {vel: .5 + p / 200});
         gaugeSay(scores, "SWING " + times.length + ": " + p, false);
         return times.length === SWINGS ? {times: times.slice()} : null;
     }
@@ -175,13 +187,23 @@ function rigStriker(ctx) {
     }
 
     return {
-        movers: [lever, puck, bell, needle, mallet, ...tiers, beacon],
+        movers: [lever, puck, bell, needle, mallet, ...tiers, beacon, ...body],
         light: [0, 2.6, 1.6],
         action: "Swing!",
         camera(aspect) {
+            // outside a round: the whole tower; in a round: first person over the pad, looking up after the puck
             const vf = 50, t = Math.tan(vf * Math.PI / 360);
-            const f = look, d = Math.max(3.1, 1.08 / (t * aspect));
-            return {eye: [0, 1.45 + .4 * f, d + 1.4 * f], target: [-.12 * (1 - f), 1.2 + 3.1 * f, -.3], fov: vf};
+            const f = look, d = Math.max(3.1, 1.08 / (t * aspect)), u = ease(fp);
+            const farEye = [0, 1.45 + .4 * f, d + 1.4 * f], farAt = [-.12 * (1 - f), 1.2 + 3.1 * f, -.3];
+            const nearEye = [0, 1.66 + .14 * f, 2.3 + .7 * f], nearAt = [0, .95 + 3.2 * f, .62 - .9 * f];
+            eye = farEye.map((x, i) => x + (nearEye[i] - x) * u);
+            return {eye, target: farAt.map((x, i) => x + (nearAt[i] - x) * u), fov: vf};
+        },
+        power() {
+            // the shared power bar: the live reading while aiming, the swing's own while it plays out
+            if (mode !== "aim" || (!swing && (live == null || grab < 1))) return null;
+            const v = swing ? swing.p : live;
+            return {value: v / 100, gold: .05, label: swing ? (v >= 95 ? "★ " + v + " — RING THE BELL! ★" : "POWER " + v) : "POWER " + v, hit: !!swing && swing.t < .6};
         },
         enter() { gaugeSay([], "INSERT " + STAKE + " TICKETS", false); },
         start() {
@@ -191,7 +213,7 @@ function rigStriker(ctx) {
         },
         ready: () => mode === "aim" && !busy() && times.length < SWINGS,
         say(p) {
-            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + "!" : "Swing " + (times.length + 1) + " of 3 — hit when the needle peaks";
+            if (p.phase === "aim") return busy() ? "Swing " + times.length + ": " + scores[scores.length - 1] + "!" : "Swing " + (times.length + 1) + " of 3 — stop the bar in the gold";
             if (p.phase === "sending" || p.phase === "show") return "Swing 3: " + (scores[2] ?? "") + "!";
             if (p.phase === "result" && out) return out.tickets > 0 ? "Best " + best() + " — " + out.tickets + " tickets!" : "Best " + best() + ". Need 50 to win. Again?";
             return "";
@@ -204,7 +226,7 @@ function rigStriker(ctx) {
             show = {t: 0, n, count: 0};
             if (n >= 15) { ctx.sound("goldBell", {delay: .15}); bellV += 300; }
         },
-        leave() { reset(); set("idle"); gaugeSay([], "INSERT " + STAKE + " TICKETS", false); },
+        leave() { reset(); set("idle"); grab = 0; fp = 0; for (const n of body) n.enabled = false; gaugeSay([], "INSERT " + STAKE + " TICKETS", false); },
         update(dt, time, active) {
             modeT += dt;
             if (mode === "aim") {
@@ -213,23 +235,42 @@ function rigStriker(ctx) {
                 if (clock > 57 && !busy() && times.length < SWINGS && ctx.playing?.phase === "aim") { const i = doSwing(); if (i) ctx.commit(i); }
             }
             // ---- the needle: live power while aiming, parked on the swing's reading while it plays out
-            const live = mode === "aim" && times.length < SWINGS ? power(Math.round(clock * 1000)) : null;
+            live = mode === "aim" && times.length < SWINGS ? power(Math.round(clock * 1000)) : null;
             const target = swing ? swing.p : live ?? (mode === "aim" ? best() : ctx.playing ? 0 : 50 + 46 * Math.sin(time * 1.3));   // idle: a lazy sweep
             needleP += (target - needleP) * Math.min(1, dt * (live != null && !swing ? 30 : 8));
             needle.setLocalPosition(needleHome); needle.setLocalEulerAngles(0, 0, (50 - needleP) * DIAL);
-            if (live != null && !busy() && Math.floor(clock / 1.8 - .5) !== Math.floor((clock - dt) / 1.8 - .5)) ctx.sound("tick", {vel: .18, pitch: 1.6});
+            const beat = STRIKE_MS / 1000;                      // a tick each time the bar tops out
+            if (live != null && !busy() && grab >= 1 && Math.floor(clock / beat - .5) !== Math.floor((clock - dt) / beat - .5)) ctx.sound("tick", {vel: .14, pitch: 1.6});
 
-            // ---- the mallet: rack → wind-up → strike → hold → rack
+            // ---- the mallet in the player's hands: up from the rack, riding the power, slammed onto the pad
+            const holding = mode === "aim" && (times.length < SWINGS || !!swing);
+            grab = clamp(grab + (holding ? dt : -dt) / .45, 0, 1);
+            fp += ((mode === "aim" ? 1 : 0) - fp) * Math.min(1, dt * 3);
+            if (live != null) heldP += (live - heldP) * Math.min(1, dt * 30);
+            let P = held(heldP / 100);
             if (swing) {
                 swing.t += dt;
-                const s = swing.t;
-                if (s < .2) putMallet(pose(RACK, WIND, ease(s / .2)));
-                else if (s < .3) putMallet(pose(WIND, HIT, ((s - .2) / .1) ** 2));
-                else if (s < .55) putMallet(HIT);
-                else if (s < .95) putMallet(pose(HIT, RACK, ease((s - .55) / .4)));
-                else { putMallet(RACK); swing.home = true; }
-                if (s >= .3 && !swing.hit) { swing.hit = true; hit(); }
+                const s = swing.t, a = swing.from, cock = {p: [a.p[0], a.p[1] + .05, a.p[2] + .04], a: a.a + 18};
+                if (s < .07) P = pose(a, cock, ease(s / .07));
+                else if (s < .16) P = pose(cock, HIT, ((s - .07) / .09) ** 2);
+                else if (s < .5) P = HIT;
+                else if (s < .85) P = pose(HIT, P, ease((s - .5) / .35));
+                else swing.home = true;
+                if (s >= .16 && !swing.hit) { swing.hit = true; hit(); }
                 if (swing.home && !flying) swing = null;
+            }
+            putMallet(swing || grab >= 1 ? P : pose(RACK, P, ease(grab)));
+            // the hands ride the mallet; each arm runs from its wrist back to the shoulder under the camera
+            const showHands = grab > .02 && mode === "aim";
+            for (const n of body) if (n.enabled !== showHands) n.enabled = showHands;
+            if (showHands) {
+                const mw = mallet.getWorldTransform(), rw = root.getWorldTransform();
+                [WRIST_L, WRIST_R].forEach((w, i) => {
+                    mw.transformPoint(va.set(w[0], w[1], w[2]), va);
+                    rw.transformPoint(vb.set(eye[0] + (i ? 1 : -1) * SHOULDER[0], eye[1] + SHOULDER[1], eye[2] + SHOULDER[2]), vb);
+                    arms[i].setPosition(va);
+                    vb.sub(va).normalize(); arms[i].lookAt(va.sub(vb));                 // +z (the arm) toward the shoulder
+                });
             }
             // ---- the puck: ballistic up the rods; the bell stops a champion, the kicker catches it at the foot
             if (flying) {
@@ -249,7 +290,7 @@ function rigStriker(ctx) {
                     else {
                         v = 0; flying = false; modeT = 0; ctx.sound("malletThump", {vel: .15});
                         const p = scores[scores.length - 1];
-                        if (p < 97) gaugeSay(scores, NAMES[tierOf(p)] + (pays(p) ? " · PAYS " + pays(p) : ""), false);
+                        if (p < 95) gaugeSay(scores, NAMES[tierOf(p)] + (pays(p) ? " · PAYS " + pays(p) : ""), false);
                     }
                 }
             }

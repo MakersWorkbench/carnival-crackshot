@@ -7,6 +7,7 @@ import { ARCADE, returnRate, plinkoPath, PLINKO_SLOTS } from "../arcade.mjs";
 import { COUNTER_BY_ID } from "../prizes.mjs";
 import { spend, playArcade, walletOf, sumLedger, entryText, PUSHER, pusherBuy, pusherCashout, pusherMove, foldLog } from "../wallet.mjs";
 import { RULES as PUSHER_RULES } from "../coin-pusher-sim.mjs";
+import { lamp, chaseStar } from "../big-top.mjs";
 
 async function serve() {
     const api = createApi(fileStore(), { minScale: 0 });
@@ -93,7 +94,10 @@ test("a paid Big Top play can settle only once over HTTP",async()=>{
         const [status,started]=await send({start:true});
         assert.equal(status,200);
         assert.equal(started.wallet.balance,6);
-        const finish=()=>send({serial:started.result.outcome.serial,times:[1608],tickets:999});
+        // the star moves every round, so stop on whichever moment lights it for this serial
+        const serial=started.result.outcome.serial;
+        let stop=0;while(lamp(stop,serial)!==chaseStar(serial))stop++;
+        const finish=()=>send({serial,times:[stop],tickets:999});
         const results=await Promise.all([finish(),finish()]);
         assert.deepEqual(results.map(r=>r[0]).sort(),[200,409]);
         assert.equal(results.find(r=>r[0]===200)[1].wallet.balance,26);

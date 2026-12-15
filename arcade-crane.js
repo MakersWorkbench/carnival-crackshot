@@ -9,21 +9,21 @@ import modelUrl from "./models/arcade-crane.glb?url";
 import { toys } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
-const FLOOR = .95, FX0 = -.42, FS = .001, FZ0 = -.38, FZS = .00122;
-const CHUTE = [.26, .48, .16, .40];
-const CY = 1.78, CB = CY - .075, HUB = 1.57, CAN = .085, TIP = .184;
+const FLOOR = .95, FX0 = -.62, FS = .0015, FZ0 = -.38, FZS = .00122;
+const CHUTE = [.46, .70, .16, .40];
+const GT = 2.77, CY = GT - .08, CB = CY - .075, HUB = CY - .21, CAN = .085, TIP = .184;
 const PA = [-90, 30, 150];
-const HOME = [.37, .28];                          // over the chute
+const HOME = [.58, .28];                          // over the chute
 const XMIN = FX0, XMAX = FX0 + 799 * FS, ZMIN = FZ0, ZMAX = HOME[1];
 const GRIP = .225;                                // the held toy's base below the claw's elbows
-const SPEED = .3, ACCEL = 2.4, DROP_V = .42, LIFT_V = .3, CARRY_V = .26, G = 4.2;
+const SPEED = .36, ACCEL = 2.6, DROP_V = .66, LIFT_V = .46, CARRY_V = .32, G = 4.2;
 const OPEN = -34, SHUT_TOY = 11, SHUT_WEAK = 6, SHUT_EMPTY = 27;
 const AIM_TIME = 15, STAKE = 4;
 const TILT = 12 * Math.PI / 180, PRESS = new Vec3(0, -Math.cos(TILT), -Math.sin(TILT));
 const VALUE_NAME = {4: "Blue buddy", 8: "Pink buddy", 15: "Gold star"};
 const VALUE_COLOR = {4: "#3d9bff", 8: "#ff5fae", 15: "#ffc61a"};
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const heap = (x, z) => FLOOR + .035 + .17 * Math.exp(-((x + .08) ** 2 / .09 + (z + .14) ** 2 / .1)) + .03 * Math.sin(x * 23 + 1.3) * Math.sin(z * 19 + .4);
+const heap = (x, z) => FLOOR + .045 + .25 * Math.exp(-((x + .1) ** 2 / .16 + (z + .14) ** 2 / .11)) + .03 * Math.sin(x * 23 + 1.3) * Math.sin(z * 19 + .4);
 const inChute = (x, z) => x > CHUTE[0] && x < CHUTE[1] && z > CHUTE[2] && z < CHUTE[3];
 const field = (X, Z) => ({x: clamp(Math.round((X - FX0) / FS), 0, 799), y: clamp(Math.round((Z - FZ0) / FZS), 0, 519)});
 const SANS = "system-ui, sans-serif", SIGN = "Sancreek, Georgia, serif";
@@ -115,6 +115,8 @@ function side(g, w, h) {
     g.fillText("CLAW CRANE · " + STAKE + " TICKETS", w / 2, h * .94);
 }
 function deck(g, w, h) {
+    // drawn in the old 1 m deck's pixel scale, stretched over the 1.44 m deck so the rings still fit the stick and the button
+    g.save(); g.scale(w / 1475, h / 195); w = 1475; h = 195;
     const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#3a1470"); grd.addColorStop(1, "#22093f");
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
     g.fillStyle = "#ffffff0b"; for (let x = 0; x < w; x += 18) g.fillRect(x, 0, 9, h);
@@ -137,6 +139,7 @@ function deck(g, w, h) {
     g.textAlign = "center"; g.fillStyle = "#ffd760"; g.font = "800 22px " + SANS;
     g.fillText("★ " + STAKE + " TICKETS ★", w * .925, sy);
     star(g, w * .075, sy, 18, "#ffd760");
+    g.restore();
 }
 function push(g, w, h) {
     const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#ffe27a"); grd.addColorStop(1, "#ffb21a");
@@ -165,10 +168,12 @@ function timer(g, w, h, site, secs = null, line = "INSERT " + STAKE + " TICKETS"
 
 export const clawCrane = {
     id: "crane", model: "arcade-crane", url: modelUrl,
-    boxes: [[-.62, .62, -.56, .7]],
-    zone: [-.8, .8, .6, 1.9],
-    shared: {"Art marquee": [1024, 290, marquee, 1.15], "Art sign": [300, 326, sign, .8], "Art backdrop": [768, 684, backdrop, .55],
-        "Art side": [512, 384, side, .7], "Art deck": [1024, 195, deck, .65], "Art push": [256, 132, push, .9]},
+    boxes: [[-.85, .85, -.56, .7]],
+    zone: [-1.0, 1.0, .6, 1.9],
+    // the case lights: two lamps under the ceiling panel light the plush through the glass
+    glow: [[-.4, 2.55, .05, 1.5, 1.9, [1, .95, .9]], [.4, 2.55, .05, 1.5, 1.9, [1, .9, .95]]],
+    shared: {"Art marquee": [1024, 233, marquee, 1.15], "Art sign": [300, 326, sign, .8], "Art backdrop": [768, 946, backdrop, .55],
+        "Art side": [512, 384, side, .7], "Art deck": [1024, 135, deck, .65], "Art push": [256, 132, push, .9]},
     own: {"Art timer": [256, 160, timer, 1.1]},
     make: rigCrane
 };
@@ -237,12 +242,12 @@ function rigCrane(ctx) {
 
     return {
         movers: [gantry, stick, button, door, ...prizes.map(p => p.e)],
-        light: [0, 2.35, 1.35],
+        light: [0, 2.6, 1.5],
         action: "DROP!",
         camera(aspect) {
             const vf = 46, t = Math.tan(vf * Math.PI / 360);
-            const d = Math.max(.6 / t, .7 / (t * aspect));
-            return {eye: [0, 1.62, .1 + d], target: [0, 1.28, -.04], fov: vf};
+            const d = Math.max(.86 / t, .92 / (t * aspect));
+            return {eye: [0, 1.95, .05 + d], target: [0, 1.74, -.04], fov: vf};
         },
         enter() { paint(null, "INSERT " + STAKE + " · PRESS PLAY", "idle"); },
         start() {
@@ -263,12 +268,12 @@ function rigCrane(ctx) {
             if (mode !== "aim" || ctx.playing?.phase !== "aim" || ctx.playing.busy) return;
             if (type === "pointerdown") {
                 // a press on the drop dome drops; anywhere else steers toward the point under the pointer
-                tmpV.set(.22, .957, .555).sub(o);
+                tmpV.set(.32, .957, .555).sub(o);
                 const along = tmpV.dot(d), miss = tmpV.sub(new Vec3().copy(d).mulScalar(along)).length();
                 if (along > 0 && miss < .06) { const input = drop(); if (input) ctx.commit(input); return; }
             }
             if ((type === "pointerdown" || (type === "pointermove" && buttons)) && Math.abs(d.y) > 1e-3) {
-                const k = (1.3 - o.y) / d.y;
+                const k = (1.35 - o.y) / d.y;
                 if (k > 0) goal = [clamp(o.x + d.x * k, XMIN, XMAX), clamp(o.z + d.z * k, ZMIN, ZMAX)];
             }
             if (type === "pointerup" || type === "pointercancel") goal = null;

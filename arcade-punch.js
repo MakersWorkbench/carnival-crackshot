@@ -1,8 +1,8 @@
-// Knock-Out, the paper punch board (wallet id "punch"): a 3.7 m stand-up board of 20 paper seals on a back-lit
-// panel. Model: Assets/Ticket Arcade/build_punch.py. The player stakes 3 tickets and picks a seal (point at it, or
-// the arrow keys). A red boxing glove on a gantry rides over to it, winds up and punches the paper through: the seal
-// bursts into six petals that fold into the cup, and the slip at the bottom of the cup shows what it held. Then the
-// panel lights every other square with what its seal hid. The value comes from the wallet (big-top.mjs "punch"):
+// Knock-Out, the paper punch board (wallet id "punch"): a 3.7 m stand-up board of 20 tissue-paper seals on a
+// back-lit panel. Model: Assets/Ticket Arcade/build_punch.py. The player stakes 3 tickets and picks a seal (point at
+// it, or the arrow keys), steps up to it, draws back their own fist and punches it through: the tissue bursts into
+// six ragged petals that fold into the cup, scraps of paper fly, and the slip at the bottom of the cup shows what it
+// held. Then the panel lights every other square with what its seal hid. The value comes from the wallet (big-top.mjs "punch"):
 // 10 blanks, 6 × 2, 3 × 6, 1 × 24 on each fresh board.
 import modelUrl from "./models/arcade-punch.glb?url";
 import { Quat, Vec3 } from "playcanvas";
@@ -11,8 +11,8 @@ import { lettering, star } from "./big-top-print.js";
 // ---- numbers mirrored from build_punch.py
 const P = .30, R = .105, Y_TOP = 2.1, PAPER_Z = -.004, PR = R * .95;
 const PX0 = -.81, PX1 = .81, PY0 = .99, PY1 = 2.31;
-const RAIL_Y = 2.5, PARK_X = .78, PARK_Y = 2.12, MAST0 = .22, SPRING_L = .1;
-const STAKE = 3, PUNCH = -.18, WIND = .06;
+const STAKE = 3, THROUGH = .06;                         // the knuckles finish 6 cm through the paper
+const SHOULDER = [.2, -.3, -.08];                       // the player's right shoulder from the camera's eye
 const cell = k => [(k % 5 - 2) * P, Y_TOP - Math.floor(k / 5) * P];
 const BOARD = [...Array(10).fill(0), ...Array(6).fill(2), ...Array(3).fill(6), 24];
 const VAL = {0: {bg: "#3a3550", ink: "#c9c4e0", word: "SO CLOSE"}, 2: {bg: "#1f5fd6", ink: "#ffffff", word: "WIN 2"}, 6: {bg: "#8a2ad6", ink: "#fff2a0", word: "WIN 6"}, 24: {bg: "#ffc21a", ink: "#7a1a00", word: "JACKPOT"}};
@@ -23,26 +23,40 @@ const ease = u => u * u * (3 - 2 * u);
 const lerp = (a, b, u) => a + (b - a) * u;
 
 // ---- painted art
-// the 20 paper seals (cells 0..19 of a 5 x 5 atlas) and the torn paper of the petals (cell 20)
-function seals(g, w, h) {
-    const cw = w / 5, ch = h / 5;
-    for (let k = 0; k < 21; k++) {
-        const x0 = (k % 5) * cw, y0 = Math.floor(k / 5) * ch, cx = x0 + cw / 2, cy = y0 + ch / 2;
-        const grd = g.createRadialGradient(cx, cy, cw * .05, cx, cy, cw * .55);
-        grd.addColorStop(0, "#fffaf0"); grd.addColorStop(1, "#efe4cc");
-        g.fillStyle = grd; g.fillRect(x0, y0, cw, ch);
-        g.fillStyle = "#b8a07a18";                             // paper fibres
-        for (let i = 0; i < 30; i++) g.fillRect(x0 + (i * 37 + k * 11) % cw, y0 + (i * 53 + k * 7) % ch, 6 + i % 9, 1.4);
-        if (k === 20) continue;
-        const col = ICON[k % 5];
-        g.strokeStyle = col; g.lineWidth = cw * .035; g.beginPath(); g.arc(cx, cy, cw * .42, 0, 7); g.stroke();
-        g.lineWidth = cw * .012; g.beginPath(); g.arc(cx, cy, cw * .36, 0, 7); g.stroke();
-        star(g, cx, cy - ch * .06, cw * .22, col);
-        g.font = "900 " + Math.round(cw * .2) + "px " + SANS; g.textAlign = "center"; g.textBaseline = "middle";
-        g.lineWidth = cw * .03; g.strokeStyle = "#fffaf0"; g.strokeText(String(k + 1), cx, cy + ch * .23);
-        g.fillStyle = "#2a1a10"; g.fillText(String(k + 1), cx, cy + ch * .23);
+// one tissue seal in the box x0, y0, cw, ch: soft crinkles and fibres, the printed ring, star and number
+function sealArt(g, x0, y0, cw, ch, k) {
+    const cx = x0 + cw / 2, cy = y0 + ch / 2;
+    g.save(); g.beginPath(); g.rect(x0, y0, cw, ch); g.clip();
+    const grd = g.createRadialGradient(cx, cy, cw * .05, cx, cy, cw * .6);
+    grd.addColorStop(0, "#fffcf4"); grd.addColorStop(1, "#ece0c6");
+    g.fillStyle = grd; g.fillRect(x0, y0, cw, ch);
+    // crinkles: long soft light and shadow creases, the way slack tissue folds
+    for (let i = 0; i < 14; i++) {
+        const a = (i * 2.399 + k * .7) % Math.PI, r = cw * (.08 + (i * .137 + k * .05) % .5), l = cw * (.25 + (i % 4) * .1);
+        const px = cx + Math.cos(i * 1.7 + k) * r, py = cy + Math.sin(i * 2.3 + k) * r;
+        g.strokeStyle = i % 2 ? "#ffffffaa" : "#a8906a30"; g.lineWidth = cw * (i % 2 ? .012 : .008);
+        g.beginPath(); g.moveTo(px - Math.cos(a) * l / 2, py - Math.sin(a) * l / 2);
+        g.quadraticCurveTo(px + Math.sin(a) * cw * .03, py - Math.cos(a) * cw * .03, px + Math.cos(a) * l / 2, py + Math.sin(a) * l / 2); g.stroke();
     }
+    g.fillStyle = "#b8a07a22";                                  // paper fibres
+    for (let i = 0; i < 46; i++) { g.save(); g.translate(x0 + (i * 37 + k * 11) % cw, y0 + (i * 53 + k * 7) % ch); g.rotate(i * 1.3); g.fillRect(0, 0, 4 + i % 9, 1.2); g.restore(); }
+    const col = ICON[k % 5];
+    g.globalAlpha = .9;                                         // ink soaked into tissue, not printed on card
+    g.strokeStyle = col; g.lineWidth = cw * .035; g.beginPath(); g.arc(cx, cy, cw * .42, 0, 7); g.stroke();
+    g.lineWidth = cw * .012; g.beginPath(); g.arc(cx, cy, cw * .36, 0, 7); g.stroke();
+    star(g, cx, cy - ch * .06, cw * .22, col);
+    g.font = "900 " + Math.round(cw * .2) + "px " + SANS; g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = cw * .03; g.strokeStyle = "#fffaf0"; g.strokeText(String(k + 1), cx, cy + ch * .23);
+    g.fillStyle = "#2a1a10"; g.fillText(String(k + 1), cx, cy + ch * .23);
+    g.globalAlpha = 1; g.restore();
 }
+// the 20 tissue seals (cells 0..19 of a 5 x 5 atlas)
+function seals(g, w, h) {
+    g.fillStyle = "#efe4cc"; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 20; k++) sealArt(g, (k % 5) * w / 5, Math.floor(k / 5) * h / 5, w / 5, h / 5, k);
+}
+// the punched seal's torn tissue (the petals and scraps map the whole seal over this canvas)
+function tearArt(g, w, h, site, k = 0) { sealArt(g, 0, 0, w, h, k); }
 // the slip at the bottom of each cup (cell k of a 5 x 4 atlas): vals[k] is its value, or -1 while it is hidden
 function slips(g, w, h, site, vals = null) {
     const cw = w / 5, ch = h / 4;
@@ -106,7 +120,7 @@ function title(g, w, h) {
     for (const s of [-1, 1]) star(g, w / 2 + s * w * .41, h * .44, h * .24, "#ffd760");
     lettering(g, "KNOCK-OUT!", w / 2, h * .43, h * .56, w * .7, "#fff2a0");
     g.font = "900 " + Math.round(h * .15) + "px " + SANS; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffffff";
-    g.fillText("PICK A SEAL · WE PUNCH IT · WIN WHAT'S INSIDE", w / 2, h * .84, w * .86);
+    g.fillText("PICK A SEAL · PUNCH IT THROUGH · WIN WHAT'S INSIDE", w / 2, h * .84, w * .86);
 }
 function legend(g, w, h) {
     g.fillStyle = "#0e1a5a"; g.fillRect(0, 0, w, h);
@@ -138,7 +152,7 @@ function sign(g, w, h) {
         g.textAlign = "right"; g.fillStyle = v ? "#fff2a0" : "#ffd0c8"; g.font = "900 " + Math.round(w * .075) + "px " + SANS; g.fillText(v ? "WIN " + v : "—", w * .92, y);
     });
     g.textAlign = "center"; g.fillStyle = "#fff2a0"; g.font = "italic 700 " + Math.round(w * .055) + "px Georgia, serif";
-    g.fillText("Point at a seal to pick it", w / 2, h * .93);
+    g.fillText("Pick a seal · punch it through", w / 2, h * .93);
 }
 
 export const punchBoard = {
@@ -146,7 +160,7 @@ export const punchBoard = {
     boxes: [[-1.25, 1.25, -.42, .78]],
     zone: [-1.1, 1.1, .78, 2.1],
     shared: {"Art seals": [640, 640, seals, .35], "Art title": [1024, 228, title, 1.0], "Art legend": [1024, 290, legend, .8], "Art sign": [330, 468, sign, .8]},
-    own: {"Art panel": [648, 528, panel, .9], "Art slips": [480, 384, slips, 1.1]},
+    own: {"Art panel": [648, 528, panel, .9], "Art slips": [480, 384, slips, 1.1], "Art tear": [256, 256, tearArt, .35]},
     make: rigPunch
 };
 
@@ -154,27 +168,29 @@ function rigPunch(ctx) {
     const node = n => ctx.node(n);
     const sealNodes = [...Array(20)].map((_, k) => node("Seal " + k));
     const tear = node("Tear"), petals = [...Array(6)].map((_, j) => node("Petal " + j));
-    const trolley = node("Trolley"), mast = node("Mast"), carriage = node("Carriage"), spring = node("Spring"), glove = node("Glove");
-    const tearHome = tear.getLocalPosition().clone(), trolleyHome = trolley.getLocalPosition().clone();
-    const carHome = carriage.getLocalPosition().clone(), gloveHome = glove.getLocalPosition().clone();
+    const scraps = [...Array(8)].map((_, j) => node("Scrap " + j));
+    const fist = node("Fist"), root = fist.parent;
+    const tearHome = tear.getLocalPosition().clone();
     const slipArt = ctx.art("Art slips"), panelArt = ctx.art("Art panel");
     // the petals' hinge axes, along the rim's tangent in the tear's frame
     const axes = petals.map((_, j) => { const a = (j + .5) * Math.PI / 3; return new Vec3(-Math.sin(a), Math.cos(a), 0); });
-    const q = new Quat();
+    const q = new Quat(), va = new Vec3(), vb = new Vec3();
+    const fly = scraps.map(() => ({p: [0, 0, 0], v: [0, 0, 0], s: [0, 0, 0], t: 9}));
 
-    // mode: idle (the board chases) → aim (pick a seal) → travel (the gantry rides over) → wind (the glove draws
-    // back, and holds there until the wallet answers) → punch → reveal (the slip shows) → shown (the board tells
-    // what the other seals hid) ; leave or the next start brings the glove home and a fresh board
+    // mode: idle (the board chases) → aim (pick a seal) → travel (the player steps up to it and raises a fist) →
+    // wind (the fist draws back, and holds there until the wallet answers) → punch → retract → reveal (the slip
+    // shows) → shown (the board tells what the other seals hid) ; leave or the next start brings a fresh board
     let mode = "idle", modeT = 0, out = null, show = null, hover = -1, pick = -1, hit = -1, vals = null;
-    let gx = PARK_X, gy = PARK_Y, fromX = PARK_X, fromY = PARK_Y, dz = 0, tearAng = 0, tearVel = 0, tearOn = false, lastCol = -1;
+    let tearAng = 0, tearVel = 0, tearOn = false, near = 0, shake = 0, clock = 0, eye = [0, 1.7, 2.35];
     const set = m => { mode = m; modeT = 0; };
     const paint = (key, name, ...args) => { const k = JSON.stringify(args); if (key.v !== k) { key.v = k; ctx.repaint(name, ...args); } };
-    const panelKey = {v: ""}, slipKey = {v: ""};
+    const panelKey = {v: ""}, slipKey = {v: ""}, tearKey = {v: ""};
 
     function freshBoard() {
         sealNodes.forEach(s => s.setLocalScale(1, 1, 1));
         tear.setLocalPosition(tearHome); tearOn = false; tearAng = 0; tearVel = 0;
         petals.forEach(p => p.setLocalRotation(Quat.IDENTITY));
+        fly.forEach(f => { f.t = 9; }); scraps.forEach(n => n.setLocalScale(0, 0, 0));
         hit = -1; vals = null;
         paint(slipKey, "Art slips", null);
     }
@@ -191,8 +207,9 @@ function rigPunch(ctx) {
     function punch() {
         if (mode !== "aim") return null;
         if (hover < 0) hover = 7;                               // nobody chose: the middle of the board
-        pick = hover; fromX = gx; fromY = gy; set("travel"); lastCol = -1;
-        ctx.sound("buttonPress", {vel: .5}); ctx.sound("clawWinch", {vel: .5, dur: 1.1});
+        pick = hover; set("travel");
+        ctx.sound("buttonPress", {vel: .5});
+        paint(tearKey, "Art tear", pick);
         return {choice: pick};
     }
     function cellAt(ray) {                                      // the seal under a ray through the board's face
@@ -204,18 +221,38 @@ function rigPunch(ctx) {
         for (let k = 0; k < 20; k++) { const [cx, cy] = cell(k), e = Math.hypot(x - cx, y - cy); if (e < bd) { bd = e; best = k; } }
         return best;
     }
+    function burst() {                                          // the fist breaks the paper: petals and scraps
+        hit = pick; vals = boardFor(hit, out.tickets);
+        sealNodes[hit].setLocalScale(0, 0, 0);
+        const [cx, cy] = cell(hit);
+        tear.setLocalPosition(cx, cy, PAPER_Z); tearOn = true; tearAng = 0; tearVel = -2400;
+        fly.forEach((f, j) => {
+            const a = j * Math.PI / 4 + Math.random() * .6, sp = .35 + Math.random() * .55;
+            f.p = [Math.cos(a) * R * .5, Math.sin(a) * R * .5, .01];
+            f.v = [Math.cos(a) * sp, Math.sin(a) * sp + .5, .8 + Math.random() * .9];
+            f.s = [300 + Math.random() * 500, 200 + Math.random() * 400, 100 + Math.random() * 300]; f.t = 0;
+        });
+        paint(slipKey, "Art slips", vals.map((v, k) => k === hit ? v : -1));
+        shake = 1;
+        ctx.sound("paperTear", {vel: .9});
+    }
 
     freshBoard();
     return {
-        movers: [...sealNodes, tear, ...petals, trolley, mast, carriage, spring, glove],
+        movers: [...sealNodes, tear, ...petals, ...scraps, fist],
         light: [0, 2.0, 1.4],
         action: "Punch it!",
         camera(aspect) {
+            // the whole board while picking; stepped right up to the seal for the punch; back a little to show
             const vf = 44, t = Math.tan(vf * Math.PI / 360);
             const d = Math.max(2.35, 1.3 / (t * aspect));
-            const z = mode === "reveal" || mode === "shown" ? clamp(modeT * 1.5, 0, 1) * (mode === "shown" ? 1 : .6) : 0;
-            const [hx, hy] = hit >= 0 ? cell(hit) : [0, 1.65];
-            return {eye: [lerp(0, hx * .5, z), lerp(1.7, hy + .1, z * .6), d - .9 * z], target: [lerp(0, hx * .7, z), lerp(1.66, hy, z * .7), 0], fov: vf};
+            const k = pick >= 0 ? pick : hit, [hx, hy] = k >= 0 ? cell(k) : [0, 1.65], u = ease(clamp(near, 0, 1));
+            const farEye = [0, 1.7, d], farAt = [0, 1.66, 0];
+            const nearEye = [hx * .7 + .03, hy + .05, 1.05], nearAt = [hx - .03, hy - .02, 0];
+            const j = .007 * shake;
+            eye = farEye.map((v, i) => lerp(v, nearEye[i], u));
+            eye[0] += j * Math.sin(clock * 93); eye[1] += j * Math.cos(clock * 71);
+            return {eye, target: farAt.map((v, i) => lerp(v, nearAt[i], u)), fov: vf};
         },
         start() {
             out = null; show = null; freshBoard(); set("aim"); hover = -1; pick = -1;
@@ -225,7 +262,7 @@ function rigPunch(ctx) {
         ready: () => mode === "aim",
         say(p) {
             if (p.phase === "aim") return hover < 0 ? "Point at a seal — or use the arrow keys" : "Seal #" + (hover + 1) + " — hit Punch it!";
-            if (p.phase === "sending" || p.phase === "show") return mode === "travel" ? "The glove is on its way…" : mode === "wind" ? "Wind up…" : "KNOCK-OUT!";
+            if (p.phase === "sending" || p.phase === "show") return mode === "travel" ? "Step up… make a fist" : mode === "wind" ? "Wind up…" : "KNOCK-OUT!";
             if (p.phase === "result" && out) return out.tickets >= 24 ? "JACKPOT! 24 tickets!" : out.tickets ? "Seal #" + (hit + 1) + " held " + out.tickets + " tickets!" : "Blank slip. So close — punch again?";
             return "";
         },
@@ -256,76 +293,87 @@ function rigPunch(ctx) {
             if (n >= 24) { ctx.sound("goldBell", {delay: .1}); ctx.sound("starFlourish", {delay: .45}); }
             else if (n > 0) ctx.sound("bonusPing", {delay: .1});
         },
-        leave() { out = null; show = null; set("idle"); hover = -1; },
+        leave() { out = null; show = null; set("idle"); hover = -1; pick = -1; },
         update(dt, time, active) {
-            modeT += dt;
+            modeT += dt; clock = time; shake = Math.max(0, shake - dt * 5);
             const phase = time + ctx.site.x * .37;
             if (mode === "aim" && modeT > 45 && ctx.playing?.phase === "aim") { const i = punch(); if (i) ctx.commit(i); }   // nobody leaves a stake hanging
 
-            // ---- the gantry: where the glove wants to be in x, y and its punch stroke
-            const [px, py] = pick >= 0 ? cell(pick) : [PARK_X, PARK_Y];
+            // ---- the round's beats
             if (mode === "travel") {
-                const u = clamp(modeT / 1.1, 0, 1), e = ease(u);
-                gx = lerp(fromX, px, e); gy = lerp(fromY, py, ease(clamp(modeT / 1.0, 0, 1)));
-                const col = Math.round((gx + 2 * P) / P);
-                if (col !== lastCol) { if (lastCol >= 0) ctx.sound("tick", {vel: .2, pitch: 1.2}); lastCol = col; }
-                dz = 0;
-                if (u >= 1) { set("wind"); ctx.sound("malletSwing", {vel: .4}); }
+                if (modeT > .2 && modeT - dt <= .2) ctx.sound("malletSwing", {vel: .18, p: .7});
+                if (modeT > .8) set("wind");
             } else if (mode === "wind") {
-                gx = px; gy = py;
-                dz = WIND * ease(clamp(modeT / .35, 0, 1)) + (modeT > .35 ? .004 * Math.sin(modeT * 40) : 0);   // a quiver while it waits
-                if (out && modeT > .4) {
+                if (out && modeT > .45) {
                     set("punch");
-                    ctx.sound("sealPunch", {vel: .9}); ctx.sound("paperPunch", {vel: 1, p: 1});
+                    ctx.sound("malletSwing", {vel: .55, p: 1.3});
+                    ctx.sound("sealPunch", {vel: .9, delay: .06}); ctx.sound("paperPunch", {vel: 1, p: 1, delay: .06});
                 }
             } else if (mode === "punch") {
-                const u = clamp(modeT / .09, 0, 1);
-                dz = lerp(WIND, PUNCH, u * u);
-                if (u >= .55 && !tearOn) {                       // the fist breaks the paper
-                    hit = pick; vals = boardFor(hit, out.tickets);
-                    sealNodes[hit].setLocalScale(0, 0, 0);
-                    const [cx, cy] = cell(hit);
-                    tear.setLocalPosition(cx, cy, PAPER_Z); tearOn = true; tearAng = 0; tearVel = -2400;
-                    paint(slipKey, "Art slips", vals.map((v, k) => k === hit ? v : -1));
-                    ctx.sound("paperTear", {vel: .9});
-                }
-                if (u >= 1) set("retract");
+                if (modeT >= .065 && !tearOn) burst();
+                if (modeT > .2) set("retract");
             } else if (mode === "retract") {
-                dz = lerp(PUNCH, 0, ease(clamp(modeT / .45, 0, 1)));
-                if (modeT > .55) {
+                if (modeT > .75) {
                     set("reveal");
                     const n = out.tickets;
                     ctx.sound(n >= 24 ? "goldBell" : n ? "comboPing" : "paperDing", {vel: n ? .6 : .35, streak: n >= 6 ? 3 : 1, step: 0});
                     if (n >= 6) ctx.sound("starFlourish", {vel: .5, delay: .2});
                 }
             } else if (mode === "reveal") {
-                gx = lerp(px, PARK_X, ease(clamp((modeT - .3) / 1.1, 0, 1))); gy = lerp(py, PARK_Y, ease(clamp((modeT - .3) / 1.1, 0, 1)));
-                if (modeT > .3 && modeT - dt <= .3) ctx.sound("clawWinch", {vel: .3, up: true, dur: 1});
                 if (modeT > 1.3) {
                     set("shown");
                     for (let i = 0; i < 6; i++) ctx.sound("paperDing", {vel: .16, step: i, delay: i * .06});
                 }
-            } else if (mode === "idle" || mode === "aim" || mode === "shown") {
-                // home to the park and a gentle bob
-                const k = Math.min(1, dt * 2.5);
-                if (mode !== "shown") { gx += (PARK_X - gx) * k; gy += (PARK_Y - gy) * k; }
-                dz += (0 - dz) * k;
             }
-            const bob = mode === "aim" || mode === "idle" ? .006 * Math.sin(phase * 2.1) : 0;
-            trolley.setLocalPosition(trolleyHome.x + gx - PARK_X, trolleyHome.y, trolleyHome.z);
-            carriage.setLocalPosition(carHome.x, carHome.y + gy - PARK_Y + bob, carHome.z);
-            mast.setLocalScale(1, Math.max(.05, (RAIL_Y - .16 - (gy + bob)) / MAST0), 1);
-            glove.setLocalPosition(gloveHome.x, gloveHome.y, gloveHome.z + dz);
-            spring.setLocalScale(1, 1, Math.max(.2, (SPRING_L - dz) / SPRING_L));
-            if (mode === "punch" || mode === "retract") glove.setLocalEulerAngles(0, 0, -12 * Math.sin(clamp(modeT / .3, 0, 1) * Math.PI));
-            else glove.setLocalEulerAngles(0, 0, 0);
+            const nearTo = {travel: 1, wind: 1, punch: 1, retract: 1, reveal: .85, shown: .3}[mode] || 0;
+            near += (nearTo - near) * Math.min(1, dt * (mode === "travel" ? 4.5 : 2.2));
 
-            // ---- the torn paper: the petals fly in, bounce back and settle open, hanging into the cup
+            // ---- the player's fist: up from below into a guard, drawn back, straight through the paper, back out
+            const arm = pick >= 0 && (mode === "travel" || mode === "wind" || mode === "punch" || mode === "retract");
+            if (fist.enabled !== arm) fist.enabled = arm;
+            if (arm) {
+                const [cx, cy] = cell(pick), S = eye.map((v, i) => v + SHOULDER[i]), C = [cx, cy, PAPER_Z];
+                const D = C.map((v, i) => v - S[i]), L = Math.hypot(...D), dir = D.map(v => v / L);
+                const GUARD = L - .5, COCK = L - .66, at = s => S.map((v, i) => v + dir[i] * s);
+                let K, low = 0, twist = 0;
+                if (mode === "travel") { const u = ease(clamp((modeT - .2) / .55, 0, 1)); K = at(GUARD); low = .5 * (1 - u); twist = -35; }
+                else if (mode === "wind") {
+                    const u = ease(clamp(modeT / .3, 0, 1));
+                    K = at(lerp(GUARD, COCK, u)); K[1] += .03 * u; twist = -35 - 10 * u;
+                    if (modeT > .3) { K[0] += .003 * Math.sin(modeT * 47); K[1] += .003 * Math.sin(modeT * 39); }   // tense, waiting
+                } else if (mode === "punch") {
+                    const u = clamp(modeT / .07, 0, 1), back = clamp((modeT - .1) / .1, 0, 1);
+                    K = at(lerp(lerp(COCK, L + THROUGH, u * u), L + THROUGH - .03, back)); twist = lerp(-45, 0, u);
+                } else {
+                    const u = ease(clamp(modeT / .35, 0, 1));
+                    K = at(lerp(L + THROUGH - .03, GUARD, u)); low = .7 * ease(clamp((modeT - .3) / .4, 0, 1));
+                }
+                K[1] -= low;
+                const rw = root.getWorldTransform();
+                rw.transformPoint(va.set(K[0], K[1], K[2]), va); rw.transformPoint(vb.set(S[0], S[1], S[2]), vb);
+                fist.setPosition(va);
+                vb.sub(va).mulScalar(-1).add(va);                       // -z (the knuckles) along shoulder → fist
+                fist.lookAt(vb); fist.rotateLocal(0, 0, twist);
+            }
+
+            // ---- the torn paper: the petals fly in, bounce back and settle open, hanging into the cup; the scraps
+            // flutter out toward the player and drift down
             if (tearOn) {
                 const target = -72;
                 tearVel += ((target - tearAng) * 260 - tearVel * 16) * dt;
                 tearAng = clamp(tearAng + tearVel * dt, -88, 0);
                 petals.forEach((p, j) => { q.setFromAxisAngle(axes[j], tearAng * (1 - .08 * (j % 3))); p.setLocalRotation(q); });
+                fly.forEach((f, j) => {
+                    if (f.t > 2.2) return;
+                    f.t += dt;
+                    const drag = Math.exp(-2.6 * dt);
+                    f.v[0] *= drag; f.v[2] *= drag; f.v[1] = f.v[1] * drag - 3.4 * dt;
+                    f.v[0] += .4 * Math.sin(f.t * 9 + j) * dt;           // flutter
+                    f.p = f.p.map((v, i) => v + f.v[i] * dt);
+                    const n = scraps[j], g = f.t > 2.2 ? 0 : 1;
+                    n.setLocalScale(g, g, g); n.setLocalPosition(f.p[0], f.p[1], f.p[2]);
+                    n.setLocalEulerAngles(f.t * f.s[0], f.t * f.s[1], f.t * f.s[2]);
+                });
             }
 
             // ---- the panel: chases idle, the cursor while aiming, the board's secrets once shown
@@ -340,7 +388,7 @@ function rigPunch(ctx) {
             // ---- the payout show
             if (show) { show.t += dt; if (show.t > 3.2) show = null; }
 
-            // ---- bulbs: a slow chase idle, quick while aiming, racing as the glove travels, a strobe for a win
+            // ---- bulbs: a slow chase idle, quick while aiming, racing as the player winds up, a strobe for a win
             if (show && show.n > 0) { const s = Math.floor(phase * (show.n >= 24 ? 16 : 10)) % 2; ctx.bulbs(s ? 2.8 : .2, s ? .2 : 2.8); }
             else if (mode === "travel" || mode === "wind") { const s = Math.floor(phase * 9) % 2; ctx.bulbs(s ? 1.9 : .3, s ? .3 : 1.9); }
             else if (mode === "punch" || mode === "retract") ctx.bulbs(3, 3);

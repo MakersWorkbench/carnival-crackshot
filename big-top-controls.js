@@ -186,11 +186,11 @@ export function controls(audio,scores){
           if(n)sound("ticketPrint",.35);
           if(s.id==="oracle"){
              const k="cc-fortunes-"+scores().handle;
-             try{const cards=new Set(JSON.parse(localStorage.getItem(k)||"[]"));cards.add(s.out.card);localStorage.setItem(k,JSON.stringify([...cards]));s.message=fortunes[s.out.card]+" • "+cards.size+"/8"}catch{}
+             try{const cards=new Set(JSON.parse(localStorage.getItem(k)||"[]"));cards.add(s.out.card);localStorage.setItem(k,JSON.stringify([...cards]));s.message=fortunes[s.out.card]+" • "+cards.size+"/"+fortunes.length}catch{}
           }
        }
     }else if(s.running&&["chase","blocks"].includes(s.id)){
-       const beat=s.id==="chase"?lamp(s.t):blockX(s.t,s.times.length);
+       const beat=s.id==="chase"?lamp(s.t,s.serial):blockX(s.t,s.times.length);
        if(s.beat!==beat){sound("tick",.28);s.beat=beat}
     }
     draw();

@@ -3,15 +3,17 @@ export const bins=[8,0,3,6,0,18,0,6,3,0,8];
 export const wheel=[0,1,0,2,1,0,3,0,1,2,0,1,0,2,0,1,3,0,1,2,0,1,0,0];
 export const colors=["#ee4661","#229dce","#13ae83","#ffbd28"];
 export const fruit=["🤡","🦆","🍎","TMWB"];
-export const fortunes=["A brass bell will call you home.","Look for a friend in the front row.","A small detour brings a great story.","The moon has saved you a seat.","Trust the rhythm of the lights.","A red ribbon marks tomorrow’s luck.","Your next good idea arrives on wheels.","The brightest star is in your pocket."];
+// Madame Opaline's 40 cards. Each card carries its own win (fortuneWins, same order): one card in 40 is the 40-ticket jackpot.
+export const fortunes=["A brass bell will call you home.","Look for a friend in the front row.","A small detour brings a great story.","The moon has saved you a seat.","Trust the rhythm of the lights.","A red ribbon marks tomorrow’s luck.","Your next good idea arrives on wheels.","The brightest star is in your pocket.","A stranger’s laugh will lift your week.","What you lost will turn up in a coat pocket.","Ride the tallest ride before you leave.","Your patience is about to pay in full.","A letter with good news is on its way.","Say yes to the next small adventure.","The calliope plays your song tonight.","Someone near you is proud of you.","Share your popcorn and luck will follow.","A door you thought was closed is open.","The ferris wheel sees farther than you think.","Fortune favours the steady hand.","A happy accident is waiting for you.","Your lucky number is closer than it looks.","Keep the ticket stub; it means more later.","A bold move this week will be remembered.","Tonight the stars are leaning your way.","Laughter will open the gate you need.","You will win a prize you did not expect.","The crystal shows a full pocket of tickets!","A quiet morning brings a loud success.","Follow the music to find your friends.","An old song will bring back a good memory.","You are luckier than you were yesterday.","A golden coin hides in plain sight.","The next game you play will remember you.","Your kindness comes back to you doubled.","Cotton candy days are just ahead.","A spin of the wheel will change your mood.","The clouds part; the road ahead is clear.","Madame Opaline smiles on you tonight.","Mind the mirrors; not every path is real."];
+export const fortuneWins=[0,1,0,2,0,1,0,6,0,1,0,2,0,1,0,0,1,0,2,4,0,1,0,0,2,0,1,40,0,1,0,2,0,1,2,0,1,0,1,0];
 export const toys=Array.from({length:15},(_,i)=>({x:120+i%5*130+Math.sin(i*7)*31,y:168+Math.floor(i/5)*118+Math.cos(i*3)*20,value:[4,8,15,4,8][i%5]}));
 export const drumStops=[0,2,5,0,1,10,2,0,3,25,0,4];
 export const topGames={
  pegdrop:["Big Top Drop",5,"8 · 0 · 3 · 6 · 0 · 18 · 0 · 6 · 3 · 0 · 8","Slide across the top and release to drop"],
- striker:["High Striker",5,"0–49 Weakling 0  •  50+ 2  •  80+ 6  •  97+ Champion 15","Swing at the peak • best of 3 pays"],
+ striker:["High Striker",5,"0–49 Weakling 0  •  50+ 1  •  80+ 5  •  95+ Champion 15","Stop the power bar in the gold • best of 3 pays"],
  wheel:["Big Wheel",5,"Red 11/24 → 9   Blue 7/24 → 15   Jade 4/24 → 26   Gold 2/24 → 52","Pick a color below • drag down to spin"],
  crane:["Claw Crane",4,"Blue 4 · Pink 8 · Gold 15 · Miss or slip 0","Drag or use arrows • tap DROP within 15s"],
- oracle:["Fortune Teller",2,"Ordinary 80% → 0 · Silver 18% → 6 · Gold 2% → 35","Touch the crystal to read your fortune"],
+ oracle:["Fortune Teller",2,"40 fortune cards · win 0–40 tickets · 20 of 40 cards pay · 1 jackpot card pays 40","Touch the crystal to read your fortune"],
  horses:["Horse Derby",5,"#1 40% → 11   #2 25% → 18   #3 20% → 22   #4 10% → 45   #5 5% → 90","Choose your horse before the bell"],
  chase:["Cyclone",4,"Center 20–60 · ±1 lamp 8 · ±2 lamps 3 · Other 0","Stop on the star • pot grows by 1 per miss"],
  reels:["Lucky Reels",4,"Any pair 3 · Triples 14 / 20 / 30 / 60 · Other 0","Pull the lever • center line pays once"],
@@ -21,8 +23,22 @@ export const topGames={
 };
 export const MACHINES=Object.fromEntries(Object.entries(topGames).map(([id,[title,stake,sign,hint]])=>[id,{title,stake,sign,hint}]));
 export const phase=(t,n)=>n-Math.abs((t%(2*n))-n);
-export const power=t=>Math.round(phase(t/9,100));
-export const lamp=t=>(Math.floor(t/67)+8)%32;
+// The striker's power bar fills and drains once every STRIKE_MS; the gold Champion band (95+) is about 44 ms of it.
+export const STRIKE_MS=800;
+export const power=t=>Math.round(phase(t/(STRIKE_MS/200),100));
+// Cyclone: each round (its wallet serial) moves the star and slightly changes the chase, so a memorised stop time
+// misses. The speed swells and eases by up to 16% on two slow waves, the base pace varies 6%, and the light
+// starts 12-19 lamps from the star. Without a serial it is the plain chase (star at slot 0, 67 ms a lamp).
+const mixed=(n,k)=>{let h=Math.imul((n|0)+Math.imul(k,0x9e3779b9)|0,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return((h^h>>>16)>>>0)/4294967296};
+export const chaseStar=serial=>serial?Math.floor(mixed(serial,1)*32):0;
+export function lamp(t,serial){
+ if(!serial)return(Math.floor(t/67)+8)%32;
+ const r=(1+.12*(mixed(serial,2)-.5))/67,w1=2*Math.PI/(1500+700*mixed(serial,3)),w2=2*Math.PI/(620+260*mixed(serial,4)),p1=6.283*mixed(serial,5),p2=6.283*mixed(serial,6);
+ const x=t*r+.1*r/w1*(Math.sin(w1*t+p1)-Math.sin(p1))+.06*r/w2*(Math.sin(w2*t+p2)-Math.sin(p2));
+ return(Math.floor(x)+chaseStar(serial)+12+Math.floor(mixed(serial,7)*8))%32;
+}
+// lamps between slot s and the star (0 = on the star)
+export const fromStar=(s,serial)=>{const d=(s-chaseStar(serial)+32)%32;return Math.min(d,32-d)};
 export const blockX=(t,row)=>phase(Math.floor(t/(240-row*16))+(row%2)*6,6);
 export function stack(times){
  let left=0,right=9;
@@ -67,8 +83,8 @@ export function resolveGame(id,input,random,pot=20){
     return result(active.filter(b=>b===winner).length*[11,18,22,45,90][winner],{winner,seats:active.length});
  }
  case "oracle":{
-    const n=roll(100);
-    return result(n<80?0:n<98?6:35,{card:roll(fortunes.length)});
+    const card=roll(fortunes.length);
+    return result(fortuneWins[card],{card});
  }
  case "punch":{
     if(!valid(k,20))break;
@@ -89,12 +105,12 @@ export function resolveGame(id,input,random,pot=20){
  case "chase":case "blocks":case "striker":{
     if(!Array.isArray(t)||!t.length||t.length>10||!t.every(v=>valid(v,60001)))break;
     if(id==="chase"&&t.length===1){
-       const s=lamp(t[0]),d=Math.min(s,32-s);
-       return result([pot,8,3][d]||0,{slot:s,jackpot:d===0});
+       const s=lamp(t[0],input.serial),d=fromStar(s,input.serial);
+       return result([pot,8,3][d]||0,{slot:s,star:chaseStar(input.serial),jackpot:d===0});
     }
     if(id==="striker"&&t.length===3){
        const best=Math.max(...t.map(power));
-       return result(best>=97?15:best>=80?6:best>=50?2:0,{best});
+       return result(best>=95?15:best>=80?5:best>=50?1:0,{best});
     }
     if(id==="blocks"){
        const rows=stack(t),lost=rows.findIndex(r=>r.right<=r.left);
