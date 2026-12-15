@@ -22,6 +22,7 @@ import { BOOTHS as DRESS, dressBooth } from "./midway-dress.js";
 import { COUNTER, COUNTER_BY_ID, cannotBuy } from "./prizes.mjs";
 import { artUrl } from "./prize-art.mjs";
 import { batchStatic } from "./static-batch.js";
+import { instanceRenders } from "./instance-draw.js";
 
 export const PRIZE_SITE = Object.freeze({ x: -45.5, z: 49.8, yaw: 90 });
 // Keep in step with build.py.
@@ -333,6 +334,11 @@ export function mountPrizeCounter(app, world, group, solid, finish, audio, fetch
         }
 
         batchStatic(app, "Prize Counter stock", [...stock.children]);
+        // Prizes with a glass or clear part (mixtapes, kaleidoscopes, lava lamps, snow globes) can't merge, so
+        // each copy drew every part on its own, over 500 draws. They are repeats of a few models: draw each
+        // part of all copies at once. The stock never moves, so the copies are written once, not every frame.
+        instanceRenders(app, "Prize Counter stock", stock,
+            stock.find(e => e.render?.enabled && e.render.meshInstances.length > 0)).destroy();
         heroSet = heroes.children.slice();
         batchStatic(app, "Prize Counter heroes", heroSet);
         heroParts = heroes.children.filter(e => !heroSet.includes(e));
