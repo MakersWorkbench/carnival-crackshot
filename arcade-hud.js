@@ -29,6 +29,7 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}
  #win{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;width:max-content;max-width:90vw;text-align:center;
    font:400 clamp(34px,8vh,84px)/1 Sancreek,Georgia,serif;color:#ffe27a;text-shadow:0 0 18px #ff8a00,0 4px 0 #6b1d0e;transition:transform .35s cubic-bezier(.2,1.6,.4,1),opacity .25s}
  #win.show{transform:translate(-50%,-50%) scale(1);opacity:1}
+ #win.prize{color:#fff;text-shadow:0 2px 2px #170b25,0 0 8px #170b25,0 0 18px #170b25}
  #win.lose{color:#c9bfd6;text-shadow:0 3px 0 #2a1a35}
  #power{position:absolute;left:50%;bottom:calc(clamp(14px,4vh,36px) + 64px);transform:translateX(-50%);width:min(380px,64vw);text-align:center;font:600 13px system-ui,sans-serif;text-shadow:0 1px 2px #100b0a;pointer-events:none}
  #power .track{position:relative;height:16px;margin-top:4px;border-radius:9px;box-shadow:0 0 0 2px #231817,0 0 0 3px #d9a64e,0 4px 12px #0009;overflow:hidden;
@@ -109,11 +110,11 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}
         get hidden() { return host.hidden; },
         canvasPoint(e, canvas) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; },
         // A big word over the machine: "+18!" or "So close…". Clears itself.
-        banner(text, lose) {
+        banner(text, lose, prize = null) {
             clearTimeout(winTimer);
-            win.textContent = text; win.className = lose ? "lose" : "";
+            win.textContent = text; win.className = lose ? "lose" : prize ? "prize" : "";
             requestAnimationFrame(() => win.classList.add("show"));
-            winTimer = setTimeout(() => win.classList.remove("show"), lose ? 1500 : 2300);
+            winTimer = setTimeout(() => win.classList.remove("show"), lose ? 1500 : prize ? 4000 : 2300);
         },
         destroy() { clearTimeout(winTimer); host.remove(); }
     };

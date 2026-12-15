@@ -35,7 +35,7 @@ const createScoreboard=import.meta.env.VITE_RELEASE_PREVIEW==="1"?createOgScoreb
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
 import { BOOTHS, STUFFIE_BY_ID, prizeRules } from "./prizes.mjs";
 import { lockerTabs } from "./locker.js";
-import { mountHallBoard, hallX, hallZ, hallW } from "./hall-board.js";
+import { mountHallBoard, hallFenceX, hallZ, hallW } from "./hall-board.js";
 import {mountTop,clearGrove} from "./big-top.js";
 import { mountCoinPusher } from "./coin-pusher.js";
 import { mountPrizeCounter } from "./prize-counter.js";
@@ -456,7 +456,8 @@ export function mountBooth(app,controller) {
     for(const [x,y,z,range,intensity] of [[0,3.05,63.8,6,2],[30.2,4.3,32.32,9,2.25],[30.2,4.2,41.42,8,1.65],[-36,4.8,50.3,11,1.5],[-18,4.8,50.3,11,1.5],[0,4.8,50.3,11,1.5],[18,4.8,50.3,11,1.5],[6.5,4.7,17.2,7.5,1.5],[-7.10,4.7,17.2,7.5,1.5],
         ...[-11.2,-6.9,-2.7,2.2,6.6,10.7].map(x=>[x,3.25,14.55,6.2,1.66]),
         ...[-34,-30.2,-25.05,-19.9,-15.9].map(x=>[x,3.25,44,6.35,1.78]),
-        [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25]]) {
+        [-33,5.6,10.75,10,1.25],[-21,5.6,10.75,10,1.25],[-9,5.6,10.75,10,1.1],[9,5.6,10.75,10,1.1],[21,5.6,10.75,10,1.25],[33,5.6,10.75,10,1.25],
+        ...[-39,-27,-15,-3,9,21,33].map(x=>[x,5.6,50.15,10,1.25])]) {
         const lantern=group(world,"Midway practical "+x+" "+z);
         lantern.setLocalPosition(x,y,z);
         lantern.addComponent("light",{type:"omni",color:new Color(1,.84,.63),range,intensity});
@@ -671,7 +672,7 @@ export function mountBooth(app,controller) {
     rings.push(...fourth,football,...prizeDarts,...[backroad,bombs].filter(Boolean),...fairGames);
     const dunk=mountDunk(app,world,group,solid,finish,fetchModel,audio);
     rings.push(dunk);
-    const nearRing=()=>player.z<6.3 && Math.abs(player.x-dunk.x)<5.75?dunk:rings.find(b=>b!==dunk && (fourth.includes(b)?player.z>53.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<47.1 : player.z>11 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
+    const nearRing=()=>player.z<5.4 && Math.abs(player.x-dunk.x)<5.75?dunk:rings.find(b=>b!==dunk && (fourth.includes(b)?player.z>56.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<43.7 : player.z>16 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -1251,11 +1252,12 @@ export function mountBooth(app,controller) {
         (...points)=>critterSelected||atWheel()?null:paperSweep(...points));
     // Critter Crack Shot holds the north row's west end, so anything north of the avenue's middle and west of
     // halfway to Sky Pop picks it. Basket Case sits in a south-row bay like the ring booths.
-    const nearCritters=()=>player.z<10.5 && player.x<(critterX+dartX)/2;
-    const nearBarn=()=>player.z>11 && player.z<18.1 && Math.abs(player.x-basketX)<4.7;
+    const nearCritters=()=>player.z<5.4 && player.x<(critterX+dartX)/2;
+    const nearBarn=()=>player.z>16 && player.z<18.1 && Math.abs(player.x-basketX)<4.7;
+    const nearFrontBooth=()=>player.z<5.4 && [dartX,derbyX,mallardX,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);
     const atWheel=()=>basketSelected&&basket===backroad;
     const selectedGun=()=>atWheel()?backroad:critterSelected?critters:paper;
-    const nearHall=()=>Math.abs(player.x-hallX)<6.5 && Math.abs(player.z-hallZ)<5.5;
+    const nearHall=()=>player.x<=hallFenceX && player.x>=38 && Math.abs(player.z-hallZ)<2.4;
     // The board on the midway is redrawn from the shared tables now and then, and after every round.
     let hallAt=-Infinity;
     function refreshHall(){hallAt=performance.now();scores.fetchBoard(true).then(board=>hall.update(board,scores.online));}
@@ -1275,9 +1277,9 @@ export function mountBooth(app,controller) {
         if(ready && !atCounter && !approaching && pavilion.near(player)){audio.unlock();keys.clear();pavilion.enter();return;}
         if(ready && !atCounter && !approaching && pusher.near(player)) {audio.unlock();pusher.enter();return;}
         if(ready && !atCounter && !approaching && prizeCounter.near(player)) {audio.unlock();prizeCounter.enter();return;}
-        if(!atCounter && player.z>=18.1 && !nearRing())return;
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
+        if(!atCounter && !nearRing() && !nearBarn() && !nearCritters() && !nearFrontBooth()) return;
         if(!ready || (chooseDerby && !derby.ready) || approaching || (paperSelected && paper.phase==="returning") || (basketSelected && basket.inspecting) || isPlaying() || (choosePaper && !paper.ready)) return;
         audio.unlock();
         dragging=false;
@@ -1526,11 +1528,12 @@ export function mountBooth(app,controller) {
     const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[mallardX-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62],
         [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallX-.6,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
     let eyeLift=0;
     function collideWalker(p) {
-        p.x=Math.max(-45,Math.min(p.z>=43.72&&p.z<=55.88||p.x>38.5?71.1:38,p.x));
-        p.z=p.x>38?Math.max(41.9,Math.min(58,p.z)):Math.max(-9,Math.min(58.4,p.z));   // far edge moved out 4.8 m on 2026-12-09 (WALK_FAR)
+        const hallApproach = Math.abs(p.z-hallZ)<hallW/2;
+        p.x=Math.max(-45,Math.min(hallApproach?hallFenceX:p.z>=43.72&&p.z<=55.88||p.x>38.5&&p.z>=41.9?71.1:38,p.x));
+        p.z=p.x>38&&!hallApproach?Math.max(41.9,Math.min(58,p.z)):Math.max(-9,Math.min(58.4,p.z));   // far edge moved out 4.8 m on 2026-12-09 (WALK_FAR)
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
             if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}
@@ -1739,7 +1742,7 @@ export function mountBooth(app,controller) {
         reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing||pavilion.active||pusher.active||prizeCounter.active;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
-        const nearBooth=nearCritters() || nearRing() || nearBarn() || player.z<5.3 && [dartX,derbyX,mallardX,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);  // bar fronts sit at z 3.9
+        const nearBooth=nearCritters() || nearRing() || nearBarn() || nearFrontBooth();
         const showTop=ready&&!atCounter&&!approaching&&!briefing&&pavilion.near(player);
         const showPusherUp=showTop||ready && !atCounter && !approaching && !briefing && pusher.near(player);
         const showPrizeUp=ready && !atCounter && !approaching && !briefing && !showPusherUp && prizeCounter.near(player);
@@ -1767,7 +1770,7 @@ export function mountBooth(app,controller) {
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
-            player.z>=18.1&&!nearRing()&&!nearHall()?"WASD to walk · Step closer to a booth to play":
+            !showWalkup&&!atCounter?"WASD to walk · Step closer to a booth to play":
             (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<(derbyX+mallardX)/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.

@@ -200,7 +200,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         p.phase = "result"; p.shown = p.after ?? balance(); p.flash = 2.6;
         if (p.out.prize !== undefined) {
             // a claw machine pays in plush, not tickets
-            if (p.out.prize) { sound("winBig"); if (!p.site.rig.quiet) hud.banner("Won the " + p.out.prizeName + "!"); }
+            if (p.out.prize) { sound("winBig"); if (!p.site.rig.quiet) hud.banner("Congratulations! You Won A " + p.out.prizeName + "!", false, p.out.prize); }
             else { sound("lose"); if (!p.site.rig.quiet) hud.banner(p.out.slip ? "It slipped…" : "So close…", true); }
         } else if (n > 0) {
             sound(n >= 14 ? "winBig" : "winSmall");

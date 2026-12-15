@@ -10,9 +10,8 @@ export const fortunes=["A brass bell will call you home.","Look for a friend in 
 export const fortuneWins=[0,1,0,2,0,1,0,6,0,1,0,2,0,1,0,0,1,0,2,4,0,1,0,0,2,0,1,40,0,1,0,2,0,1,2,0,1,0,1,0,0,1,0,10,0,2,1,0,1,0,0,4,0,1,2,0,0,1,0,6,0,1,0,10,0,1,0,2,1,0,40,1,0,4,0,0,0,1,2,1,0,6,0,0,1,0,2,0,0,1,0,2,1,0,1,1,0,1,0,0];
 // The old painted crane panel's toys (big-top-art.js, big-top-motion.js); the claw machines themselves use clawSlots.
 export const toys=Array.from({length:15},(_,i)=>({x:120+i%5*130+Math.sin(i*7)*31,y:168+Math.floor(i/5)*118+Math.cos(i*3)*20,value:[4,8,15,4,8][i%5]}));
-// Claw machine: twelve plush sit on the heap in field units (x 0..799, y 0..519; Assets/Ticket Arcade/build_crane.py
-// places them the same way). k picks which of the machine's five plush (prizes.mjs CLAW_MACHINES) sits there.
-export const clawSlots=Array.from({length:12},(_,i)=>({x:105+(i%4)*170+Math.sin(i*5.3)*18,y:120+Math.floor(i/4)*150+Math.cos(i*2.1)*16,k:(i*3)%5}));
+// The visible, playable top layer of each claw machine, in field units.
+export const clawSlots=Array.from({length:24},(_,i)=>({x:75+(i%6)*125+Math.sin(i*5.3)*10,y:70+Math.floor(i/6)*120+Math.cos(i*2.1)*10,k:(i*3)%5}));
 // a field unit in metres across (x) and front to back (y), and how far from a plush's middle the claw can still close on it
 export const CLAW_FIELD=[.0015,.00122],CLAW_REACH=.075;
 export const drumStops=[0,2,5,0,1,10,2,0,3,25,0,4];

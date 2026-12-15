@@ -15,11 +15,21 @@ const NORTH = [[-30.05,.9],[-18.1,.9],[-6.0,.3],[5.95,.3],[18.0,2.2],[29.9,2.2]]
 const SOUTH = [[-36.25,19.25],[-24.1,19.25],[-11.6,20.1],[-2.9,19.3],[2.3,19.3],[10.7,19.3],[24.15,19.25],[36.25,19.25]];
 const [N,S] = [NORTH,SOUTH];
 // West to east. The one south-to-south link is a short garland over the carousel walk.
-const LINKS = [[S[0],N[0]],[N[0],S[1]],[S[1],N[1]],[N[1],S[2]],[S[2],N[2]],[N[2],S[3]],[S[3],S[4]],
+const firstLinks = [[S[0],N[0]],[N[0],S[1]],[S[1],N[1]],[N[1],S[2]],[S[2],N[2]],[N[2],S[3]],[S[3],S[4]],
     [S[4],N[3]],[N[3],S[5]],[S[5],N[4]],[N[4],S[6]],[S[6],N[5]],[N[5],S[7]]];
-export const festoonMasts = [...NORTH,...SOUTH];
+// Midway 2: each row has different booth centres. Anchor in the gaps at the booth line,
+// behind the walk-up area; keep the central passage between the two midways open.
+const secondNorth = [-35.35,-25.05,-14.75,-4.5,14.075,24.875,35.5].map(x=>[x,41.5]);
+// On Point is a double-width booth (about x 6.6..26.9), not a single booth centred at 16.75.
+const secondSouth = [-34.75,-24.45,-14.15,-3.85,6.5,27.0,37].map(x=>[x,58.65]);
+const frogSide = [3.5,41.5];
+const secondLinks = secondNorth.flatMap((p,i)=>i<secondNorth.length-1?[[p,secondSouth[i]],[secondSouth[i],secondNorth[i+1]]]:[[p,secondSouth[i]]]);
+// Add the crossing at Frog Bog's passage-side edge and connect it to the opposite row.
+secondLinks.splice(7, 2, [secondSouth[3],frogSide],[frogSide,secondSouth[4]],[secondSouth[4],secondNorth[4]]);
+const LINKS = [...firstLinks.map(([a,b])=>[a,b,(a[1]<10)!==(b[1]<10)]),...secondLinks.map(([a,b])=>[a,b,true])];
+export const festoonMasts = [...NORTH,...SOUTH,...secondNorth,...secondSouth,frogSide];
 // Mid-avenue crossing points, for the warm glow lights under the strings.
-export const festoonCrossings = LINKS.filter(([a,b])=>a[1]<10!==b[1]<10).map(([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2]);
+export const festoonCrossings = LINKS.filter(([, ,cross])=>cross).map(([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2]);
 
 const LAMP_TOP = MAST_H-.35, BUNT_TOP = MAST_H-1.05;
 const catenary=(p,q,sag)=>t=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t-sag*4*t*(1-t),p[2]+(q[2]-p[2])*t];
@@ -27,8 +37,8 @@ const spans=(p,q,spacing)=>Math.max(2,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])
 /** Every lamp on the strings: { x, y, z } at the centre of the glass, for the BB gun (midway-toys.js). Same sums as geometry(). */
 export function festoonBulbs() {
     const out = [];
-    for(const [a,b] of LINKS){
-        const cross=a[1]<10!==b[1]<10, p=[a[0],LAMP_TOP,a[1]], q=[b[0],LAMP_TOP,b[1]], pt=catenary(p,q,cross?1.25:.35), n=spans(p,q,.44);
+    for(const [a,b,cross] of LINKS){
+        const p=[a[0],LAMP_TOP,a[1]], q=[b[0],LAMP_TOP,b[1]], pt=catenary(p,q,cross?1.25:.35), n=spans(p,q,.44);
         for(let i=1;i<n;i++){const c=pt(i/n);out.push({x:c[0],y:c[1]-.15,z:c[2]});}
     }
     return out;
@@ -89,7 +99,9 @@ function geometry() {
     const flagColours=["red","tealPaint","mustard","cream"];
     festoonMasts.forEach(([x,z],k)=>{
         rod("wood",[x,0,z],[x,MAST_H,z],.13,.085,10);
-        box("iron",x,.16,z,.4,.32,.4);
+        // Midway 2's booth gaps are narrower than Midway 1's prize-case spaces.
+        const footing = z > 40 ? .26 : .4;
+        box("iron",x,.16,z,footing,.32,footing);
         for(const y of [MAST_H-2.62,MAST_H-.48]) rod("gold",[x,y,z],[x,y+.08,z],.11,.11,10);
         egg("gold",x,MAST_H+.08,z,.11);
         rod("patina",[x,MAST_H+.15,z],[x,MAST_H+.95,z],.02,.02,6);
@@ -97,8 +109,7 @@ function geometry() {
         face(flagColours[k%4],[[x,H+.93,z],[x+.7,H+.82,z],[x+.45,H+.72,z],[x+.7,H+.6,z],[x,H+.55,z]]);
     });
     const pennantColours=["red","cream","tealPaint","mustard","plum","cream"];
-    for(const [a,b] of LINKS){
-        const cross=a[1]<10!==b[1]<10;
+    for(const [a,b,cross] of LINKS){
         // Lamps: anchored just under the finials, a deep swag across the walk, a shallow one along the row.
         {const p=[a[0],LAMP_TOP,a[1]],q=[b[0],LAMP_TOP,b[1]],pt=catenary(p,q,cross?1.25:.35),n=spans(p,q,.44);
             for(let i=0;i<n;i++) rod("iron",pt(i/n),pt((i+1)/n),.016,.016,5);

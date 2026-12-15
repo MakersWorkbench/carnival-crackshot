@@ -12,7 +12,7 @@ import { Quat, Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-crane.glb?url";
 import { clawSlots, CLAW_FIELD, CLAW_REACH } from "./big-top.mjs";
 import { CLAW_MACHINES } from "./prizes.mjs";
-import { artSvg } from "./prize-art.mjs";
+import { pic, drawPic } from "./arcade-pics.js";
 import { lettering, star } from "./big-top-print.js";
 
 const FLOOR = 1.35, FX0 = -.62, FS = CLAW_FIELD[0], FZ0 = -.38, FZS = CLAW_FIELD[1];
@@ -66,34 +66,6 @@ function sway(s, ax, az, dL, cx, cz) {
     [s.tz, s.wz] = stop(s.tz, s.wz, WALL_Z[0] - cz, WALL_Z[1] - cz);
 }
 const tilt = (s, q) => q.setFromEulerAngles(-s.tz * DEG, 0, s.tx * DEG);
-
-// ---- the plush pictures (prize-art.mjs), drawn onto the machine's signs once they load
-const pics = new Map(), waits = new Map();
-function pic(id, then) {
-    if (pics.has(id)) return pics.get(id);
-    if (then) { if (!waits.has(id)) waits.set(id, []); waits.get(id).push(then); }
-    if (typeof Image === "undefined" || waits.get(id)?.started) return null;
-    waits.get(id) && (waits.get(id).started = true);
-    const svg = artSvg(id);
-    if (!svg) return null;
-    const img = new Image();
-    img.onload = () => {
-        try {
-            // a browser that taints a canvas with an SVG picture would break the sign's upload: test on a scrap canvas first
-            const c = document.createElement("canvas"); c.width = c.height = 2;
-            const g = c.getContext("2d"); g.drawImage(img, 0, 0, 2, 2); g.getImageData(0, 0, 1, 1);
-            pics.set(id, img);
-            for (const f of waits.get(id) || []) f();
-        } catch { /* the signs go without this picture */ }
-    };
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.replace("<svg ", '<svg width="256" height="256" '));
-    return null;
-}
-function drawPic(g, id, x, y, size) {
-    const img = pics.get(id);
-    if (img) g.drawImage(img, x - size / 2, y - size / 2, size, size);
-    else star(g, x, y, size * .2, "#ffffff33");
-}
 
 // ---- painted art
 function sky(g, w, h, a = "#2b1458", b = "#6a1840") {
@@ -246,7 +218,8 @@ function rigCrane(ctx) {
     const node = n => ctx.node(n);
     const gantry = node("Gantry"), carriage = node("Carriage"), cable = node("Cable"), coil = node("Coil"), claw = node("Claw");
     const prongs = [0, 1, 2].map(k => node("Prong " + k)), stick = node("Stick"), button = node("Drop Button"), door = node("Prize Door");
-    const frame = gantry.parent;
+    const frame = gantry.parent, bed = node("Bed");
+    if (bed) bed.enabled = false;
     const home = e => ({p: e.getLocalPosition().clone(), q: e.getLocalRotation().clone()});
     const gH = home(gantry), cH = home(carriage), cabH = home(cable), coilH = home(coil), stickH = home(stick), btnH = home(button), doorH = home(door);
     const prongH = prongs.map(home);
@@ -264,6 +237,17 @@ function rigCrane(ctx) {
         if (e) { e.name = "Plush " + plush.kind + " " + i; frame.addChild(e); e.setLocalPosition(p); e.setLocalRotation(rot); e.enabled = true; }
         return {e, i, plush, home: p, rot, state: "home", p: p.clone(), v: 0, t: 0, spin: 0};
     }).filter(p => p.e);
+    // A lower layer of the same prize models fills the pile beneath the playable top layer.
+    const lower = clawSlots.map((o, i) => {
+        const tpl = node("Plush " + machine.prizes[(o.k + 2) % machine.prizes.length].kind);
+        if (!tpl) return null;
+        const x = clamp(FX0 + o.x * FS + (i % 2 ? .045 : -.045), FX0, XMAX);
+        const z = clamp(FZ0 + o.y * FZS + .035, ZMIN, ZMAX);
+        const e = tpl.clone(); frame.addChild(e); e.enabled = true;
+        e.setLocalPosition(x, Math.max(FLOOR, heap(x, z) - .15), z);
+        e.setLocalEulerAngles(0, (i * 71) % 360, (i % 3 - 1) * 18);
+        return e;
+    }).filter(Boolean);
     for (const p of machine.prizes) pic(p.id, () => { for (const n of ["Art sign", "Art backdrop"]) try { ctx.repaint(n); } catch { /* keeps the last good paint */ } });
 
     // the gantry: where it is (cx, cz) and how fast it goes; the claw's height, its grip and its swing on the cable
@@ -271,7 +255,8 @@ function rigCrane(ctx) {
     const sw = {tx: 0, wx: 0, tz: 0, wz: 0, y: HUB};
     let mode = "rest", modeT = 0, secs = AIM_TIME, lastSec = -1, goal = null, hum = 0;
     let bottom = HUB, aimToy = -1, landX = 0, landZ = 0, out = null, holding = null, slipAt = 1, liftFrom = HUB, show = null, press = 1, kick = 0, kickV = 0;
-    let lastTimer = "";
+    let lastTimer = "", trophy = null;
+    const clearTrophy = () => { if (trophy) { trophy.destroy(); trophy = null; } };
     const R = new Quat(), tmpQ = new Quat(), tmpV = new Vec3(), tmpW = new Vec3();
     const paint = (secsShown, line, tone) => {
         const key = secsShown + line + tone;
@@ -282,7 +267,7 @@ function rigCrane(ctx) {
     // A point on the swinging claw, dy below the cable's top, in the gantry's parent space.
     function hang(dy, out, q = R) {
         out.set(0, dy, 0); q.transformVector(out, out);
-        return out.add3(cx, CB, cz);
+        return out.set(out.x + cx, out.y + CB, out.z + cz);
     }
     function place(prize) {
         const w = frame.getWorldTransform().transformPoint(prize.p, tmpW);
@@ -332,7 +317,7 @@ function rigCrane(ctx) {
     const idle = () => paint(null, "INSERT " + STAKE + " · PRESS PLAY", "idle");
 
     return {
-        movers: [gantry, stick, button, door, ...templates, ...prizes.map(p => p.e)],
+        movers: [gantry, stick, button, door, ...(bed ? [bed] : []), ...templates, ...lower, ...prizes.map(p => p.e)],
         light: [0, 2.6, 1.5],
         action: "DROP!",
         camera(aspect) {
@@ -343,6 +328,7 @@ function rigCrane(ctx) {
         },
         enter: idle,
         start() {
+            clearTrophy();
             for (const p of prizes) if (p.state !== "home") park(p);
             holding = null; out = null; show = null; secs = AIM_TIME; lastSec = -1; set("aim");
             ctx.sound("roundStart"); ctx.sound("clawWinch", {up: true, dur: .25, vel: .4});
@@ -378,9 +364,17 @@ function rigCrane(ctx) {
         done: () => mode === "rest" && !!out,
         celebrate(n, o) {
             show = {t: 0, won: !!o?.prize};
-            if (o?.prize) for (const p of prizes) if (p.state === "gone") { p.state = "spawn"; p.t = -1.6; }
+            if (o?.prize) for (const p of prizes) if (p.state === "gone") {
+                const camera = ctx.camera();
+                if (camera) {
+                    clearTrophy(); trophy = p.e.clone(); camera.addChild(trophy); trophy.enabled = true;
+                    trophy.setLocalPosition(0, -.18, -.9); trophy.setLocalEulerAngles(0, 0, 0); trophy.setLocalScale(1.6, 1.6, 1.6);
+                }
+                p.state = "spawn"; p.t = -1.6;
+            }
         },
         leave() {
+            clearTrophy();
             goal = null;
             // the round ended before the claw got a reply (walked off, or the ticket desk failed): bring it home
             if (mode === "aim" || (!out && (mode === "drop" || mode === "close"))) { set("return"); gripTo = 0; out = null; }
@@ -500,7 +494,7 @@ function rigCrane(ctx) {
                 if (p.state === "held") {
                     hang(clawY - CB - GRIP, p.p);
                     const k = mode === "lift" ? 1 - Math.min(1, modeT / .6) : 0;     // the plush settles into the claw's middle
-                    if (k > 0) p.p.add3(p.off.x * k, 0, p.off.z * k);
+                    if (k > 0) p.p.set(p.p.x + p.off.x * k, p.p.y, p.p.z + p.off.z * k);
                     place(p);
                 } else if (p.state === "fall") {
                     p.v += G * dt; p.p.y -= p.v * dt;
@@ -547,7 +541,7 @@ function rigCrane(ctx) {
                 show.t += dt;
                 if (show.won) paint(null, (out?.prizeName || "a plush").toUpperCase() + "!", "win");
                 else paint(null, out?.slip ? "SO CLOSE! IT SLIPPED" : "MISSED · TRY AGAIN", "lose");
-                if (show.t > 3.4) { show = null; paint(null, "PLAY AGAIN · " + STAKE + " TICKETS", "idle"); }
+                if (show.t > 4) { show = null; clearTrophy(); paint(null, "PLAY AGAIN · " + STAKE + " TICKETS", "idle"); }
             }
 
             // ---- bulbs: a lazy chase at rest, a quick one while aiming, a march while the claw works, a strobe for a win

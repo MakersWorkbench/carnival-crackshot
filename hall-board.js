@@ -5,8 +5,8 @@
 import { ADDRESS_CLAMP_TO_EDGE, Color, Texture, StandardMaterial } from "playcanvas";
 import { boardPanels } from "./scorecard.js";
 
-// Centred on the walkway (the avenue runs down z 10.75), just inside the east arch.
-export const hallX = 36.8, hallZ = 10.75, hallW = 6.4;
+// The east arch's fence is at x 40.7; the board sits behind it, facing the avenue.
+export const hallFenceX = 40.7, hallX = 43.024, hallZ = 10.75, hallW = 6.4;
 const hallH = 4.4, hallY = 1.05 + hallH / 2;
 const W = 2048, H = Math.round(W * hallH / hallW);
 
