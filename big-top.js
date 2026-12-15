@@ -1,7 +1,7 @@
 import {Kit} from "./darts-pub.js";
 import {inks,printSet,star} from "./big-top-print.js";
 import {mechanism} from "./big-top-motion.js";
-import {Color,Entity,LIGHTTYPE_OMNI,Texture,VertexIterator} from "playcanvas";
+import {Color,Entity,Texture,VertexIterator} from "playcanvas";
 import {batchStatic} from "./static-batch.js";
 import {MACHINES,colors} from "./big-top.mjs";
 import {paint} from "./big-top-art.js";
@@ -136,7 +136,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  const shade=mat("Lamp shade","#2f5c3a",.05),glow=mat("Work lamp bulb","#fff3d2",2.4);
  const work=(x,y,z,range,intensity,fixture=true)=>{
     const e=new Entity("Tent work light");e.setPosition(x,y,z);
-    e.addComponent("light",{type:LIGHTTYPE_OMNI,color:new Color(1,.88,.7),intensity,range,castShadows:false});
+    e.addComponent("light",{type:"omni",color:new Color(1,.88,.7),intensity,range,castShadows:false});
     root.addChild(e);
     if(!fixture)return;
     const roof=7.32-.321*Math.abs(z-center);

@@ -15,7 +15,7 @@
 //   shared art is painted once for every copy; own art gets one canvas per copy (displays, flashing bins)
 //   make(ctx) returns the rig: {camera(aspect), update(dt, time, active), start(), act(), choose(i), pointer(type, ray),
 //   key(code), result(outcome), done(), say(), action, choices(), leave()}
-import { Asset, BLEND_NORMAL, Color, CULLFACE_NONE, Entity, LIGHTTYPE_OMNI, Mat4, StandardMaterial, Texture, Vec3 } from "playcanvas";
+import { Asset, BLEND_NORMAL, Color, CULLFACE_NONE, Entity, Mat4, StandardMaterial, Texture, Vec3 } from "playcanvas";
 import { MACHINES } from "./big-top.mjs";
 import { arcadeHud } from "./arcade-hud.js";
 import { batchStatic } from "./static-batch.js";
@@ -54,7 +54,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         root.addChild(node);
         for (const [x, y, z, intensity, range, colour = [1, .92, .8]] of rigs[p.id].glow || []) {
             const g = new Entity("Built-in lamp");
-            g.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Color(...colour), intensity, range, castShadows: false});
+            g.addComponent("light", {type: "omni", color: new Color(...colour), intensity, range, castShadows: false});
             g.setLocalPosition(x, y, z); node.addChild(g);
         }
         return {...p, k: (copies[p.id] = (copies[p.id] ?? -1) + 1), def: rigs[p.id], node, rig: null};
@@ -143,7 +143,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     // ---- the round ----
     let play = null, nearSite = null, time = 0;
     const lamp = new Entity("Arcade machine light");
-    lamp.addComponent("light", {type: LIGHTTYPE_OMNI, color: new Color(1, .9, .75), intensity: 1.35, range: 5.5, castShadows: false});
+    lamp.addComponent("light", {type: "omni", color: new Color(1, .9, .75), intensity: 1.35, range: 5.5, castShadows: false});
     lamp.enabled = false; root.addChild(lamp);
     const balance = () => scores()?.account?.wallet?.balance ?? 0;
     const hud = arcadeHud({
