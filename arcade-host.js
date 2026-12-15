@@ -125,6 +125,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
                 }
             },
             commit: input => commit(s, input),
+            camera: () => camEntity,
             // gives this copy its own clone of a mover's material (a button that lights on its own); freed with the host
             ownMaterial(name) {
                 const mi = s.model.findByName(name)?.render?.meshInstances?.[0];
@@ -146,6 +147,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     const hud = arcadeHud({
         onGo: () => go(),
         onLeave: () => leave(),
+        onCard: () => { play?.site.rig.cardClick?.(); },
         onChoice: i => { if (play?.phase === "aim" || play?.phase === "idle") { play.site.rig.choose?.(i); sound("cardClick"); } },
         onPointer: (type, e) => {
             if (!play) return;
@@ -197,10 +199,10 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         if (n > 0) {
             sound(n >= 14 ? "winBig" : "winSmall");
             sound("ticketPrint", {vel: .45, delay: .35});
-            hud.banner("+" + n + (n >= stake * 3 ? "!!" : "!"));
+            if (!p.site.rig.quiet) hud.banner("+" + n + (n >= stake * 3 ? "!!" : "!"));
         } else {
             sound("lose");
-            hud.banner("So close…", true);
+            if (!p.site.rig.quiet) hud.banner("So close…", true);
         }
         p.site.rig.celebrate?.(n);
     }
@@ -277,7 +279,8 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
             disabled: p.busy || p.phase === "sending" || p.phase === "show" || (p.phase === "aim" && s.rig.ready && !s.rig.ready()),
             hot: p.phase === "idle" || p.phase === "result" || (p.phase === "aim" && !!s.rig.ready?.()),
             choices: s.rig.choices?.(p) || null,
-            power: s.rig.power?.(p) || null
+            power: s.rig.power?.(p) || null,
+            card: s.rig.card?.(p) || null
         });
     }
     return {

@@ -2,7 +2,7 @@
 // canvas playfield: the machine itself is the screen, so the overlay is only a frame around the view. It has a
 // ticket count, the machine's name and price, a Leave button, one line of help, optional choice buttons
 // (a colour, a horse) and the big action button. Pointer events on the open middle go to the machine.
-export function arcadeHud({onGo, onLeave, onChoice, onPointer}) {
+export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}}) {
     const host = document.createElement("div"), shadow = host.attachShadow({mode: "open"});
     shadow.innerHTML = `<style>
  :host{position:fixed;inset:0;display:block;z-index:99999;color:#ffedbd;font:700 16px system-ui;touch-action:none;user-select:none}
@@ -38,15 +38,22 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer}) {
  #power .tick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 5px #ffe27a}
  #power.hit .track{animation:flash .12s 3}
  @keyframes flash{50%{box-shadow:0 0 0 2px #231817,0 0 0 3px #fff,0 0 22px #ffe27a}}
+ #card{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) translateY(18vh) scale(.55) rotate(-8deg);opacity:0;pointer-events:none;
+   transition:transform .45s cubic-bezier(.2,1.35,.4,1),opacity .18s}
+ #card.show{transform:translate(-50%,-50%) scale(1) rotate(-1.5deg);opacity:1;pointer-events:auto;cursor:pointer}
+ #card canvas{display:block;height:min(66vh,100vw);width:auto;border-radius:5px;box-shadow:0 22px 60px #000d,0 0 0 2px #f1bd6c66}
+ #card.gold canvas{animation:gold 1.1s ease-in-out infinite}
+ @keyframes gold{50%{box-shadow:0 22px 60px #000d,0 0 0 3px #ffe27a,0 0 46px #ffc94d}}
  @media(max-width:630px){#say{max-width:100%;width:100%}#title{display:none}}
  </style><div id="field"></div><header><span class="tag" id="balance"></span><span class="tag" id="title"></span><button id="leave">Leave ×</button></header>
- <div id="win"></div><div id="power" hidden><span id="power-label"></span><div class="track"><div class="gold"></div><div class="rest"></div><div class="tick"></div></div></div><footer><span class="tag" id="say"></span><nav hidden></nav><button id="go"></button></footer>`;
+ <div id="win"></div><div id="card"></div><div id="power" hidden><span id="power-label"></span><div class="track"><div class="gold"></div><div class="rest"></div><div class="tick"></div></div></div><footer><span class="tag" id="say"></span><nav hidden></nav><button id="go"></button></footer>`;
     document.body.append(host);
     host.hidden = true;
     const el = q => shadow.querySelector(q);
-    const field = el("#field"), go = el("#go"), nav = el("nav"), say = el("#say"), balance = el("#balance"), win = el("#win");
+    const card = el("#card"), field = el("#field"), go = el("#go"), nav = el("nav"), say = el("#say"), balance = el("#balance"), win = el("#win");
     const power = el("#power"), powerRest = el("#power .rest"), powerGold = el("#power .gold"), powerLabel = el("#power-label"), powerTick = el("#power .tick");
     go.onclick = () => onGo();
+    card.onclick = () => onCard();
     el("#leave").onclick = () => onLeave();
     let shown = {}, winTimer = 0;
     for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"]) field.addEventListener(type, e => {
@@ -84,12 +91,21 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer}) {
             if (pw.label !== shown.power?.label) powerLabel.textContent = pw.label || "";
             power.classList.toggle("hit", !!pw.hit);
         }
-        shown = {...next, key};
+        // A card the player holds up (the fortune teller's): {canvas, key, gold}, shown big in the middle of the view
+        const cardKey = next.card ? next.card.key : null;
+        if (cardKey !== shown.cardKey) {
+            card.classList.remove("show");
+            if (next.card) {
+                card.replaceChildren(next.card.canvas); card.classList.toggle("gold", !!next.card.gold);
+                requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("show")));
+            }
+        }
+        shown = {...next, key, cardKey};
     }
     return {
         set,
         show() { document.exitPointerLock?.(); host.hidden = false; shown = {}; },
-        hide() { host.hidden = true; win.className = ""; },
+        hide() { host.hidden = true; win.className = ""; card.classList.remove("show"); },
         get hidden() { return host.hidden; },
         canvasPoint(e, canvas) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; },
         // A big word over the machine: "+18!" or "So close…". Clears itself.

@@ -3,12 +3,15 @@
 // Model: Assets/Ticket Arcade/build_oracle.py. The player stakes 2 tickets and she wakes: the lights flicker, she
 // lifts her head, her eyes open and her hands circle the crystal ball. Touching the crystal (or the button) asks
 // for the reading; while the wallet answers the ball swirls, then a fortune card feeds out of the chrome dispenser onto
-// its tray and the screen shows it. 40 cards, each with its own win of 0–40 tickets (big-top.mjs fortunes, fortuneWins).
+// its tray, the player picks it up and holds it in the middle of their view (arcade-hud.js shows it). There are no
+// screens on the machine: the board on the counter is painted. 40 cards, each with its own win of 0–40 tickets
+// (big-top.mjs fortunes, fortuneWins).
+import { Mat4, Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-oracle.glb?url";
 import { fortunes, fortuneWins } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
-const STAKE = 2, CARD_OUT = .2, JACKPOT = Math.max(...fortuneWins);   // the model is scaled 1.33: .15 m of travel at build scale
+const STAKE = 2, CARD_OUT = .2, LIFT = .75, HELD = [560, 640], JACKPOT = Math.max(...fortuneWins);   // the model is scaled 1.33: .15 m of travel at build scale
 const PAYING = fortuneWins.filter(n => n > 0).length, N = fortunes.length;
 const TIER = [{name: "ORDINARY", ink: "#6a5a8a", col: "#c9c0f0"}, {name: "LUCKY", ink: "#4a5a74", col: "#dfe8f4"}, {name: "JACKPOT", ink: "#7a4a00", col: "#ffd760"}];
 const tierOf = n => n >= JACKPOT ? 2 : n > 0 ? 1 : 0;
@@ -134,40 +137,25 @@ function tarot(g, w, h) {
         g.fillText(["THE STAR", "THE MOON", "THE WHEEL"][k], cx, h * .86, cw * .8);
     }
 }
-// the scroll window on the counter: a greeting, the mists, or the reading itself
-function scroll(g, w, h, site, kind = "idle", card = 0, tier = 0) {
-    const n = fortuneWins[card] ?? 0;
-    parchment(g, w, h);
-    g.strokeStyle = "#7a4a1a"; g.lineWidth = 4; g.strokeRect(8, 8, w - 16, h - 16);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    if (kind === "idle") {
-        g.fillStyle = "#4a1a5a"; g.font = "italic 700 " + Math.round(h * .2) + "px " + HAND;
-        g.fillText("Madame Opaline sees all…", w / 2, h * .38, w * .9);
-        g.fillStyle = "#7a2a1a"; g.font = "800 " + Math.round(h * .14) + "px " + SANS;
-        g.fillText("★ " + STAKE + " TICKETS · WIN 0–" + JACKPOT + " ★", w / 2, h * .7, w * .9);
-        return;
-    }
-    if (kind === "wake") {
-        g.fillStyle = "#4a1a5a"; g.font = "italic 700 " + Math.round(h * .2) + "px " + HAND;
-        g.fillText("Ah… a seeker.", w / 2, h * .36, w * .9);
-        g.font = "italic 600 " + Math.round(h * .15) + "px " + HAND; g.fillText("Touch the crystal, my dear.", w / 2, h * .68, w * .9);
-        return;
-    }
-    if (kind === "mist") {
-        g.fillStyle = "#4a1a5a"; g.font = "italic 700 " + Math.round(h * .22) + "px " + HAND;
-        g.fillText("The mists are parting…", w / 2, h / 2, w * .9);
-        return;
-    }
-    const T = TIER[tier];
-    g.fillStyle = "#3a1440"; g.font = "italic 700 " + Math.round(h * .17) + "px " + HAND;
-    const lines = wrap(g, "“" + fortunes[card] + "”", w * .86);
-    lines.forEach((l, i) => g.fillText(l, w / 2, h * (.36 + (i - (lines.length - 1) / 2) * .2), w * .9));
-    g.fillStyle = T.ink; g.font = "900 " + Math.round(h * .15) + "px " + SANS;
-    g.fillText(tier === 2 ? "★ JACKPOT · WIN " + n + " TICKETS ★" : tier ? "★ WIN " + n + (n === 1 ? " TICKET" : " TICKETS") + " ★" : "WIN 0 TICKETS · ask again", w / 2, h * .8, w * .9);
+// the painted board on the counter, pointing to the card dispenser
+function plaque(g, w, h) {
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#2a0e3e"); grd.addColorStop(1, "#160828");
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++) star(g, 16 + (i * 131) % (w - 32), 12 + (i * 67) % (h - 24), 2.5 + i % 3 * 1.5, "#fff6c866");
+    g.strokeStyle = "#f1bd6c"; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16);
+    g.lineWidth = 1.5; g.strokeRect(16, 16, w - 32, h - 32);
+    lettering(g, "YOUR FORTUNE", w * .46, h * .36, h * .3, w * .74, "#ffd760");
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffeec2";
+    g.font = "italic 700 " + Math.round(h * .13) + "px " + HAND; g.fillText("Touch the crystal · take your card", w * .46, h * .66, w * .78);
+    g.font = "800 " + Math.round(h * .1) + "px " + SANS; g.fillStyle = "#c9c0f0";
+    g.fillText(STAKE + " TICKETS · WIN 0–" + JACKPOT, w * .46, h * .84, w * .7);
+    g.fillStyle = "#ffd760"; g.beginPath();                      // a pointing hand's arrow, toward the dispenser on the right
+    const ax = w * .9, ay = h * .5, s = h * .13;
+    g.moveTo(ax + s, ay); g.lineTo(ax - s * .2, ay - s); g.lineTo(ax - s * .2, ay - s * .4); g.lineTo(ax - s * 1.1, ay - s * .4);
+    g.lineTo(ax - s * 1.1, ay + s * .4); g.lineTo(ax - s * .2, ay + s * .4); g.lineTo(ax - s * .2, ay + s); g.closePath(); g.fill();
 }
 // the fortune card: printed when it slides out
-function cardArt(g, w, h, site, card = -1, tier = 0) {
-    const n = fortuneWins[card] ?? 0;
+function cardArt(g, w, h, site, card = -1, tier = 0, n = fortuneWins[card] ?? 0) {
     const T = TIER[tier];
     parchment(g, w, h, tier === 2 ? "#ffe9a0" : tier === 1 ? "#eef2f8" : "#f3e2b8");
     g.strokeStyle = T.ink; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
@@ -190,8 +178,8 @@ export const fortuneTeller = {
     boxes: [[-.7, .7, -.52, .78]],
     zone: [-1.0, 1.0, .78, 2.0],
     glow: [[0, 2.1, .2, .9, 1.1, [1, .86, .72]]],          // a warm lamp under the valance lights her face through the glass
-    shared: {"Art title": [1024, 176, title, 1.1], "Art sign": [330, 456, sign, .8], "Art tarot": [384, 196, tarot, .35]},
-    own: {"Art face": [256, 256, face, .12], "Art scroll": [512, 218, scroll, .55], "Art card": [224, 256, cardArt, .45]},
+    shared: {"Art title": [1024, 176, title, 1.1], "Art sign": [330, 456, sign, .8], "Art tarot": [384, 196, tarot, .35], "Art plaque": [512, 218, plaque, .4]},
+    own: {"Art face": [256, 256, face, .12], "Art card": [224, 256, cardArt, .45]},
     make: rigOracle
 };
 
@@ -204,14 +192,25 @@ function rigOracle(ctx) {
     const ballMat = ctx.ownMaterial("Ball"), eyeMat = glowMat("Eye"), jewelMat = glowMat("Jewel"), flameMat = glowMat("Flame L");
     const faceArt = ctx.art("Art face");
     // mode: idle (dozing sway) → wake (she rises to the seeker) → gaze (waits for the touch) → read (the ball swirls)
-    // → print (the card slides out) → shown (the reading stands) ; leave returns to idle and the card retracts
+    // → print (the card slides out onto the tray) → pickup (the player lifts it to their eyes) → shown (held in the middle
+    // of the view) ; the card leaves the machine with the player, so the slot is empty again after a pickup
     let mode = "idle", modeT = 0, out = null, show = null, lid = .35, blink = 0, nextBlink = 2, smile = .5, spin = 0;
-    let cardU = 0, look = 0, yaw = 0, pitch = 0;
+    let cardU = 0, look = 0, yaw = 0, pitch = 0, lift = 0, held = null, putAway = false;
+    const inv = new Mat4(), camLocal = new Vec3();
 
     const set = m => { mode = m; modeT = 0; };
     const glow = (g, x) => { if (g && Math.abs(g.at - x) > .02) { g.at = x; g.m.emissive.copy(g.base).mulScalar(x); g.m.update(); } };
     const paint = (key, name, ...args) => { const k = JSON.stringify(args); if (key.v !== k) { key.v = k; ctx.repaint(name, ...args); } };
-    const faceKey = {v: ""}, scrollKey = {v: ""}, cardKey = {v: ""};
+    const faceKey = {v: ""}, cardKey = {v: ""};
+    // the card in the player's hand: the printed card painted large for the middle of the screen
+    function heldCard() {
+        if (held?.card === out.card) return held;
+        const canvas = document.createElement("canvas"); [canvas.width, canvas.height] = HELD;
+        canvas.setAttribute("aria-label", "Your fortune: " + fortunes[out.card].replace(/[.!?]$/, "") + ". Win " + out.tickets + (out.tickets === 1 ? " ticket." : " tickets."));
+        cardArt(canvas.getContext("2d"), HELD[0], HELD[1], ctx.site, out.card, tier(), out.tickets);
+        return held = {card: out.card, canvas, key: "fortune " + out.card + " " + Math.random(), gold: tier() === 2};
+    }
+    function cardHome_() { cardU = 0; lift = 0; card.setLocalPosition(cardHome); card.setLocalEulerAngles(0, 0, 0); paint(cardKey, "Art card", -1, 0); }
     const tier = () => out ? tierOf(out.tickets) : 0;
     function ballColor(h, s, l, k) {
         if (!ballMat) return;
@@ -221,29 +220,29 @@ function rigOracle(ctx) {
     function read() {
         if (mode !== "gaze") return null;
         set("read"); ctx.sound("crystalShimmer"); ctx.sound("railHum", {vel: .35, dur: 2.6}); ctx.sound("starFlourish", {vel: .3, delay: .4});
-        paint(scrollKey, "Art scroll", "mist");
         return {};
     }
 
-    paint(scrollKey, "Art scroll", "idle"); paint(cardKey, "Art card", -1, 0);
+    paint(cardKey, "Art card", -1, 0);
     return {
         movers: [head, jewel, armL, armR, ball, card, eye, ...flames],
         light: [0, 2.7, 1.7],
         action: "Touch the crystal",
+        quiet: true,                                   // the card in hand says the win; no banner over it
         camera(aspect) {
             const vf = 42, t = Math.tan(vf * Math.PI / 360);
             const f = look, d = Math.max(2.25, .82 / (t * aspect));
             return {eye: [0, 1.85 - .18 * f, d - .5 * f], target: [0, 1.6 - .3 * f, -.06 + .36 * f], fov: vf};
         },
         start() {
-            out = null; show = null; set("wake");
+            out = null; show = null; held = null; putAway = false; set("wake"); cardHome_();
             ctx.sound("roundStart", {vel: .5}); ctx.sound("crystalShimmer", {vel: .6, delay: .3}); ctx.sound("railHum", {vel: .25, dur: 1.2});
-            paint(scrollKey, "Art scroll", "wake");
         },
         ready: () => mode === "gaze",
         say(p) {
             if (p.phase === "aim") return mode === "wake" ? "Madame Opaline stirs…" : "Touch the crystal to hear your fortune";
-            if (p.phase === "sending" || p.phase === "show") return mode === "print" ? "Your card is printing…" : "The mists are parting…";
+            if (p.phase === "sending" || p.phase === "show") return mode === "print" ? "Your card is printing…" : mode === "pickup" ? "You take your card…" : "The mists are parting…";
+            if (p.phase === "result" && out && putAway) return "Card pocketed. Play again or leave.";
             if (p.phase === "result" && out) return out.tickets >= JACKPOT ? "The JACKPOT card! " + out.tickets + " tickets!" : out.tickets ? "A lucky card: " + out.tickets + (out.tickets === 1 ? " ticket!" : " tickets!") : "Just a fortune this time. Ask again?";
             return "";
         },
@@ -251,32 +250,46 @@ function rigOracle(ctx) {
         key(code, p) { if (p.phase === "aim" && (code === "KeyF" || code === "Space")) { const i = read(); if (i) ctx.commit(i); } },
         pointer(type, ray) { if (type === "pointerdown" && ray.phase === "aim") { const i = read(); if (i) ctx.commit(i); } },
         result(o) { out = o; },
+        // the card held up in the middle of the player's view, until they click it away, play again or leave
+        card: () => mode === "shown" && out && !putAway ? heldCard() : null,
+        cardClick() { if (mode === "shown" && !putAway) { putAway = true; ctx.sound("cardClick"); } },
         done: () => mode === "shown" && modeT > .5,
         celebrate(n) {
             show = {t: 0, n};
             if (n >= JACKPOT) { ctx.sound("goldBell", {delay: .1}); ctx.sound("starFlourish", {delay: .5}); }
             else if (n > 0) ctx.sound("bonusPing", {delay: .1});
         },
-        leave() { out = null; show = null; set("idle"); paint(scrollKey, "Art scroll", "idle"); },
+        leave() { out = null; show = null; held = null; set("idle"); cardHome_(); },
         update(dt, time, active) {
             modeT += dt;
             const T = tier(), phase = time + ctx.site.x * .37;
             if (mode === "wake" && modeT > 1.3) set("gaze");
             if (mode === "gaze" && modeT > 45 && ctx.playing?.phase === "aim") { const i = read(); if (i) ctx.commit(i); }   // nobody leaves a stake hanging
-            if (mode === "read" && out && modeT > 2.4) { set("print"); ctx.sound("cardSlide"); ctx.sound("ticketFeed", {vel: .4, delay: .2}); paint(cardKey, "Art card", out.card, T); }
-            if (mode === "print" && modeT > 1.3) {
-                set("shown"); paint(scrollKey, "Art scroll", "card", out.card, T);
+            if (mode === "read" && out && modeT > 2.4) { set("print"); ctx.sound("cardSlide"); ctx.sound("ticketFeed", {vel: .4, delay: .2}); paint(cardKey, "Art card", out.card, T, out.tickets); }
+            if (mode === "print" && modeT > 1.5) { set("pickup"); ctx.sound("cardClick", {vel: .5}); }
+            if (mode === "pickup" && lift >= 1) {
+                set("shown"); cardHome_();                              // the card is in the player's hand now; the slot is empty
                 ctx.sound(T === 2 ? "goldBell" : T ? "comboPing" : "paperDing", {vel: T ? .5 : .35});
             }
 
-            // ---- the card: out while a reading stands, back in when she wakes or the player leaves
-            const cardWant = mode === "print" || mode === "shown" ? 1 : 0;
-            const prev = cardU;
-            cardU = cardWant ? Math.min(1, cardU + dt / 1.1) : Math.max(0, cardU - dt / .6);
-            if (cardWant && Math.floor(prev * 8) !== Math.floor(cardU * 8)) ctx.sound("tick", {vel: .15, pitch: 1.4});
-            card.setLocalPosition(cardHome.x, cardHome.y, cardHome.z + CARD_OUT * ease(cardU));
-            if (!cardWant && cardU === 0 && cardKey.v !== JSON.stringify([-1, 0])) paint(cardKey, "Art card", -1, 0);
-            const wantLook = mode === "print" || mode === "shown" ? 1 : 0;
+            // ---- the card: feeds out onto the tray, then tips up and flies to the player's eyes
+            if (mode === "print") {
+                const prev = cardU;
+                cardU = Math.min(1, cardU + dt / 1.1);
+                if (Math.floor(prev * 8) !== Math.floor(cardU * 8)) ctx.sound("tick", {vel: .15, pitch: 1.4});
+                card.setLocalPosition(cardHome.x, cardHome.y, cardHome.z + CARD_OUT * ease(cardU));
+            } else if (mode === "pickup") {
+                lift = Math.min(1, lift + dt / LIFT);
+                const u = ease(lift), cam = ctx.camera?.(), tray = [cardHome.x, cardHome.y + .02 * Math.sin(Math.PI * lift), cardHome.z + CARD_OUT];
+                let to = tray;
+                if (cam && card.parent) {                               // the camera, in the card's own space: stop just short of the lens
+                    inv.copy(card.parent.getWorldTransform()).invert(); inv.transformPoint(cam.getPosition(), camLocal);
+                    to = [camLocal.x, camLocal.y - .05, camLocal.z].map((c, i) => tray[i] + (c - tray[i]) * .86);
+                }
+                card.setLocalPosition(tray[0] + (to[0] - tray[0]) * u, tray[1] + (to[1] - tray[1]) * u + .08 * Math.sin(Math.PI * u), tray[2] + (to[2] - tray[2]) * u);
+                card.setLocalEulerAngles(90 * ease(Math.min(1, lift * 1.6)), 0, 0);   // tipped up to face the player
+            }
+            const wantLook = mode === "print" || mode === "pickup" ? 1 : 0;
             look += (wantLook - look) * Math.min(1, dt * 2.2);
 
             // ---- her head: a dozing sway when idle, up to the seeker when woken, nodding over the ball when reading
