@@ -84,16 +84,32 @@ function sign(g, w, h, site) {
     g.fillText("Any pair pays " + 3, w / 2, h * .69, w * .9);
     for (let k = 0; k < 4; k++) symbolAt(g, k, w * (.2 + k * .2), h * .84, h * .14);
 }
-function jackpot(g, w, h, site, big = "INSERT " + STAKE, small = "TICKETS · PULL THE LEVER", tone = "idle") {
-    const bg = {idle: ["#2a0c10", "#120406"], spin: ["#3a1050", "#12041c"], win: ["#ffd24a", "#b85d06"], lose: ["#30101c", "#12060a"]}[tone];
-    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, bg[0]); grd.addColorStop(1, bg[1]);
+// The belly glass under the reels: reverse-painted glass the way old mechanical bandits wore it. Painted once,
+// it never changes; the reels, the win lamp and the payout strip tell the player how a pull went.
+function bellyGlass(g, w, h) {
+    const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, "#7a0f1c"); grd.addColorStop(1, "#3a0610");
     g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#ffffff0a"; for (let y = 0; y < h; y += 4) g.fillRect(0, y, w, 1);
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "900 " + Math.round(h * .38) + "px Sancreek, Georgia, serif";
-    g.fillStyle = tone === "win" ? "#3a0f00" : "#ffe27a"; g.fillText(big, w / 2, h * .42, w * .92);
-    g.font = "800 " + Math.round(h * .13) + "px system-ui";
-    g.fillStyle = tone === "win" ? "#4a1a00" : "#ffeec2"; g.fillText(small, w / 2, h * .8, w * .94);
+    // sunburst rays fanning up from the emblem
+    g.save(); g.translate(w / 2, h * .62);
+    for (let k = 0; k < 24; k++) { g.rotate(Math.PI / 12); g.fillStyle = k % 2 ? "#ffd76022" : "#ffffff0c"; g.beginPath(); g.moveTo(0, 0); g.lineTo(-26, -w); g.lineTo(26, -w); g.fill(); }
+    g.restore();
+    // gold leaf border with corner stars
+    g.strokeStyle = "#e9b84e"; g.lineWidth = 7; g.strokeRect(8, 8, w - 16, h - 16);
+    g.strokeStyle = "#fff0c288"; g.lineWidth = 2; g.strokeRect(18, 18, w - 36, h - 36);
+    for (const [x, y] of [[30, 30], [w - 30, 30], [30, h - 30], [w - 30, h - 30]]) star(g, x, y, 11, "#ffd760");
+    // the emblem medallion between two painted banners
+    g.fillStyle = "#f6e6bf"; g.beginPath(); g.arc(w / 2, h * .5, h * .3, 0, 7); g.fill();
+    g.strokeStyle = "#c48a2c"; g.lineWidth = 6; g.stroke();
+    drawPic(g, PICS[3], w / 2, h * .5, h * .46);
+    lettering(g, "JACKPOT", w * .21, h * .42, h * .2, w * .3, "#ffe27a");
+    lettering(g, "TMWB", w * .79, h * .42, h * .2, w * .3, "#ffe27a");
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffeec2";
+    g.font = "800 " + Math.round(h * .11) + "px Georgia, serif";
+    g.fillText("PAYS " + PAYS[3], w * .21, h * .66, w * .3);
+    g.fillText(STAKE + " A PULL", w * .79, h * .66, w * .3);
+    // the glass itself: a soft sheen across the top
+    const sheen = g.createLinearGradient(0, 0, w, h); sheen.addColorStop(0, "#ffffff1c"); sheen.addColorStop(.4, "#ffffff00");
+    g.fillStyle = sheen; g.fillRect(0, 0, w, h);
 }
 
 export const luckyReels = {
@@ -107,7 +123,7 @@ export const luckyReels = {
         "Art reel 0": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 0, ...a), .6],
         "Art reel 1": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 1, ...a), .6],
         "Art reel 2": [192, 2048, (g, w, h, site, ...a) => reel(g, w, h, site, 2, ...a), .6],
-        "Art jackpot": [512, 236, jackpot, 1.1]
+        "Art jackpot": [512, 236, bellyGlass, 1.1]
     },
     make: rigReels
 };
@@ -119,18 +135,16 @@ function rigReels(ctx) {
         const theta = Math.floor(Math.random() * N) * STEP;
         return {theta, omega: 0, plan: null, settle: 0, rock: 0, stop: -1, peg: Math.round(theta / STEP)};
     });
-    let spun = false, won = 0, out = null, show = null, drag = null, pull = 0, pulling = 0, lastJack = "", tick = 0;
-    const jack = (big, small, tone) => { const key = big + small + tone; if (key !== lastJack) { lastJack = key; ctx.repaint("Art jackpot", big, small, tone); } };
+    let spun = false, won = 0, out = null, show = null, drag = null, pull = 0, pulling = 0, tick = 0;
     // the symbol pictures load once for every copy; each copy repaints its reels and signs as each one arrives
     const fresh = n => { try { ctx.repaint(n); } catch { /* keeps the last good paint */ } };
-    for (const id of PICS) pic(id, () => { for (let i = 0; i < 3; i++) if (!show) fresh("Art reel " + i); fresh("Art award"); fresh("Art sign"); });
+    for (const id of PICS) pic(id, () => { for (let i = 0; i < 3; i++) if (!show) fresh("Art reel " + i); fresh("Art award"); fresh("Art sign"); fresh("Art jackpot"); });
 
     function spin() {
         if (spun) return null;
         spun = true; out = null; show = null; pulling = 1;
         R.forEach((r, i) => { r.plan = null; r.settle = 0; r.stop = -1; r.kick = .08 * i; });
         ctx.sound("leverPull", {vel: .9}); ctx.sound("roundStart", {delay: .25, vel: .6});
-        jack("SPINNING", "CENTRE LINE PAYS · 3 ALIKE UP TO " + PAYS[3], "spin");
         return {pull: 1};
     }
     // Coast at speed v, then ease to a stop over d seconds so stop j sits on the payline, no sooner than tMin.
@@ -155,8 +169,7 @@ function rigReels(ctx) {
             const d = Math.max(.72 / t, 1.0 / (t * aspect));
             return {eye: [.12, 1.82, .3 + d], target: [.08, 1.66, 0], fov: vf};
         },
-        enter() { jack("INSERT " + STAKE, "TICKETS · PULL THE LEVER", "idle"); },
-        start() { spun = false; won = 0; out = null; show = null; jack("PULL!", "DRAG THE RED KNOB DOWN", "idle"); },
+        start() { spun = false; won = 0; out = null; show = null; },
         ready: () => !spun,
         say(p) {
             if (p.phase === "aim") return "Pull the lever — drag the red knob down";
@@ -195,7 +208,7 @@ function rigReels(ctx) {
             show = {t: 0, n, count: 0, hot};
             if (n > 0) for (let i = 0; i < Math.min(8, Math.ceil(n / 4)); i++) ctx.sound("coinSpin", {delay: .15 + i * .09, vel: .35, pitch: .9 + Math.random() * .3});
         },
-        leave() { spun = false; drag = null; for (const r of R) if (!r.plan) r.omega = 0; jack("INSERT " + STAKE, "TICKETS · PULL THE LEVER", "idle"); },
+        leave() { spun = false; drag = null; for (const r of R) if (!r.plan) r.omega = 0; },
         update(dt, time, active) {
             let passed = 0;
             for (let i = 0; i < 3; i++) {
@@ -239,15 +252,12 @@ function rigReels(ctx) {
                 if (show.n > 0) {
                     const c = Math.min(show.n, Math.floor(show.t / .08));
                     if (c !== show.count) { show.count = c; ctx.sound("scorePop", {vel: .22, pitch: 1 + c / show.n * .5}); }
-                    const s = lineUp(), triple = s && s[0] === s[1] && s[1] === s[2];
-                    jack("WIN " + show.count, triple ? (s[0] === 3 ? "★ TMWB JACKPOT ★" : "★ THREE " + NAMES[s[0]] + " ★") : "A PAIR PAYS!", "win");
-                } else jack("NO MATCH", "SO CLOSE · PULL AGAIN", "lose");
+                }
                 if (show.t > 3.2) show = null;
             }
             if (ctx.playing?.phase === "result" && !show) {
                 spun = false;
                 for (const r of R) if (r.plan && r.plan.t >= r.plan.T) r.plan = null;
-                jack("PULL AGAIN", STAKE + " TICKETS A PULL", "idle");
             }
 
             // the crown lamp and the bulbs
