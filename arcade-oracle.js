@@ -11,7 +11,7 @@ import modelUrl from "./models/arcade-oracle.glb?url";
 import { fortunes, fortuneWins } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
-const STAKE = 2, CARD_OUT = .2, LIFT = .75, HELD = [560, 640], JACKPOT = Math.max(...fortuneWins);   // the model is scaled 1.33: .15 m of travel at build scale
+const STAKE = 2, CARD_OUT = .2, LIFT = .75, HANDOFF = .5, GONE = .78, HELD = [560, 640], JACKPOT = Math.max(...fortuneWins);   // the model is scaled 1.33: .15 m of travel at build scale
 const PAYING = fortuneWins.filter(n => n > 0).length, N = fortunes.length;
 const TIER = [{name: "ORDINARY", ink: "#6a5a8a", col: "#c9c0f0"}, {name: "LUCKY", ink: "#4a5a74", col: "#dfe8f4"}, {name: "JACKPOT", ink: "#7a4a00", col: "#ffd760"}];
 const tierOf = n => n >= JACKPOT ? 2 : n > 0 ? 1 : 0;
@@ -266,9 +266,10 @@ function rigOracle(ctx) {
             if (mode === "wake" && modeT > 1.3) set("gaze");
             if (mode === "gaze" && modeT > 45 && ctx.playing?.phase === "aim") { const i = read(); if (i) ctx.commit(i); }   // nobody leaves a stake hanging
             if (mode === "read" && out && modeT > 2.4) { set("print"); ctx.sound("cardSlide"); ctx.sound("ticketFeed", {vel: .4, delay: .2}); paint(cardKey, "Art card", out.card, T, out.tickets); }
-            if (mode === "print" && modeT > 1.5) { set("pickup"); ctx.sound("cardClick", {vel: .5}); }
-            if (mode === "pickup" && lift >= 1) {
-                set("shown"); cardHome_();                              // the card is in the player's hand now; the slot is empty
+            if (mode === "print" && modeT > 1.5) { set("pickup"); lift = .001; ctx.sound("cardClick", {vel: .5}); }
+            // part way up the card hands off to the one held on screen while it is still moving, so it never stops in the air
+            if (mode === "pickup" && lift >= HANDOFF) {
+                set("shown");
                 ctx.sound(T === 2 ? "goldBell" : T ? "comboPing" : "paperDing", {vel: T ? .5 : .35});
             }
 
@@ -278,9 +279,13 @@ function rigOracle(ctx) {
                 cardU = Math.min(1, cardU + dt / 1.1);
                 if (Math.floor(prev * 8) !== Math.floor(cardU * 8)) ctx.sound("tick", {vel: .15, pitch: 1.4});
                 card.setLocalPosition(cardHome.x, cardHome.y, cardHome.z + CARD_OUT * ease(cardU));
-            } else if (mode === "pickup") {
+            } else if (lift > 0) {                                      // the pickup flight, which runs on a moment past the handoff
                 lift = Math.min(1, lift + dt / LIFT);
-                const u = ease(lift), cam = ctx.camera?.(), tray = [cardHome.x, cardHome.y + .02 * Math.sin(Math.PI * lift), cardHome.z + CARD_OUT];
+                if (lift >= GONE) cardHome_();                          // the card is in the player's hand now; the slot is empty
+            }
+            if (lift > 0) {
+                // gathers speed off the tray and is still moving at the handoff
+                const u = lift * lift * (2 - lift), cam = ctx.camera?.(), tray = [cardHome.x, cardHome.y + .02 * Math.sin(Math.PI * lift), cardHome.z + CARD_OUT];
                 let to = tray;
                 if (cam && card.parent) {                               // the camera, in the card's own space: stop just short of the lens
                     inv.copy(card.parent.getWorldTransform()).invert(); inv.transformPoint(cam.getPosition(), camLocal);

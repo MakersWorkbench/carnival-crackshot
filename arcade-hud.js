@@ -38,8 +38,8 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}
  #power .tick{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 5px #ffe27a}
  #power.hit .track{animation:flash .12s 3}
  @keyframes flash{50%{box-shadow:0 0 0 2px #231817,0 0 0 3px #fff,0 0 22px #ffe27a}}
- #card{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) translateY(18vh) scale(.55) rotate(-8deg);opacity:0;pointer-events:none;
-   transition:transform .45s cubic-bezier(.2,1.35,.4,1),opacity .18s}
+ #card{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%) translateY(14vh) scale(.42) rotate(-6deg);opacity:0;pointer-events:none;
+   transition:transform .32s cubic-bezier(.15,.9,.35,1.12),opacity .08s linear}
  #card.show{transform:translate(-50%,-50%) scale(1) rotate(-1.5deg);opacity:1;pointer-events:auto;cursor:pointer}
  #card canvas{display:block;height:min(66vh,100vw);width:auto;border-radius:5px;box-shadow:0 22px 60px #000d,0 0 0 2px #f1bd6c66}
  #card.gold canvas{animation:gold 1.1s ease-in-out infinite}
@@ -97,7 +97,7 @@ export function arcadeHud({onGo, onLeave, onChoice, onPointer, onCard = () => {}
             card.classList.remove("show");
             if (next.card) {
                 card.replaceChildren(next.card.canvas); card.classList.toggle("gold", !!next.card.gold);
-                requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("show")));
+                void card.offsetWidth; card.classList.add("show");   // start the move this frame: the card is already in flight
             }
         }
         shown = {...next, key, cardKey};
