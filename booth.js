@@ -1532,7 +1532,10 @@ export function mountBooth(app,controller) {
     let eyeLift=0;
     function collideWalker(p) {
         const hallApproach = Math.abs(p.z-hallZ)<hallW/2;
-        p.x=Math.max(-45,Math.min(hallApproach?hallFenceX:p.z>=43.72&&p.z<=55.88||p.x>38.5&&p.z>=41.9?71.1:38,p.x));
+        // Inside the Big Top is judged before z is clamped, and 1.5 m past the 41.9 walk line (beyond the canvas wall at 41.08,
+        // where no one outside can stand east of x 38): a step that backs past the line, even on a slow frame, stays in the
+        // tent instead of failing the test and landing at the open front (x 38).
+        p.x=Math.max(-45,Math.min(hallApproach?hallFenceX:p.z>=43.72&&p.z<=55.88||p.x>38.5&&p.z>=40.4?71.1:38,p.x));
         p.z=p.x>38&&!hallApproach?Math.max(41.9,Math.min(58,p.z)):Math.max(-9,Math.min(58.4,p.z));   // far edge moved out 4.8 m on 2026-12-09 (WALK_FAR)
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
