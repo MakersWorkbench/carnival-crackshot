@@ -21,7 +21,43 @@ export function brushes(c,seed){
             c.fillRect(rand()*w,rand()*h,i%43===0?rand()*30:rand()*4,rand()*2);
         }
     }
-    return {rand,patch,oval,wear};
+    // A back-alley rug: sun-bleached, the pile flattened and faded where feet go, drink and oil stains
+    // with dried rims, grime packed into the edges, scuffs and a couple of patches worn to the backing.
+    function grime(w,h){
+        c.fillStyle="#a39a7a2e";c.fillRect(0,0,w,h);
+        const t=c.createRadialGradient(w/2,h/2,10,w/2,h/2,w*.46);
+        t.addColorStop(0,"#d1c7a040");t.addColorStop(.7,"#c2b8902a");t.addColorStop(1,"#c2b89000");
+        c.save();c.scale(1,h/w*1.6);c.fillStyle=t;c.fillRect(0,0,w,w/1.6);c.restore();
+        // Each stain is a few overlapping blots; y is squashed because the rug stretches this canvas about
+        // twice as far front to back as side to side.
+        for(let j=0;j<7;j++){
+            const x=rand()*w,y=rand()*h;
+            for(let k=0;k<4;k++){
+                const r=7+rand()*20;
+                c.save();c.translate(x+(rand()-.5)*34,y+(rand()-.5)*16);c.scale(.8+rand()*.5,.42+rand()*.16);
+                const g=c.createRadialGradient(0,0,0,0,0,r);
+                g.addColorStop(0,"#140c0626");g.addColorStop(.82,"#140c061c");g.addColorStop(.94,"#140c0638");g.addColorStop(1,"#140c0600");
+                c.fillStyle=g;c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.fill();c.restore();
+            }
+        }
+        for(const [x0,y0,x1,y1] of [[0,0,0,46],[0,h,0,h-46],[0,0,46,0],[w,0,w-46,0]]){
+            const e=c.createLinearGradient(x0,y0,x1,y1);e.addColorStop(0,"#120b0670");e.addColorStop(1,"#120b0600");
+            c.fillStyle=e;c.fillRect(0,0,w,h);
+        }
+        c.lineCap="round";
+        for(let i=0;i<90;i++){
+            const x=rand()*w,y=rand()*h,a=rand()*6.283,l=8+rand()*46;
+            c.strokeStyle=i%4?"#1a110a1c":"#e8dcb018";c.lineWidth=1+rand()*1.6;
+            c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke();
+        }
+        for(let j=0;j<4;j++){
+            const x=60+rand()*(w-120),y=50+rand()*(h-100),r=6+rand()*12,v=[];
+            for(let k=0;k<9;k++){const a=k*.698,q=r*(.55+rand()*.6);v.push(x+Math.cos(a)*q*1.4,y+Math.sin(a)*q);}
+            patch("#6e5f45c8",...v);
+            for(let k=0;k<40;k++){c.fillStyle="#8a7a5a90";c.fillRect(x+(rand()-.5)*r*3.4,y+(rand()-.5)*r*2.2,1,3+rand()*4);}
+        }
+    }
+    return {rand,patch,oval,wear,grime};
 }
 export function countryside(c,w,h){
     const {rand,patch,oval,wear}=brushes(c,73);
@@ -82,7 +118,7 @@ export function countryside(c,w,h){
     wear(w,h);
 }
 export function runner(id,c,w,h,colors,badge){
-    const {patch,oval,wear}=brushes(c,322);
+    const {patch,oval,wear,grime}=brushes(c,322);
     const [bg,border,ink]=colors??{
         dinedash:["#8c1b27","#f3d4aa","#241e20"],griddarts:["#163e39","#d6a95c","#121d20"],
         backroad:["#464644","#ffb425","#2b2a27"],bombsaway:["#49533c","#dfcf9a","#223443"]
@@ -124,4 +160,5 @@ export function runner(id,c,w,h,colors,badge){
     c.restore();
     c.fillStyle="#11090030";for(let j=0;j<h;j+=3)c.fillRect(0,j,w,1);
     wear(w,h);
+    if(id==="griddarts")grime(w,h);
 }
