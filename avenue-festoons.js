@@ -28,6 +28,13 @@ const secondLinks = secondNorth.flatMap((p,i)=>i<secondNorth.length-1?[[p,second
 secondLinks.splice(7, 2, [secondSouth[3],frogSide],[frogSide,secondSouth[4]],[secondSouth[4],secondNorth[4]]);
 const LINKS = [...firstLinks.map(([a,b])=>[a,b,(a[1]<10)!==(b[1]<10)]),...secondLinks.map(([a,b])=>[a,b,true])];
 export const festoonMasts = [...NORTH,...SOUTH,...secondNorth,...secondSouth,frogSide];
+// Stadium Walk, the passage between the midways (stadium-passage.js): its painted canvases stand at x -2.54 and 1.94
+// from z 19 to 41.52, 5.24 m tall. Short iron posts rise out of the canvas tops; one lamp string zigzags across the
+// walk from post to post and the bunting zigzags the other way, so the two cross over the middle of the walk.
+const PASS_X = [-2.54,1.94], PASS_Z = [19.75,23.05,26.35,29.65,32.95,36.25,39.55], PASS_TOP = 6.25;
+export const passagePosts = PASS_X.flatMap(x=>PASS_Z.map(z=>[x,z]));
+const zigzag = flip => PASS_Z.slice(1).map((z,i)=>[[PASS_X[(i+flip)%2],PASS_Z[i]],[PASS_X[(i+1+flip)%2],z]]);
+const PASS_LAMP = PASS_TOP-.2, PASS_BUNT = PASS_TOP-.42, PASS_LAMP_SAG = .6, PASS_BUNT_SAG = .75;
 // Mid-avenue crossing points, for the warm glow lights under the strings.
 export const festoonCrossings = LINKS.filter(([, ,cross])=>cross).map(([a,b])=>[(a[0]+b[0])/2,(a[1]+b[1])/2]);
 
@@ -37,8 +44,9 @@ const spans=(p,q,spacing)=>Math.max(2,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])
 /** Every lamp on the strings: { x, y, z } at the centre of the glass, for the BB gun (midway-toys.js). Same sums as geometry(). */
 export function festoonBulbs() {
     const out = [];
-    for(const [a,b,cross] of LINKS){
-        const p=[a[0],LAMP_TOP,a[1]], q=[b[0],LAMP_TOP,b[1]], pt=catenary(p,q,cross?1.25:.35), n=spans(p,q,.44);
+    const runs = [...LINKS.map(([a,b,cross])=>[a,b,LAMP_TOP,cross?1.25:.35]),...zigzag(0).map(([a,b])=>[a,b,PASS_LAMP,PASS_LAMP_SAG])];
+    for(const [a,b,y,sag] of runs){
+        const p=[a[0],y,a[1]], q=[b[0],y,b[1]], pt=catenary(p,q,sag), n=spans(p,q,.44);
         for(let i=1;i<n;i++){const c=pt(i/n);out.push({x:c[0],y:c[1]-.15,z:c[2]});}
     }
     return out;
@@ -109,18 +117,28 @@ function geometry() {
         face(flagColours[k%4],[[x,H+.93,z],[x+.7,H+.82,z],[x+.45,H+.72,z],[x+.7,H+.6,z],[x,H+.55,z]]);
     });
     const pennantColours=["red","cream","tealPaint","mustard","plum","cream"];
+    function lampString(a,b,y,sag){
+        const p=[a[0],y,a[1]],q=[b[0],y,b[1]],pt=catenary(p,q,sag),n=spans(p,q,.44);
+        for(let i=0;i<n;i++) rod("iron",pt(i/n),pt((i+1)/n),.016,.016,5);
+        for(let i=1;i<n;i++){const c=pt(i/n);rod("patina",c,[c[0],c[1]-.1,c[2]],.034,.034,6);
+            egg(i%4===0?"cherry":i%8===2?"teal":"lamp",c[0],c[1]-.15,c[2],.068,1.25,8,6);}
+    }
+    function bunting(a,b,y,sag){
+        const p=[a[0],y,a[1]],q=[b[0],y,b[1]],pt=catenary(p,q,sag),n=spans(p,q,.46);
+        for(let i=0;i<n;i++){const s=pt(i/n),e=pt((i+1)/n),m=pt((i+.5)/n);
+            rod("twine",s,e,.011,.011,4);
+            face(pennantColours[i%6],[s,e,[m[0],m[1]-.36,m[2]]]);}
+    }
     for(const [a,b,cross] of LINKS){
         // Lamps: anchored just under the finials, a deep swag across the walk, a shallow one along the row.
-        {const p=[a[0],LAMP_TOP,a[1]],q=[b[0],LAMP_TOP,b[1]],pt=catenary(p,q,cross?1.25:.35),n=spans(p,q,.44);
-            for(let i=0;i<n;i++) rod("iron",pt(i/n),pt((i+1)/n),.016,.016,5);
-            for(let i=1;i<n;i++){const c=pt(i/n);rod("patina",c,[c[0],c[1]-.1,c[2]],.034,.034,6);
-                egg(i%4===0?"cherry":i%8===2?"teal":"lamp",c[0],c[1]-.15,c[2],.068,1.25,8,6);}}
+        lampString(a,b,LAMP_TOP,cross?1.25:.35);
         // Bunting: lower and deeper, so the pennants hang clear under the lamps.
-        {const p=[a[0],BUNT_TOP,a[1]],q=[b[0],BUNT_TOP,b[1]],pt=catenary(p,q,cross?1.6:.45),n=spans(p,q,.46);
-            for(let i=0;i<n;i++){const s=pt(i/n),e=pt((i+1)/n),m=pt((i+.5)/n);
-                rod("twine",s,e,.011,.011,4);
-                face(pennantColours[i%6],[s,e,[m[0],m[1]-.36,m[2]]]);}}
+        bunting(a,b,BUNT_TOP,cross?1.6:.45);
     }
+    // Stadium Walk: the posts start inside the canvas (0.08 m thick) so no end cap sits on its top face.
+    passagePosts.forEach(([x,z])=>{rod("iron",[x,5,z],[x,PASS_TOP,z],.035,.028,8);egg("gold",x,PASS_TOP+.04,z,.06);});
+    for(const [a,b] of zigzag(0)) lampString(a,b,PASS_LAMP,PASS_LAMP_SAG);
+    for(const [a,b] of zigzag(1)) bunting(a,b,PASS_BUNT,PASS_BUNT_SAG);
     return parts;
 }
 
