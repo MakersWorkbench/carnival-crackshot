@@ -79,12 +79,13 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
         }
     });
     const eye=new Vec3(),look=new Vec3();
-    let spin=0,lane=1,state="idle",score=0,hits=0,thrown=0,bulls=0,ammo=25,mode=0,deadline=0,reloadEnd=0,angle=0,charging=false,power=0,chargeAt=0,flight=null,message="";
+    const MAG=20;   // BBs per load: a magazine holds 20 shots, then the gun reloads
+    let spin=0,lane=1,state="idle",score=0,hits=0,thrown=0,bulls=0,ammo=MAG,mode=0,deadline=0,reloadEnd=0,angle=0,charging=false,power=0,chargeAt=0,flight=null,message="";
     function pick(px){lane=offsets.reduce((a,b,i)=>Math.abs(x+b-px)<Math.abs(x+offsets[a]-px)?i:a,0);
         eye.set(x+offsets[lane],wheel?1.72:2.95,STADIUM.counterZ);look.set(eye.x,wheel?2.65:deckY,STADIUM.z+(wheel?-3.2:centerZ));}
     pick(x);
-    function leave(){state="idle";score=hits=thrown=bulls=spin=angle=reloadEnd=0;ammo=25;charging=false;power=0;flight=null;message="";bags.forEach(b=>b.enabled=false);}
-    function reload(){if(state==="playing"&&ammo<25&&!reloadEnd)reloadEnd=performance.now()+1100;}
+    function leave(){state="idle";score=hits=thrown=bulls=spin=angle=reloadEnd=0;ammo=MAG;charging=false;power=0;flight=null;message="";bags.forEach(b=>b.enabled=false);}
+    function reload(){if(state==="playing"&&ammo<MAG&&!reloadEnd)reloadEnd=performance.now()+1100;}
     // Once every model and prop is in: one draw per material, leaving the turning wheels and the beanbags.
     const still=()=>{const moving=new Set([...wheels,...bags]);batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
         // Each wheel's arms merge under the wheel, and each spinning target's sign faces under the target.
@@ -134,7 +135,7 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
             if(wheel){
                 const now=performance.now();angle+=dt*26*1.15**bulls;spin+=dt*26*1.05**bulls;wheels[lane].setLocalEulerAngles(0,0,angle);
                 plates[lane].forEach((plate,j)=>plate.setLocalEulerAngles(0,(spin*(1.55+j*.08)+j*37)%360,0));
-                if(reloadEnd&&now>=reloadEnd){ammo=25;reloadEnd=0;}
+                if(reloadEnd&&now>=reloadEnd){ammo=MAG;reloadEnd=0;}
                 if(now>=deadline)state="results";return;
             }
             if(charging)power=1-Math.abs(1-((performance.now()-chargeAt)/850)%2);
