@@ -48,7 +48,7 @@ export const GAMES = {
     onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
     axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
-    dinedash:{name:"Dine & Dash",scoreMax:6,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
+    dinedash:{name:"Dine & Dash",scoreMax:30,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
     bombsaway:{name:"Bombs Away",scoreMax:250,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
     griddarts:{name:"Pick 'N' Pierce",scoreMax:2500,ticketsMax:10,minSeconds:0,limits:{hits:25,thrown:25},metrics:[m("hits","Most scoring darts","max","hits")],round:[["Scoring darts","hits","int"],["Darts thrown","thrown","int"]]},
     targetdarts:{name:"Dapper Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
@@ -197,7 +197,7 @@ function consistent(game, score, st) {
         case "bingo": return validateBingo(score,st);
         case "broadside": return st.thrown===18&&Number.isInteger(st.hits)&&Number.isInteger(st.ships)&&st.hits>=3*st.ships&&st.hits<=3*st.ships+12&&(score-50*st.hits)%100===0&&score>=50*st.hits+100*st.ships&&score<=50*st.hits+300*st.ships;
         case "axemarks": case "soccerpunch": return st.thrown===(game==="axemarks"?5:3)&&Number.isInteger(st.hits)&&st.hits<=st.thrown&&score>=st.hits&&score<=st.hits*st.thrown;
-        case "dinedash": return st.thrown===3 && Number.isInteger(st.hits) && score>=st.hits && score<=2*st.hits;
+        case "dinedash": return st.thrown===3 && Number.isInteger(st.hits) && st.hits<=3 && score>=st.hits && score<=10*st.hits;   // plates 1-5, doubled dead centre
         case "bombsaway": if(st.thrown!==5)return false;
         case "backroad": return Number.isInteger(st.hits)&&Number.isInteger(st.thrown)&&st.hits<=st.thrown&&score%5===0&&score>=5*st.hits&&score<=50*st.hits;
         case "griddarts": return Number.isInteger(st.thrown) && st.hits<=st.thrown && Number.isInteger(st.hits) && score%5===0 && score>=5*st.hits && score<=100*st.hits;

@@ -29,10 +29,10 @@ test("Sign corners are outside the hit area and all centers score",()=>{
         assert.ok(!insideSign(i,.24,.24));
     }
 });
-test("Cup bonuses survive score validation and both ticket levels agree",()=>{
+test("Numbered plates survive score validation and both ticket levels agree",()=>{
     const diner=(score,hits)=>validateRound("dinedash",{score,stats:{hits,thrown:3}});
-    assert.ok(diner(6,3));assert.ok(diner(4,3));assert.equal(diner(5,2),null);
-    assert.equal(ticketsFor("dinedash",4),10);
-    assert.deepEqual([0,1,2].map(s=>ticketsFor("dinedash",s)),[0,2,4]);
+    assert.ok(diner(30,3));assert.ok(diner(3,3));assert.ok(diner(0,0));assert.equal(diner(21,2),null);assert.equal(diner(2,3),null);
+    assert.equal(ticketsFor("dinedash",18),10);
+    assert.deepEqual([3,4,9,10,17].map(s=>ticketsFor("dinedash",s)),[0,2,2,4,4]);
     assert.deepEqual([20,25,45,50,95,100].map(s=>ticketsFor("bombsaway",s)),[0,2,2,4,4,10]);
 });

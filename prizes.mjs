@@ -61,7 +61,7 @@ export const BOOTHS = {
         stuffies: [["bombs_beanbag", "Sandy the Beanbag"], ["bombs_pilotpup", "Ace the Pilot Pup"], ["bombs_bomber", "Lucky Lady the Bomber"]] },
     frogbog: { title: "Frog Bog", measure: r => r.score, at: [100, 200, 300], label: pts,
         stuffies: [["frogbog_frog", "Hopper the Frog"], ["frogbog_snake", "Slinky the Snake"], ["frogbog_fly", "Buzz the Giant Fly"]] },
-    dinedash: { title: "Dine & Dash", measure: r => r.score, at: [1, 2, 3], label: v => v + (v === 1 ? " point" : " points"),
+    dinedash: { title: "Dine & Dash", measure: r => r.score, at: [4, 10, 18], label: v => v + (v === 1 ? " point" : " points"),
         stuffies: [["diner_plate", "Chipper the Plate"], ["diner_shake", "Shakes the Milkshake"], ["diner_burger", "Deluxe the Cheeseburger"]] },
     axemarks: { title: "Axe Marks The Spot", measure: r => r.score, at: [6, 12, 17], label: pts,
         stuffies: [["axe_axe", "Chopper the Axe"], ["axe_stump", "Stumpy the Stump"], ["axe_ox", "Big Blue the Ox"]] },
