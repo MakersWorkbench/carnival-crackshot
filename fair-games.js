@@ -3,7 +3,8 @@ import {awardFor} from "./prizes.mjs";
 import { batchStatic } from "./static-batch.js";
 import {STADIUM} from "./football-pass.mjs";
 import {dressShop} from "./stadium-shops.js";
-import {DINER_TIERS,BALL_R,CENTRE,plateHit,platePoints} from "./dine-dash.mjs";
+import {DINER_TIERS,BALL_R,CENTRE,MEDIUM,plateHit,platePoints} from "./dine-dash.mjs";
+import {BallPitch,pitchSpeed} from "./ball-pitch.mjs";
 
 
 export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
@@ -16,7 +17,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
     const z=-3.35,back=-3.3,plates=[],cups=[],shards=[],counterZ=STADIUM.counterZ,owned=[];
     const eye=new Vec3(x,1.82,counterZ),look=new Vec3(x,2.12,STADIUM.z+z);
     // One transfer per number: willow border, gilt bands, the number in the well inside a gilt centre ring.
-    function transfer(num,R){
+    function transfer(num){
         const c=document.createElement("canvas");c.width=c.height=512;
         const g=c.getContext("2d");g.fillStyle="#fff8e8";g.fillRect(0,0,512,512);g.translate(256,256);
         for(const [radius,line,color] of [[250,8,"#be8432"],[238,4,"#203872"],[192,10,"#203872"],[181,3,"#c79642"]]){
@@ -27,7 +28,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
             for(const s of [-1,1]){g.beginPath();g.ellipse(s*10,214,6,14,s*.68,0,Math.PI*2);g.fill();}
             g.fillStyle="#bf3034";g.beginPath();g.arc(0,200,6,0,Math.PI*2);g.fill();
         }
-        g.beginPath();g.arc(0,0,CENTRE*(1+BALL_R*.6/R)*251,0,2*Math.PI);g.strokeStyle="#c79642";g.lineWidth=7;g.stroke();
+        g.beginPath();g.arc(0,0,CENTRE*251,0,2*Math.PI);g.strokeStyle="#c79642";g.lineWidth=7;g.stroke();
         g.font="bold 150px Georgia";g.textAlign="center";g.textBaseline="middle";
         g.lineWidth=10;g.strokeStyle="#c79642";g.strokeText(String(num),0,10);g.fillStyle="#1d3c74";g.fillText(String(num),0,10);
         const tex=new Texture(device,{name:"Diner plate "+num,srgb:true,anisotropy:4});tex.setSource(c);
@@ -55,11 +56,11 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
         owned.push(mesh);return mesh;
     }
     for(const t of DINER_TIERS){
-        const glaze=transfer(t.num,t.R),mesh=plateMesh(t.R),pitch=2*t.R+.06,railY=t.y+t.R+.05;
+        const glaze=transfer(t.num),mesh=plateMesh(t.R),spacing=2*t.R+.06,railY=t.y+t.R+.05;
         // tier rail just behind the hooks, its ends in the rack's slanted side posts
         solid(root,"Rack rail","box",chrome,[0,railY,t.z-.035],[5.36,.025,.025]);
         for(let j=0;j<t.n;j++){
-            const px=(j-(t.n-1)/2)*pitch;
+            const px=(j-(t.n-1)/2)*spacing;
             solid(root,"Hook","box",chrome,[px,(railY+t.y+t.R)/2,t.z-.022],[.012,railY-t.y-t.R+.012,.012]);
             solid(root,"Hook clip","box",chrome,[px,t.y+t.R-.004,t.z+.004],[.034,.022,.05]);
             const plate=group(root,"Oscar's porcelain");plate.setLocalPosition(px,t.y,t.z);
@@ -94,9 +95,10 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
     }
     for(let i=0;i<16;i++)shards.push(solid(root,"Chip","box",i%4?cream:ink,[0,0,0],[.07+i%3*.034,.035,.08]));
     const ball=solid(root,"Throwing ball","sphere",ruby,[0,0,0],[2*BALL_R,2*BALL_R,2*BALL_R]);
-    let state,score,hits,thrown,charging,power,age,flight,burst,feedback;
+    const pitch=new BallPitch();
+    let state,score,hits,thrown,flight,burst,feedback;
     function reset(){
-        state="idle";score=hits=thrown=power=0;charging=false;flight=burst=null;feedback="";
+        state="idle";score=hits=thrown=0;pitch.release();flight=burst=null;feedback="";
         plates.forEach(p=>{p.plate.enabled=true;p.spin=null;p.plate.setLocalEulerAngles(0,0,0);});cups.forEach(c=>c.plate.enabled=true);
         shards.forEach(s=>s.enabled=false);ball.enabled=false;
     }
@@ -106,26 +108,42 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
         // Each coffee cup (cup and nine handle beads in cream, one ink band) becomes two draws that still break as one.
         for(const {plate} of cups)batchStatic(app,"Coffee cup static",[...plate.children]);};
     return {id,title,x,eye,look,pick(){},still,standX:x,reach:4.94,counterZ,loaded:shop.loaded,fov:39,
-        get state(){return state;},get power(){return power;},get charging(){return charging;},
-        get powerLabel(){return charging?"Release to throw":"Hold LMB for power";},
+        get state(){return state;},get power(){return pitch.power;},get charging(){return pitch.charging;},
+        showGreen:true,green:[MEDIUM,1],
+        get powerLabel(){return !pitch.charging?"Hold LMB · drag back for power · release":pitch.power>MEDIUM?"Release to throw":"Pull past 50%";},
         start(){reset();state="playing";audio.sfx("roundStart");},leave:reset,
-        charge(){if(state==="playing"&&!flight&&!charging){age=power=0;charging=true;}},
-        cancelCharge(){charging=false;power=0;},
+        charge(){if(state==="playing"&&!flight&&!pitch.charging){pitch.begin();audio.sfx("windup");}},
+        setPull(p){pitch.setPull(p);},
+        cancelCharge(){pitch.release();},
         release(origin,aim){
-            if(!charging)return;charging=false;thrown++;
+            if(!pitch.charging)return;
+            const power=pitch.release();
+            thrown++;
             // Follow the aim ray tier by tier, front (lowest) first; the first plate it meets takes the ball.
-            const drop=(power-.6)*.8,at=zz=>{const s=(STADIUM.z+zz-origin.z)/Math.min(-.01,aim.z-origin.z);
-                return [origin.x-x+(aim.x-origin.x)*s,origin.y+(aim.y-origin.y)*s+drop];};
+            // Strong pitches stay on target even at full pull. Only soft tosses fall short.
+            const direction=aim.clone().sub(origin).normalize(),speed=pitchSpeed(power);
+            const timeTo=zz=>(STADIUM.z+zz-origin.z)/(speed*direction.z);
+            const at=zz=>{
+                const t=timeTo(zz),drop=4.905*t*t*Math.max(0,1-power/MEDIUM);
+                return [origin.x-x+direction.x*speed*t,origin.y+direction.y*speed*t-drop];
+            };
             let end=null;
             for(const t of DINER_TIERS){
                 const [hx,hy]=at(t.z);
-                const p=plates.find(p=>p.z===t.z&&p.plate.enabled&&Math.hypot(p.px-hx,p.y-hy)<p.R+BALL_R*.6);
-                if(p){end={dx:hx,dy:hy,z:t.z+.03,p,d:Math.hypot(p.px-hx,p.y-hy)/(p.R+BALL_R*.6)};break;}
+                for(const p of plates){
+                    if(p.z!==t.z||!p.plate.enabled)continue;
+                    const distance=Math.hypot(p.px-hx,p.y-hy);
+                    if(end&&distance>=end.distance)continue;
+                    const kind=plateHit(distance,p.R,power);
+                    if(kind!=="miss")end={dx:hx,dy:hy,z:t.z+.03,p,distance,kind};
+                }
+                if(end)break;
             }
             if(!end){const [hx,hy]=at(z),c=cups.find(c=>c.plate.enabled&&Math.hypot((c.px-hx)/(c.rx+.065),(c.y-hy)/(c.ry+.065))<1);
                 end={dx:hx,dy:hy,z:c?z:back,c};}
-            flight={t:0,...end};
-            ball.enabled=true;audio.sfx("throw");power=0;
+            flight={t:0,duration:timeTo(end.z),power,...end};
+            ball.setLocalPosition(0,1.44,4.19);
+            ball.enabled=true;audio.sfx("throw",{vel:power});
         },
         tick(dt){
             if(burst){burst.t+=dt;shards.forEach((s,i)=>{const t=burst.t;
@@ -135,19 +153,20 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
                 p.spin.t+=dt;const u=Math.min(1,p.spin.t/1.6);
                 p.plate.setLocalEulerAngles(0,p.spin.dir*720*(1-(1-u)**3),0);if(u>=1)p.spin=null;
             }
-            if(charging){age+=dt;power=1-Math.abs(1-age%2);}
+            pitch.tick(dt);
             if(!flight)return;
-            const f=flight;f.t+=dt;const t=Math.min(1,f.t/.78);
-            ball.setLocalPosition(f.dx*t,1.44*(1-t)+f.dy*t+Math.sin(t*Math.PI)*1.08,4.19*(1-t)+f.z*t);
-            if(t<1)return;
-            const p=f.p,kind=f.c?"cup":p?plateHit(f.d,Math.random()):"miss",pts=f.c?2:p?platePoints(kind,p.num):0;
+            const f=flight;f.t+=dt;const t=Math.min(1,f.t/f.duration);
+            const height=1.44*(1-t)+f.dy*t+4.905*f.duration**2*t*(1-t);
+            ball.setLocalPosition(f.dx*t,height,4.19*(1-t)+f.z*t);
+            if(t<1&&height>BALL_R)return;
+            const p=f.p,kind=f.c?"cup":f.kind??"miss",pts=f.c?2:p?platePoints(kind,p.num):0;
             if(f.c){f.c.plate.enabled=false;burst={x:f.c.px,y:f.c.y,z,t:0};score+=pts;hits++;}
             if(kind==="centre"||kind==="break"){p.plate.enabled=false;p.spin=null;burst={x:p.px,y:p.y,z:p.z,t:0};score+=pts;hits++;}
             else if(kind==="spin")p.spin={t:0,dir:f.dx<p.px?-1:1};
-            feedback=kind==="cup"?"Secret coffee bonus! +2":kind==="centre"?"Dead centre! +"+pts:kind==="break"?"Smashed! +"+pts:kind==="spin"?"Glancing hit: it spun":"Miss";
+            feedback=kind==="cup"?"Secret coffee bonus! +2":kind==="centre"?"Dead centre! +"+pts:kind==="break"?"Smashed! +"+pts:kind==="spin"?(f.power<=MEDIUM?"Too soft · plate spun":"Glancing hit · plate spun"):"Miss";
             audio.sfx(pts?"plateBreak":"ballFloor");ball.enabled=false;flight=null;if(thrown===3)state="results";
         },
-        get hud(){return score+" points · "+(3-thrown)+" balls left · "+feedback;},
+        get hud(){return score+(score===1?" point · ":" points · ")+(3-thrown)+(thrown===2?" ball left":" balls left")+(feedback?" · "+feedback:"");},
         get result(){const a=awardFor("dinedash",{score,stats:{}});return score+(score===1?" point · ":" points · ")+(a?a.name+" · "+a.tickets+" tickets":"No prize");},
         get stats(){return {score,stats:{hits,thrown},extra:{prize:this.result}};},
         destroy(){root.destroy();shop.destroy();[cream,chrome,ruby,ink].forEach(m=>m.destroy());owned.forEach(o=>o.destroy());}

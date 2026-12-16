@@ -1,12 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {plateHit,platePoints,DINER_TIERS} from "../dine-dash.mjs";
+import {BallPitch,pitchSpeed} from "../ball-pitch.mjs";
 
-test("Dead centre always breaks, off centre sometimes, the side only spins",()=>{
-    for(const r of [0,.5,.999])assert.equal(plateHit(.1,r),"centre");
-    assert.equal(plateHit(.45,.9),"centre");assert.equal(plateHit(.6,.1),"break");assert.equal(plateHit(.8,.9),"spin");
-    for(const r of [0,.5,.999])assert.equal(plateHit(.9,r),"spin");
-    assert.equal(plateHit(1.2,0),"miss");
+test("All four sizes break inside the gold ring only above half power",()=>{
+    for(const {R} of DINER_TIERS){
+        for(const power of [0,.49,.5])assert.equal(plateHit(0,R,power,0),"spin");
+        for(const power of [.50001,.72,.81,1]){
+            assert.equal(plateHit(0,R,power,.999),"centre");
+            assert.equal(plateHit(.49*R,R,power,.999),"centre");
+            assert.equal(plateHit(.6*R,R,power,.1),"break");
+            assert.equal(plateHit(.8*R,R,power,.9),"spin");
+        }
+    }
+});
+test("The physical rim and glancing ball contact only spin, even with the best roll",()=>{
+    for(const {R} of DINER_TIERS){
+        for(const distance of [.86*R,R,R+.03])assert.equal(plateHit(distance,R,1,0),"spin");
+        assert.equal(plateHit(R+.06,R,1,0),"miss");
+    }
+});
+test("Shared pitch holds a manual pull, resets on release and never cycles at full power",()=>{
+    const pitch=new BallPitch();
+    pitch.begin();
+    pitch.setPull(.51);
+    for(let i=0;i<120;i++)pitch.tick(1/60);
+    assert.equal(pitch.release(),.51);
+    assert.equal(pitch.charging,false);
+    assert.equal(pitch.power,0);
+    pitch.setPull(.9);
+    assert.equal(pitch.power,0);
+    pitch.begin();
+    for(let i=0;i<120;i++)pitch.tick(1/60);
+    assert.equal(pitch.power,1);
+    pitch.setPull(-.5);
+    assert.equal(pitch.power,0);
+    pitch.setPull(1.2);
+    assert.equal(pitch.release(),1);
+    assert.ok(pitchSpeed(1)>pitchSpeed(.5));
 });
 test("A broken plate scores its number, double dead centre; spins score nothing",()=>{
     assert.deepEqual(DINER_TIERS.map(t=>t.num),[1,2,3,5]);

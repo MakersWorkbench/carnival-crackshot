@@ -1,4 +1,5 @@
-import {chargeSeconds, redFrom} from "./balloon-wall.mjs";
+import {redFrom} from "./balloon-wall.mjs";
+import {BallPitch,pitchSpeed} from "./ball-pitch.mjs";
 import { World, Body, Box, Cylinder, Sphere, Vec3 } from "cannon-es";
 import { mountFlipClock } from "./balloon-clock.js";
 
@@ -105,7 +106,8 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         const stitch=solid(baseball,"Red stitching","box",cherry,[side*.053,.089*Math.sin(a),.089*Math.cos(a)],[.021,.009,.009]);
         stitch.setLocalEulerAngles(-a*180/Math.PI,0,25*side);
     }
-    let power=0,charging=false,manual=false,feedback="";
+    const pitch=new BallPitch();
+    let feedback="";
     let state, elapsed, inFlight, result, summary=null, best=loadBest();
     let timeLeft=roundSeconds, cleared=0, stacks=0, perfect=0, thrown=0, stackThrows=0, onStand=3, resetIn=0, notice="", noticeLeft=0, rackedUp=false;
     function sync(entity,body) {
@@ -126,18 +128,17 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         if(ball.world) physics.removeBody(ball);
         baseball.enabled=false;
         rack();
-        state=next; inFlight=false; result="";summary=null;charging=false;power=0;feedback="";
+        state=next; inFlight=false; result="";summary=null;pitch.release();feedback="";
         timeLeft=roundSeconds;cleared=stacks=perfect=thrown=0;notice="";noticeLeft=0;rackedUp=false;
         clock?.show(roundSeconds);
     }
     const remaining=()=>bottles.filter(({body})=>body.position.y>shelfY-.65).length;
     reset("idle");
     return {
-        get power(){return power;},get charging(){return charging;},
-        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){charging=true;manual=false;power=0;sfx("windup");}},
-        // Drag-to-throw: the pull-back distance (0..1) sets the power directly instead of the timed fill.
-        setPull(p){if(charging){manual=true;power=Math.max(0,Math.min(1,p));}},
-        cancelCharge(){charging=false;power=0;},
+        get power(){return pitch.power;},get charging(){return pitch.charging;},
+        charge(){if(state==="playing"&&!inFlight&&resetIn<=0&&timeLeft>0){pitch.begin();sfx("windup");}},
+        setPull(p){pitch.setPull(p);},
+        cancelCharge(){pitch.release();},
         get state(){return state;},get result(){return result;},get summary(){return summary;},get best(){return best;},
         get seconds(){return timeLeft;},get cleared(){return cleared;},get stacks(){return stacks;},get score(){return milkScore({cleared,stacks,perfect});},
         get hud(){
@@ -146,10 +147,10 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
         },
         start(){reset("playing");sfx("roundStart");sfx("bottleRack",{delay:.15});},leave(){reset("idle");},
         release(origin,point,zoom=0){
-            if(!charging||state!=="playing"||inFlight)return;
-            const strength=power; charging=false;power=0;sfx("throw",{vel:strength});
+            if(!pitch.charging||state!=="playing"||inFlight)return;
+            const strength=pitch.release();sfx("throw",{vel:strength});
             const direction=point.clone().sub(origin).normalize();
-            const speed=5+strength*35;
+            const speed=pitchSpeed(strength);
             const over=strength>redFrom;
             feedback=over?"Overthrown!":strength>=.72?"Perfect release!":strength>=.5?"Solid pitch":"Soft toss";
             const spread=over?.055+(strength-redFrom)*.66:Math.max(0,.72-strength)*.025;
@@ -169,8 +170,8 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
             const step=Math.min(dt,.1);
             if(timeLeft>0){timeLeft=Math.max(0,timeLeft-step);clock?.show(timeLeft);}
             if(noticeLeft>0)noticeLeft-=step;
-            if(charging&&timeLeft>0){if(!manual)power=Math.min(1,power+step/chargeSeconds);}
-            else if(timeLeft<=0){charging=false;power=0;}
+            if(timeLeft>0)pitch.tick(step);
+            else pitch.release();
             const second=Math.ceil(timeLeft);
             if(second!==lastSecond){lastSecond=second;if(second<=10&&second>0)sfx("tick");}
             if(timeLeft<=0&&!buzzed){buzzed=true;sfx("buzzer");}
