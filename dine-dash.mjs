@@ -18,4 +18,10 @@ export function plateHit(distance,radius,power,roll){
     if((roll??Math.random())<1-(d-CENTRE)/(EDGE-CENTRE))return "break";
     return "spin";
 }
-export function platePoints(kind,num){return kind==="centre"?2*num:kind==="break"?num:0;}
+export function platePoints(kind,num){return kind==="centre"?num+10:kind==="break"?num+4:0;}
+export const THROWS=10, CUP_BONUS=50;
+export function shuffledPlateNumbers(count, random=Math.random){
+    const numbers=Array.from({length:count},(_,i)=>i+1);
+    for(let i=count-1;i>0;i--){const j=Math.floor(random()*(i+1));[numbers[i],numbers[j]]=[numbers[j],numbers[i]];}
+    return numbers;
+}

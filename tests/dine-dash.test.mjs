@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {plateHit,platePoints,DINER_TIERS} from "../dine-dash.mjs";
+import {plateHit,platePoints,DINER_TIERS,shuffledPlateNumbers} from "../dine-dash.mjs";
 import {BallPitch,pitchSpeed} from "../ball-pitch.mjs";
 
 test("All four sizes break inside the gold ring only above half power",()=>{
@@ -41,6 +41,10 @@ test("Shared pitch holds a manual pull, resets on release and never cycles at fu
 });
 test("A broken plate scores its number, double dead centre; spins score nothing",()=>{
     assert.deepEqual(DINER_TIERS.map(t=>t.num),[1,2,3,5]);
-    assert.equal(platePoints("centre",5),10);assert.equal(platePoints("break",3),3);assert.equal(platePoints("spin",5),0);
+    assert.equal(platePoints("centre",5),15);assert.equal(platePoints("break",3),7);assert.equal(platePoints("spin",5),0);
     assert.ok(DINER_TIERS.reduce((n,t)=>n+t.n,0)>=50);
+});
+test("Each plate receives a unique number from 1 through 50",()=>{
+    const numbers=shuffledPlateNumbers(50,()=>.37);
+    assert.deepEqual([...numbers].sort((a,b)=>a-b),Array.from({length:50},(_,i)=>i+1));
 });
