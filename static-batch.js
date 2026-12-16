@@ -13,8 +13,9 @@ import { BLEND_NONE, Entity, Mat3, Mat4, Mesh, MeshInstance, PRIMITIVE_TRIANGLES
 // as they are. Hidden subtrees and blended (glass) parts stay single too, so glass still sorts
 // one piece at a time. The originals keep their entities (and any hit-test data) but stop
 // drawing. Material changes (emissive flashes) still show, since the merged mesh shares them.
+// Plush fur shells (plush-fur.js) are never merged: the merged mesh gets shells of its own.
 const NORM = {[TYPE_INT8]: 127, [TYPE_UINT8]: 255, [TYPE_INT16]: 32767, [TYPE_UINT16]: 65535};
-const mergeable = mi => mi.material.blendType === BLEND_NONE && !mi.skinInstance && !mi.morphInstance &&
+const mergeable = mi => mi.material.blendType === BLEND_NONE && !mi.material.__fur && !mi.skinInstance && !mi.morphInstance &&
     mi.mesh.primitive[0].type === PRIMITIVE_TRIANGLES && Object.keys(mi.parameters).length === 0 &&
     mi.mesh.vertexBuffer.storage.byteLength > 0;   // memory-trim.js drops the CPU copy once loading ends
 

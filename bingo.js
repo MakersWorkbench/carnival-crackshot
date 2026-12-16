@@ -1,8 +1,15 @@
-import {Texture,Vec3,VertexIterator} from "playcanvas";
+import {Texture,Vec3,VertexIterator,ADDRESS_REPEAT} from "playcanvas";
 import {batchStatic} from "./static-batch.js";
+import {lampSpots} from "./darts-pub.js";
+import {drawPoster} from "./midway-dress.js";
 import {range,deal,call,lines,settings,launch,step,tilt,ramp,pocketCount,recordCall} from "./bingo.mjs";
 import logo from "./textures/bingo-inlay.png?url";
-import wood from "./textures/midway2/counter-broadside_color.webp?url";
+import wood from "./textures/midway2/counter-bingo_color.webp?url";
+import woodRough from "./textures/midway2/counter-bingo_rough.webp?url";
+import woodNormal from "./textures/midway2/counter-bingo_normal.webp?url";
+import slatColor from "./textures/midway2/painted-slat_color.webp?url";
+import slatRough from "./textures/midway2/painted-slat_rough.webp?url";
+import slatNormal from "./textures/midway2/painted-slat_normal.webp?url";
 
 // The attraction is baked into six shared surfaces. Collapse only its vertices below ground.
 export function clearCarousel(midway){
@@ -38,13 +45,34 @@ function card(c,g,i,label,accent){
         word(c,n||"★",x,y+3,60,g.called.has(n)?"white":ink);
     });
 }
+const OUTLINE="M18 90 L120 66 L155 30 L380 30 Q512 -23 644 30 L869 30 L904 66 L1006 90 L974 183 L919 180 L879 225 L145 225 L105 180 L50 183 Z";
+// The same outline as points (sign units, 1024 by 256), for the chase bulbs.
+function outlinePoints(step){
+    const corners=[[18,90],[120,66],[155,30],[380,30],"Q",[869,30],[904,66],[1006,90],[974,183],[919,180],[879,225],[145,225],[105,180],[50,183],[18,90]];
+    const path=[];
+    for(const p of corners){
+        if(p==="Q"){for(let i=1;i<=24;i++){const t=i/24;path.push([(1-t)**2*380+2*t*(1-t)*512+t*t*644,(1-t)**2*30+2*t*(1-t)*-23+t*t*30]);}}
+        else path.push(p);
+    }
+    const lens=path.slice(1).map((p,i)=>Math.hypot(p[0]-path[i][0],p[1]-path[i][1]));
+    const total=lens.reduce((a,b)=>a+b),n=Math.round(total/step),out=[];
+    for(let k=0,i=0,start=0;k<n;k++){
+        const d=k*total/n;
+        while(d>start+lens[i]){start+=lens[i];i++;}
+        const t=(d-start)/lens[i],[ax,ay]=path[i],[bx,by]=path[i+1];
+        out.push([ax+(bx-ax)*t,ay+(by-ay)*t]);
+    }
+    return out;
+}
 function marquee(c,inside){
     c.save();c.scale(2,2);
-    const outline=new Path2D("M18 90 L120 66 L155 30 L380 30 Q512 -23 644 30 L869 30 L904 66 L1006 90 L974 183 L919 180 L879 225 L145 225 L105 180 L50 183 Z");
+    const outline=new Path2D(OUTLINE);
     c.fillStyle="#381735";c.fill(outline);c.lineJoin="round";
     for(const [w,color] of [[26,"#48172e"],[18,"#f5a339"],[10,"#ac2345"]]){
         c.strokeStyle=color;c.lineWidth=w;c.stroke(outline);
     }
+    // The big front sign's lettering and lamps are built in 3D (channel letters and real bulbs).
+    if(!inside){c.restore();return;}
     c.setLineDash([1,18]);c.lineCap="round";c.lineWidth=7;c.strokeStyle=cream;c.stroke(outline);c.setLineDash([]);
     const title=inside?"Champion's Hall BINGO":"BINGO BATTLE";
     c.font=inside?"italic 900 94px Georgia":"900 132px Arial Black, Arial";
@@ -85,21 +113,39 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
     const load=async(url,art,draw)=>{
         const img=new Image();img.src=url;await img.decode();draw(art.c,img);art.refresh();
     };
-    const timber=print(1024,256),silk=print(1024,512,c=>{c.fillStyle="white";c.fillRect(0,0,1024,512)});
+    const timber=print(2048,208),silk=print(1024,512,c=>{c.fillStyle="white";c.fillRect(0,0,1024,512)});
     // The cover shares the ball artwork and the upright orientation of the number plate.
     const cover=print(256,256,null,true);
-    const loaded=Promise.all([load(wood,timber,(c,i)=>c.drawImage(i,0,0,1024,256)),load(logo,silk,(c,i)=>{
+    const loaded=Promise.all([load(wood,timber,(c,i)=>c.drawImage(i,0,0,2048,208)),load(logo,silk,(c,i)=>{
         for(let j=0;j<4;j++)c.drawImage(i,32+j*256,160,192,192);
         const face=cover.c;
         dot(face,128,128,122,"white");
         face.save();face.clip();face.drawImage(i,19,19,218,218);face.restore();
         cover.refresh();
     })]);
+    const map=(url,srgb)=>{
+        const t=new Texture(app.graphicsDevice,{name:"Bingo "+url.split("/").pop(),srgb,anisotropy:8,addressU:ADDRESS_REPEAT,addressV:ADDRESS_REPEAT});
+        const img=new Image();img.onload=()=>{if(!t.destroyed)t.setSource(img);};img.src=url;res.push(t);return t;
+    };
+    // French-polished walnut: MaterialCraft roughness and normal under a clear coat, like the other Midway counters.
+    timber.m.normalMap=map(woodNormal,false);timber.m.bumpiness=1;
+    timber.m.glossMap=map(woodRough,false);timber.m.glossMapChannel="g";timber.m.glossInvert=true;timber.m.gloss=1;
+    timber.m.clearCoat=.55;timber.m.clearCoatGloss=.86;timber.m.emissiveIntensity=.42;timber.m.update();
     silk.m.gloss=.91;silk.m.emissiveIntensity=.26;silk.m.update();
     const ball=part(root,"sphere",silk.m,0,0,0,.186,.186,.186);
-    box(plum,0,2.15,-3.68,9.8,4.3,.19);
-    box(dark,0,.02,0,9.8,.09,7.6);box(teal,0,4.37,0,9.95,.23,7.85);
-    box(plum,0,.54,3.37,9.75,1.04,.89);box(oak,0,1,3.37,9.82,.14,1);
+    // Polish pass: the TextureCraft wood and MaterialCraft normal and roughness maps the other Midway booths use.
+    const slatMaps={color:map(slatColor,true),rough:map(slatRough,false),normal:map(slatNormal,false)};
+    function slatted(hex,light,tile){
+        const m=mat(hex,light);m.name="Bingo painted slats "+hex+" "+tile;
+        m.diffuseMap=m.emissiveMap=slatMaps.color;m.normalMap=slatMaps.normal;m.bumpiness=.9;
+        m.glossMap=slatMaps.rough;m.glossMapChannel="g";m.glossInvert=true;m.gloss=1;
+        for(const k of ["diffuse","emissive","normal","gloss"])m[k+"MapTiling"].set(...tile);
+        m.update();return m;
+    }
+    // The back wall: 1 m slat sheets across its 9.8 by 4.3 m face.
+    box(slatted("#7a2450",.36,[9.8,4.3]),0,2.15,-3.68,9.8,4.3,.19);
+    box(dark,0,.02,0,9.76,.09,7.56);box(teal,0,4.37,0,9.95,.23,7.85);
+    box(plum,0,.54,3.37,9.75,1.04,.89);box(oak,0,.995,3.37,9.82,.14,1);
     part(fixed,"plane",timber.m,0,1.073,3.37,9.82,1,1);
     for(const y of [.14,.92,1.04,4.26,4.45])box(gold,0,y,3.91,9.91,.046,.07);
     for(let j=-6;j<=6;j++){
@@ -108,15 +154,58 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         box(gold,X,.54,3.87,.37,.37,.048).setLocalEulerAngles(0,0,45);
         orb(j%2?rose:ivory,X,.54,3.91,.3,.3,.085);
     }
+    const tealSlat=slatted("#0f8a8f",.34,[.125,4.16]);
     for(const side of [-1,1]){
         box(plum,4.82*side,2.11,0,.14,4.22,7.6);
-        for(let j=-8;j<=8;j++)box(j%2?teal:gold,4.73*side,2.16,j*.44,.065,4.16,j%2?.34:.038);
+        for(let j=-8;j<=8;j++)box(j%2?tealSlat:gold,4.73*side,2.16,j*.44,.065,4.16,j%2?.34:.038);
         cyl(teal,4.75*side,2.2,3.88,.32,4.4,.32);
         for(let i=0;i<18;i++)orb(lamp,4.75*side,.23+i*.228,4.04,.084,.084,.084);
         for(let i=0;i<5;i++)box(i%2?gold:teal,side*(4.4-i*.124),2,-3.54,.085,4,.085);
     }
     for(let i=-22;i<=22;i++)orb(lamp,i*.208,4.31,3.98,.094,.094,.094);
     panel(print(2048,512,c=>marquee(c,false),true).m,0,5.28,4,9.6,2.4);
+    // Bulb-lit channel letters and a chase-bulb border, lit like the Dapper Darts and Midway marquees:
+    // warm white glass glowing amber, each lamp seated in a brass collar.
+    function bulb(name,ei){
+        const m=finish("Bingo marquee "+name,"#fff6de");m.emissive.fromString("#ffd88e");m.emissiveIntensity=ei;m.gloss=.6;m.update();res.push(m);return m;
+    }
+    const collar=mat("#8c6a40",.15),letterLamp=bulb("letter lamps",2.6),chase=[0,1,2].map(i=>bulb("chase lamps "+i,2));
+    // Sign units (the plaque art is 1024 by 256 over 9.6 by 2.4 m) to booth space; the art's left is the booth's +x.
+    const sign=(u,v)=>[(.5-u/1024)*9.6,5.28+(.5-v/256)*2.4];
+    outlinePoints(21).forEach(([u,v],i)=>{
+        const [X,Y]=sign(u,v);
+        cyl(collar,X,Y,4.012,.12,.014,.12).setLocalEulerAngles(90,0,0);
+        orb(chase[i%3],X,Y,4.05,.088,.088,.07);
+    });
+    {
+        const text="BINGO BATTLE",font="900 240px Arial Black, Arial",width=7.5,height=.98,cx=0,cy=5.27,depth=.14,lampR=.036,spacing=.135;
+        const probe=document.createElement("canvas").getContext("2d");probe.font=font;
+        const mt=probe.measureText(text),asc=mt.actualBoundingBoxAscent,desc=mt.actualBoundingBoxDescent;
+        const left=mt.actualBoundingBoxLeft,tw=left+mt.actualBoundingBoxRight,pad=16;
+        const cw=Math.ceil(tw)+pad*2,ch=Math.ceil(asc+desc)+pad*2,s=Math.min(width/tw,height/(asc+desc)),ox=pad+left,oy=pad+asc;
+        let alpha;
+        const face=print(cw,ch,c=>{
+            c.font=font;c.textBaseline="alphabetic";c.fillStyle=pink;c.fillText(text,ox,oy);
+            alpha=c.getImageData(0,0,cw,ch).data;
+            c.globalCompositeOperation="source-atop";c.lineJoin="round";c.lineWidth=18;c.strokeStyle=cream;c.strokeText(text,ox,oy);
+        },true);
+        face.m.emissiveIntensity=.55;face.m.gloss=.7;face.m.update();
+        // Gilt returns: the letter outline stacked behind the face so the letters read as cast metal from the side.
+        const gilt=finish("Bingo marquee letter returns","#b98d34");
+        gilt.useMetalness=true;gilt.metalness=.7;gilt.gloss=.6;gilt.opacityMap=face.m.diffuseMap;gilt.opacityMapChannel="a";gilt.alphaTest=.45;gilt.update();res.push(gilt);
+        for(let z=4.011;z<4+depth-.005;z+=.011)panel(gilt,cx,cy,z,cw*s,ch*s);
+        panel(face.m,cx,cy,4+depth,cw*s,ch*s);
+        for(const [px,py] of lampSpots(alpha,cw,ch,s,lampR,spacing)){
+            const X=cx+(cw/2-px)*s,Y=cy+(ch/2-py)*s;
+            cyl(collar,X,Y,4+depth+.006,lampR*3,.008,lampR*3).setLocalEulerAngles(90,0,0);
+            orb(letterLamp,X,Y,4+depth+lampR*.7,lampR*2.3,lampR*2.3,lampR*1.9);
+        }
+    }
+    const chaseOn=dt=>{
+        const k=Math.floor(performance.now()/260)%3;
+        chase.forEach((m,i)=>{const v=i===k?2.6:.55;if(m.emissiveIntensity!==v){m.emissiveIntensity=v;m.update();}});
+    };
+    app.on("update",chaseOn);
     panel(print(2048,512,c=>marquee(c,true),true).m,0,3.5,-3.22,6.2,1.55);
     const boards=range(3).map(i=>{
         const a=print(500,600),X=(i-1)*1.94;
@@ -139,7 +228,7 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
             const xx=X-.17+j*.16;
             cyl([rose,aqua,blue][j],xx,1.22,3.12,.128,.29,.128);cyl(ivory,xx,1.4,3.12,.096,.09,.096);
         }
-        cyl(teal,X+.36,1.28,3.48,.138,.4,.138);cyl(ivory,X+.36,1.29,3.48,.14,.156,.14);
+        cyl(teal,X+.36,1.28,3.48,.138,.4,.138);cyl(ivory,X+.36,1.29,3.48,.148,.156,.148);
         orb(teal,X+.36,1.47,3.48,.14,.14,.14);cyl(teal,X+.36,1.55,3.48,.062,.16,.062);cyl(gold,X+.36,1.64,3.48,.075,.028,.075);
     }
     // Numbered enamel medallions set into the polished rail.
@@ -151,26 +240,31 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         part(fixed,"plane",inlay.m,X,1.078,3.65,.31,1,.31);
     }
     const plushCard=print(500,600,c=>card(c,deal(52,1),0,"B I N G O",mint));
+    // Prize plush gets its own velour materials so plush-fur.js gives it fur like every other booth.
+    function velour(color){
+        const m=finish("Bingo plush velour "+color,color);m.emissive.copy(m.diffuse);m.emissiveIntensity=.3;m.gloss=.12;m.update();res.push(m);return m;
+    }
+    const fRose=velour(pink),fBlue=velour("#397cef"),fAqua=velour(mint),fIvory=velour(cream),fGold=velour("#e69a38");
     function plush(X,Y,Z,k){
         cyl(gold,X,(4.26+Y)/2,Z,.017,4.26-Y,.017);
         if(k<3){
-            const color=[rose,blue,aqua][k];
+            const color=[fRose,fBlue,fAqua][k];
             orb(color,X,Y,Z,.49,.75,.46);cyl(color,X,Y+.25,Z,.36,.22,.36);
-            cyl(ivory,X,Y+.41,Z,.29,.17,.29);orb(ivory,X,Y+.5,Z,.3,.095,.3);
+            cyl(fIvory,X,Y+.41,Z,.29,.17,.29);orb(fIvory,X,Y+.5,Z,.3,.095,.3);
             for(const side of [-1,1])orb(color,X+side*.23,Y-.1,Z,.18,.25,.18);
         }else if(k===3){
-            box(rose,X,Y,Z,.61,.73,.22);panel(plushCard.m,X,Y,Z+.12,.56,.68);
+            box(fRose,X,Y,Z,.61,.73,.22);panel(plushCard.m,X,Y,Z+.12,.56,.68);
         }else{
-            orb(gold,X,Y,Z,.95,.53,.5);orb(rose,X,Y-.18,Z,.98,.19,.54);
+            orb(fGold,X,Y,Z,.95,.53,.5);orb(fRose,X,Y-.18,Z,.98,.19,.54);
             for(let j=-2;j<=2;j++){
                 const h=j%2?.33:.49;
-                orb(gold,X+j*.19,Y+.16,Z,.19,h,.26);orb(lamp,X+j*.19,Y+.16+h/2,Z,.104,.104,.104);
+                orb(fGold,X+j*.19,Y+.16,Z,.19,h,.26);orb(lamp,X+j*.19,Y+.16+h/2,Z,.104,.104,.104);
             }
         }
         for(const j of [-1,1]){
             orb(dark,X+j*.09,Y+.03,Z+.236,.055,.075,.033);
             orb(ivory,X+j*.09-.008,Y+.047,Z+.253,.017,.017,.01);
-            orb(k===3?rose:ivory,X+j*.13,Y-.34,Z+.06,.16,.14,.2);
+            orb(k===3?fRose:fIvory,X+j*.13,Y-.34,Z+.06,.16,.14,.2);
         }
         for(let j=-3;j<=3;j++)orb(dark,X+j*.018,Y-.07+j*j*.003,Z+.245,.024,.024,.02);
     }
@@ -179,6 +273,44 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         plush(side*3.14,3.67,-1.7+j*1.45,(j+2)%5);
     }
     for(let i=-3;i<=3;i++)plush(i*.8,3.88,1.92,Math.abs(i)===0?4:Math.abs(i)-1);
+    // Prize shelves packed with seated velour plush: stepped stands in both front corners behind the rail
+    // and tall stands against the back wall either side of the house boards.
+    const furs=[fRose,fBlue,fAqua,fGold,fIvory];
+    function seated(X,Y,Z,k,s){
+        const body=furs[k%5],trim=furs[(k+2)%5];
+        orb(body,X,Y+.15*s,Z,.36*s,.32*s,.3*s);orb(body,X,Y+.42*s,Z+.01*s,.3*s,.28*s,.27*s);
+        for(const j of [-1,1]){
+            orb(body,X+j*.11*s,Y+.56*s,Z,.1*s,.11*s,.07*s);
+            orb(trim,X+j*.12*s,Y+.05*s,Z+.12*s,.12*s,.1*s,.15*s);
+            orb(dark,X+j*.055*s,Y+.45*s,Z+.13*s,.04*s,.05*s,.03*s);
+        }
+        orb(trim,X,Y+.37*s,Z+.13*s,.13*s,.09*s,.06*s);orb(dark,X,Y+.4*s,Z+.158*s,.035*s,.026*s,.02*s);
+    }
+    function stand(x0,x1,z,tiers){
+        const n=Math.floor((x1-x0)/.26),w=x1-x0,cx=(x0+x1)/2;
+        tiers.forEach(([y,dz],t)=>{
+            box(oak,cx,y-.02,z+dz,w,.04,.3);box(gold,cx,y-.045,z+dz+.152,w+.024,.03,.012);
+            // One backboard per step depth (a stand whose shelves share a depth gets a single full-height back).
+            const last=tiers.findLastIndex(q=>q[1]===dz);
+            if(last===t)box(plum,cx,(y-.04)/2+.004,z+dz-.13,w-.012,y-.048,.035);
+            for(let i=0;i<n;i++)seated(x0+.13+i*(w-.26)/(n-1),y,z+dz,i*2+t+(x0>0?1:0),.52+((i+t)%3)*.05);
+        });
+        for(const x of [x0,x1])box(gold,x,(tiers.at(-1)[0]+.1)/2,z+tiers[0][1]-.15,.04,tiers.at(-1)[0]+.1,.04);
+    }
+    // Posters for other Midway games, framed and hung clear of the slatted side walls (slat faces at x ±4.6975).
+    const frameWood=mat("#3b2414",.2);
+    for(const [side,z,id] of [[1,-1.45,"broadside"],[1,.2,"soccer"],[-1,-1.45,"axe"],[-1,.2,"duck"]]){
+        const w=.62,h=.84,g=group(fixed,"Poster "+id);
+        g.setLocalPosition(side*4.655,1.72,z);g.setLocalEulerAngles(0,-90*side,0);
+        part(g,"box",frameWood,0,0,0,w+.08,h+.08,.024);
+        part(g,"plane",print(512,Math.round(512*h/w),c=>drawPoster(id,c,512,Math.round(512*h/w))).m,0,0,.016,w,1,h).setLocalEulerAngles(90,0,0);
+    }
+    for(const side of [-1,1]){
+        const [a,b]=side>0?[3.22,4.62]:[-4.62,-3.22];
+        stand(a,b,2.3,[[1.15,0],[1.47,-.34],[1.79,-.68]]);
+        const [c,d]=side>0?[2.96,4.62]:[-4.62,-2.96];
+        stand(c,d,-3.22,[[.9,0],[1.36,0],[1.82,0]]);
+    }
     const beaconLight=mat("#fff583",1.5);
     const beacons=[-1,1].map(side=>{
         const b=group(root,"Rotating beacon");b.setLocalPosition(side*2.99,2.75,-2.8);
@@ -335,6 +467,6 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         get hud(){return "Player "+(turn+1)+"   •   "+(pocketCount-g.turns)+" open holes   •   "+(g.called.size-1)+" called"},
         get result(){return notice+" · "+Math.max(...g.points||[0])/100+" tickets"},
         get stats(){return {score:Math.max(...g.points||[0]),stats,extra:{prize:notice}}},
-        destroy(){overlay.remove();root.destroy();res.forEach(r=>r.destroy())}
+        destroy(){app.off("update",chaseOn);overlay.remove();root.destroy();res.forEach(r=>r.destroy())}
     };
 }

@@ -71,7 +71,7 @@ export const BOOTHS = {
         stuffies: [["duckpin_pin", "Wobbles the Duckpin"], ["duckpin_ball", "Rolly the Bowling Ball"], ["duckpin_duck", "Strike the Bowling Duck"]] },
     broadside: { title: "Broadside", measure: r => r.stats.ships ?? 0, at: [2, 4, 6], label: v => v + " ships sunk",
         stuffies: [["broadside_cutlass", "Slash the Cutlass"], ["broadside_ship", "Salty the Pirate Ship"], ["broadside_kraken", "Inky the Kraken"]] },
-    luckyducks: { title: "Lucky Ducks", measure: r => r.score, at: [3, 5, 7], label: pts,
+    luckyducks: { title: "Lucky Ducks", measure: r => r.score, at: [600, 1200, 1800], label: pts,
         stuffies: [["ducks_rubberduck", "Quackers the Rubber Duck"], ["ducks_pondfish", "Finn the Pond Fish"], ["ducks_haybale", "Bales the Hay Bale"]] },
     dunk: {title:"Dunk Unk",measure:r=>r.score,at:[100,200,300],label:v=>v===100?"1 dunk":v/100+" dunks",
         stuffies:[["dunk_ball","Stitches the Baseball"],["dunk_towel","Terry the Towel"],["dunk_clown","Bubbles the Clown"]]},

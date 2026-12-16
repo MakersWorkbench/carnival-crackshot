@@ -113,7 +113,7 @@ export class Kit {
 
 // Lamp seats for channel letters (the marquee.py method): erode the glyph mask on a grid of step
 // lampR*.48, keep cells at least a lamp radius deep, take the deepest first and space them out.
-function lampSpots(alpha, cw, ch, s, lampR, spacing) {
+export function lampSpots(alpha, cw, ch, s, lampR, spacing) {
     const g = lampR * .48, gp = g / s, gw = Math.floor(cw / gp), gh = Math.floor(ch / gp), d = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++)
         d[j*gw+i] = alpha[(Math.floor((j+.5)*gp) * cw + Math.floor((i+.5)*gp)) * 4 + 3] > 127 ? 1e6 : 0;
@@ -623,7 +623,16 @@ export function dressPub(app, root, { flight, fetchModel }) {
         for (const [i,y] of [1.35,2.19,3.03,3.87].entries()) {
             kit.add(C.green,"box",[x,y,3.35],[.82,.075,.71]);
             kit.add(C.brass,"box",[x,y,3.71],[.82,.022,.02]);
-            if (i<3) prize((side<0?[0,2,5]:[3,4,1])[i],[x,y+.04,3.39],-side*8,1.55);
+            // Each shelf is packed: three plush across the back on an oak riser, three smaller in front.
+            if (i<3) {
+                kit.add(C.oak,"box",[x,y+.1675,3.17],[.7,.26,.26]);
+                for (const [k,dx] of [-.225,0,.225].entries()) {
+                    prize(i*3+k+(side<0?0:6),[x+dx,y+.2975,3.17],-side*8,.74);
+                    prize(i*3+k+(side<0?4:9),[x+dx*1.05,y+.0375,3.5],-side*8,.66);
+                }
+                // and four small ones hang on strings from the underside of the shelf above.
+                for (const [k,dx] of [-.27,-.09,.09,.27].entries()) prize(i*4+k+(side<0?1:7),[x+dx,0,3.6],-side*8,.42,y+.8025);
+            }
             else for(let k=0;k<5;k++) glow.add(chase[k%3],"ball",[x+(k-2)*.15,y,3.74],[.06,.06,.06]);
         }
         light("Prize case "+side,[x,2.72,4.98],3.45,1.4);

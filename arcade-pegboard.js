@@ -1,18 +1,20 @@
 // Big Top Drop: the giant stand-up peg board (wallet id "pegdrop"). Model: Assets/Ticket Arcade/build_pegboard.py.
 // The player slides the carriage along the top rail and lets go. The wallet picks the path (big-top.mjs, pegdrop):
-// path[i] is the peg the puck strikes in row i, and path[10] / 2 is the bin. This rig only animates that path.
+// path[10] / 2 is the bin. The puck gets there by real bounces worked out in arcade-pegsim.js, replayed here.
 // The numbers below mirror the build script, in the board's own space (floor at y 0, face at z 0, player at +z).
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-pegboard.glb?url";
 import { bins } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 import { pic, drawPic } from "./arcade-pics.js";
+import { simulateDrop, REC_DT } from "./arcade-pegsim.js";
 
 const H = .085, ROW0 = 2.42, DV = .165, PUCK_R = .05, PUCK_Z = .035, CARRIAGE_Y = 2.62, BIN_BOT = .48;
 const LIFT = PUCK_R + .0095;                     // the puck resting on a peg shaft
+const PEG_ROWS = 10;                              // pin rows 0-9; row 10 is the bins
 const TX = 1.13, TUBE_BOT = .52, TUBE_TOP = 2.49, ELBOW = .13;
 const xs = p => (p - 10) * H;
-const G = 6.2;                                   // a slower gravity than real, so every bounce reads
+const G = 9;                                     // matches arcade-pegsim.js
 const PRESS = new Vec3(0, -Math.cos(25 * Math.PI / 180), -Math.sin(25 * Math.PI / 180));
 const STAKE = 5;
 const best = Math.max(...bins);
@@ -125,8 +127,8 @@ function rigPegboard(ctx) {
     const carriage = ctx.node("Carriage"), puck = ctx.node("Puck"), crest = ctx.node("Crest star"), button = ctx.node("Play button");
     const home = {carriage: carriage.getLocalPosition().clone(), button: button.getLocalPosition().clone()};
     let k = 5, cx = xs(20), aimFrom = 10;        // chosen slot, carriage x, last slot crossed (for rail clicks)
-    let puckState = "seated", puckT = 0, puckX = cx, puckY = CARRIAGE_Y, puckSpin = 0, puckScale = 1;
-    let hops = [], hopAt = 0, path = null, landedBin = -1, won = 0, settle = 0;
+    let puckState = "seated", puckT = 0, puckX = cx, puckY = CARRIAGE_Y, puckSpin = 0, puckSpinV = 0, puckScale = 1;
+    let run = null, evAt = 0, spin0 = 0, path = null, landedBin = -1, won = 0, settle = 0, landed = false;
     let starSpin = 0, starSpeed = .6, pressT = 1, flash = 0, show = null, chase = 1, ret = 0;
     let say = "", lastPed = "";
     const ped = (big, small, tone) => { const key = big + small + tone; if (key !== lastPed) { lastPed = key; ctx.repaint("Art pedestal", big, small, tone); } };
@@ -139,32 +141,23 @@ function rigPegboard(ctx) {
         puck.setLocalScale(puckScale, puckScale, puckScale);
     }
     function press() { pressT = 0; ctx.sound("buttonPress"); }
-    // Builds the bounce list from the wallet's path: row 0 is reached by the release fall. The pins have a little
-    // spring and the puck a little bounce, so no two drops look alike: each hop's height and sideways kick vary
-    // (e > 1 throws the puck out sideways early, o swings it a touch wide), and now and then the puck rattles on a
-    // pin, a quick hop in place, before it falls off one side.
+    // The wallet alone decides the bin; arcade-pegsim.js finds a run of real bounces that ends in it, and this replays it.
     function plan(p) {
-        hops = [];
-        let x = xs(p[0]), y = ROW0 + LIFT;
-        const add = (x0, y0, x1, y1, T, row, last, e = 1, o = 0, soft = false) =>
-            hops.push({x0, y0, x1, y1, T, vy: (y1 - y0 + G * T * T / 2) / T, row, last, e, o, soft});
-        for (let i = 1; i <= 10; i++) {
-            const last = i === 10, x1 = xs(p[i]), y1 = last ? BIN_BOT + PUCK_R : ROW0 - i * DV + LIFT;
-            if (!last && Math.random() < .2) add(x, y, x, y, .1 + Math.random() * .06, i - 1, false, 1, 0, true);
-            const T = last ? .42 : .19 + Math.random() * .15;
-            add(x, y, x1, y1, T, i, last, 1 + Math.random() * .9, (Math.random() - .3) * .16);
-            x = x1; y = y1;
-        }
+        run = simulateDrop(p[0] / 2, p[10] / 2); evAt = 0;
+        if (run) return;
+        // never seen in 660 test drops: a plain fall into the bin so the round still ends
+        const x = xs(p[10]), pts = [];
+        for (let t = 0, y = ROW0 + LIFT; y > BIN_BOT + PUCK_R; t += REC_DT) { y = ROW0 + LIFT - G * t * t / 2; pts.push(x, Math.max(BIN_BOT + PUCK_R, y), 0); }
+        run = {pts, ev: [], T: (pts.length / 3 - 1) * REC_DT, x, w: 0};
     }
     function release() {
-        puckState = "fall"; puckT = 0; puckX = xs(2 * k); puckY = CARRIAGE_Y;
+        puckState = "fall"; puckT = 0; puckX = xs(2 * k); puckY = CARRIAGE_Y; landed = false; puckSpinV = 0; run = null;
         ctx.sound("puckRelease"); press();
         starSpeed = 2.4; chase = 3;
         ped("GOOD LUCK!", "DROPPING FROM SLOT " + (k + 1), "drop");
     }
-    function hit(row, soft = false) {
-        const v = (soft ? .2 : .4) + Math.random() * (soft ? .2 : .5);
-        ctx.sound("pegClack", {vel: v, row, pitch: .96 + Math.random() * .08});
+    function clack(row, v) {
+        ctx.sound("pegClack", {vel: .2 + v * .7, row, pitch: .96 + Math.random() * .08});
         flash = .09;
     }
 
@@ -211,7 +204,8 @@ function rigPegboard(ctx) {
             if (type === "pointerup") { const input = this.act(); if (input) ctx.commit(input); }
         },
         result(out) { path = out.path; landedBin = path[10] / 2; won = out.tickets; plan(path); },
-        done: () => puckState === "binned" && settle > .35,
+        // latched, so a long frame that carries the puck straight on into the trap still ends the round
+        done: () => landed && (puckState !== "binned" || settle > .35),
         celebrate(n) {
             show = {t: 0, n, count: 0};
             starSpeed = n >= best ? 9 : n > 0 ? 5 : .3;
@@ -219,7 +213,7 @@ function rigPegboard(ctx) {
             if (n >= best) ctx.sound("relayChase", {n: 14, delay: .2});
         },
         leave() {
-            if (!hops.length && (puckState === "fall" || puckState === "wait")) puckState = "seated";
+            if (!run && (puckState === "fall" || puckState === "wait")) puckState = "seated";
             else if (puckState === "fall" || puckState === "hop" || puckState === "wait") { puckState = "binned"; settle = 1; }
             ped("INSERT " + STAKE, "TICKETS · PRESS PLAY", "idle"); chase = 1; starSpeed = .6;
         },
@@ -227,7 +221,7 @@ function rigPegboard(ctx) {
             // carriage: glides to the chosen slot while aiming, home otherwise
             const seated = puckState === "seated";
             const want = ctx.playing?.phase === "aim" && seated ? xs(2 * k) : puckState === "seated" || puckState === "return" || puckState === "tube" ? xs(20) : cx;
-            const step = Math.sign(want - cx) * Math.min(Math.abs(want - cx), dt * 1.6);
+            const step = Math.sign(want - cx) * Math.min(Math.abs(want - cx), dt * (seated ? 1.6 : 3));
             if (step) {
                 cx += step;
                 const slot = Math.round(cx / (2 * H) + 5);
@@ -241,38 +235,39 @@ function rigPegboard(ctx) {
             else if (puckState === "fall") {
                 const y = CARRIAGE_Y - G * puckT * puckT / 2;
                 if (y <= ROW0 + LIFT) {
-                    puckY = ROW0 + LIFT; hit(0);
-                    if (hops.length) { puckState = "hop"; hopAt = 0; puckT = 0; }
-                    else { puckState = "wait"; puckT = 0; }
+                    puckY = ROW0 + LIFT;
+                    if (run) { puckState = "hop"; puckT = 0; spin0 = puckSpin; }
+                    else { puckState = "wait"; puckT = 0; ctx.sound("pegClack", {vel: .5, row: 0}); }
                 } else puckY = y;
             } else if (puckState === "wait") {
                 // the wallet has not answered yet: the puck teeters on the top peg
                 puckY = ROW0 + LIFT + Math.abs(Math.sin(puckT * 9)) * .012 * Math.exp(-puckT * 2);
-                if (hops.length) { puckState = "hop"; hopAt = 0; puckT = 0; hit(0); }
+                if (run) { puckState = "hop"; puckT = 0; spin0 = puckSpin; }
             } else if (puckState === "hop") {
-                let h = hops[hopAt];
-                while (h && puckT >= h.T) {
-                    puckT -= h.T; puckX = h.x1; puckY = h.y1; hopAt++;
-                    if (h.last) { puckState = "binned"; settle = 0; ctx.sound("puckLand", {vel: .8}); flash = .2; break; }
-                    hit(h.row, h.soft);
-                    h = hops[hopAt];
-                }
-                if (puckState === "hop" && h) {
-                    const u = puckT / h.T, nx = h.x0 + (h.x1 - h.x0) * (1 - (1 - u) ** h.e + h.o * Math.sin(Math.PI * u));
-                    puckSpin -= (nx - puckX) / PUCK_R;
-                    puckX = nx; puckY = h.y0 + h.vy * puckT - G * puckT * puckT / 2;
+                // replay the simulated run: every strike clacks, and the puck spins the way it was thrown
+                while (evAt < run.ev.length && run.ev[evAt] <= puckT) { clack(run.ev[evAt + 1], run.ev[evAt + 2]); evAt += 3; }
+                if (puckT >= run.T) {
+                    puckX = run.x; puckY = BIN_BOT + PUCK_R; puckSpinV = run.w; puckSpin = spin0 + run.pts.at(-1);
+                    puckState = "binned"; settle = 0; landed = true; ctx.sound("puckLand", {vel: .8}); flash = .2;
+                } else {
+                    const p = run.pts, n = p.length / 3, f = Math.min(puckT / REC_DT, n - 1), j = Math.min(Math.floor(f), n - 2), u = f - j;
+                    puckX = p[3 * j] + (p[3 * j + 3] - p[3 * j]) * u;
+                    puckY = p[3 * j + 1] + (p[3 * j + 4] - p[3 * j + 1]) * u;
+                    puckSpin = spin0 + p[3 * j + 2] + (p[3 * j + 5] - p[3 * j + 2]) * u;
                 }
             } else if (puckState === "binned") {
-                settle += dt;
+                settle += dt; puckSpin += puckSpinV * dt; puckSpinV *= Math.exp(-dt * 6);
                 puckY = BIN_BOT + PUCK_R + Math.abs(Math.sin(settle * 14)) * .03 * Math.exp(-settle * 7);
-                // after the payout show the puck drops through the trap and rides back up the tube
-                if (show && show.t > 2.4 || (!ctx.playing && settle > 1.2)) { puckState = "trap"; puckT = 0; }
+                // the puck drops through the trap and rides back up the tube while the bin is still blinking. This
+                // runs on its own clock: pressing Play again clears the payout show, so waiting on it left the puck
+                // in the bin for good and the next round could never drop.
+                if (settle > .9) { puckState = "trap"; puckT = 0; }
             } else if (puckState === "trap") {
-                puckScale = Math.max(0, 1 - puckT / .25); puckY -= dt * .3;
-                if (puckT > .5) { puckState = "tube"; puckT = 0; puckScale = 1; ctx.sound("tubeWhoosh", {dur: 1.1}); ret = 0; }
+                puckScale = Math.max(0, 1 - puckT / .2); puckY -= dt * .3;
+                if (puckT > .3) { puckState = "tube"; puckT = 0; puckScale = 1; ctx.sound("tubeWhoosh", {dur: .7}); ret = 0; }
             } else if (puckState === "tube") {
                 // up the glass tube, round the elbow and across into the carriage at home
-                ret = Math.min(1, ret + dt / 1.2);
+                ret = Math.min(1, ret + dt / .7);
                 const up = TUBE_TOP - TUBE_BOT, arc = Math.PI / 2 * ELBOW, across = TX - ELBOW - xs(20), total = up + arc + across;
                 let s = (1 - (1 - ret) ** 2) * total;
                 if (s < up) { puckX = TX; puckY = TUBE_BOT + s; }

@@ -44,7 +44,7 @@ export const GAMES = {
     dunk:{name:"Dunk Unk",scoreMax:300,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dunks","max","hits")],round:[["Dunks","hits","int"],["Baseballs","thrown","int"]]},
     bingo:{name:"Bingo Battle",scoreMax:1000,ticketsMax:10,minSeconds:0,limits:bingoLimits,metrics:[],round:[["Rolls","turns","int"],["Players","players","int"],["Outcome","prize","text"]]},
     broadside:{name:"Broadside",scoreMax:2700,ticketsMax:10,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
-    luckyducks:{name:"Lucky Ducks",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{first:3,second:3,third:3},metrics:[],round:[["First duck","first","int"],["Second duck","second","int"],["Third duck","third","int"],["Prize","prize","text"]]},
+    luckyducks:{name:"Lucky Ducks",scoreMax:8965,ticketsMax:10,minSeconds:0,limits:{ducks:60,best:300},metrics:[m("best","Best duck","max","best")],round:[["Ducks caught","ducks","int"],["Best duck","best","int"],["Prize","prize","text"]]},
     onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
     axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
@@ -181,7 +181,7 @@ export function ticketsFor(game, score, stats = {}) {
 function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
     switch (game) {
-        case "luckyducks": return [st.first,st.second,st.third].every(n=>Number.isInteger(n)&&n>=1)&&score===st.first+st.second+st.third;
+        case "luckyducks": return Number.isInteger(st.ducks)&&Number.isInteger(st.best)&&(st.ducks===0?score===0&&st.best===0:st.best>=1&&score>=st.best+(st.ducks-1)*st.ducks/2&&score<=st.best+(st.ducks-1)*150);
         case "onpoint": return st.pop>=3&&[st.still,st.swing,st.cross,st.retreat,st.pop].every(Number.isInteger)&&score===st.still+st.swing+st.cross+st.retreat+st.pop;
         case "ski": return st.thrown===9 && Number.isInteger(st.hits) && score%10===0 && score>=10*st.hits && score<=100*st.hits;
         case "beaver": return Number.isInteger(st.hits) && Number.isInteger(st.thrown) && st.hits<=st.thrown && score===10*st.hits;

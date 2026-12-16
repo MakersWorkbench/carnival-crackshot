@@ -106,8 +106,8 @@ export function playArcade(state, game, input, random = Math.random, now = Date.
         if(!state.serial || input?.serial!==state.serial || state.pending!==game)return {error:"Round closed"};
         const outcome=resolveGame(game,input,random,state.pot);
         if(!outcome)return {error:"Invalid play"};
-        const extra=((outcome.seats??1)-1)*machine.stake;
-        if(extra>state.balance)return {error:"Not enough tickets for extra stations"};
+        const extra=outcome.extraStake??((outcome.seats??1)-1)*machine.stake;
+        if(extra>state.balance)return {error:outcome.extraStake?"You need "+(extra-state.balance)+" more tickets for that drum":"Not enough tickets for extra stations"};
         const entries=extra?[{at:now,kind:"stake",source:game,amount:-extra}]:[];
         entries.push({at:now,kind:"win",source:game,amount:outcome.tickets});
         // a claw machine wins the plush itself: every store adds `item` to the player's prizes

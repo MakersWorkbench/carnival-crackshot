@@ -1,6 +1,7 @@
 import { Application, Entity, FILLMODE_FILL_WINDOW, RESOLUTION_AUTO } from "playcanvas";
 import { CarnivalCrackshot } from "./carnival-crackshot.mjs";
 import { installSharedTextures } from "./shared-textures.js";
+import { installPlushFur } from "./plush-fur.js";
 
 const canvas = document.querySelector("canvas");
 const app = new Application(canvas);
@@ -20,6 +21,7 @@ await new Promise(resolve => { requestAnimationFrame(() => setTimeout(resolve, 0
 game.script.create(CarnivalCrackshot);
 document.getElementById("boot")?.remove();
 app.start();
+installPlushFur(app);
 
 // Screenshot mode: H hides every overlay (HUD, prompts, touch controls, cursor) and leaves only the 3D view.
 const hideStyle = document.createElement("style");

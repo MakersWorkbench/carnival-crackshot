@@ -29,9 +29,27 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     const keep = m => (owned.push(m), m);
 
     // Glass in the models is a placeholder: one shared clear, two-sided pane, like the pusher's.
+    // Low, soft specular: a mirror-bright pane threw a blinding lamp hotspot over Big Top Drop's board.
     const glass = keep(new StandardMaterial());
-    glass.name = "Arcade glass"; glass.diffuse.set(.06, .07, .09); glass.specular.set(.9, .9, .9); glass.gloss = .94;
+    glass.name = "Arcade glass"; glass.diffuse.set(.06, .07, .09); glass.specular.set(.1, .1, .1); glass.gloss = .6;
     glass.opacity = .09; glass.blendType = BLEND_NORMAL; glass.depthWrite = false; glass.cull = CULLFACE_NONE; glass.update();
+
+    // The models' lacquers, enamels and metals were authored glossy, so the tent's lamps hit the
+    // machine faces in hard white spots. Each shared material is made satin once, before any rig
+    // clones it: rougher everywhere, half the dielectric reflection. Lit parts and the clear domes,
+    // crystal and jewels keep their shine.
+    const satin = new WeakSet(), shiny = /dome|crystal|jewel|lamp|bulb|led strip|beacon|flame|chaser/i;
+    function matte(m) {
+        if (!m || satin.has(m)) return;
+        satin.add(m);
+        const lit = m.emissiveMap || m.emissive.r + m.emissive.g + m.emissive.b > .05;
+        if (lit || shiny.test(m.name)) return;
+        // glTF's metallic-roughness texture sets a metalness map on painted parts too; the factor says which are metal
+        const metal = m.useMetalness && m.metalness > .5;
+        m.gloss = m.glossMap ? m.gloss * (metal ? .6 : .45) : Math.min(m.gloss, metal ? .45 : .3);
+        if (!metal) m.specularityFactor = .5;
+        m.update();
+    }
 
     function canvasArt(name, w, h, lit = .75) {
         const c = document.createElement("canvas"); c.width = w; c.height = h;
@@ -98,6 +116,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
                             if (!bulbs[name]) { bulbs[name] = keep(mi.material.clone()); bulbs[name].name = name + " " + s.x; bulbs[name].base = bulbs[name].emissiveIntensity || 1; }
                             mi.material = bulbs[name]; r.castShadows = false;
                         }
+                        else matte(mi.material);
                     }
                     s.bulbs = bulbs; s.art = own;
                     s.rig = def.make(context(s));
@@ -196,7 +215,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         s.rig.result(p.out);
     }
     function landed(p) {
-        const n = p.out.tickets, stake = MACHINES[p.site.id].stake * (p.out.seats ?? 1);
+        const n = p.out.tickets, stake = MACHINES[p.site.id].stake * (p.out.seats ?? 1) + (p.out.extraStake ?? 0);
         p.phase = "result"; p.shown = p.after ?? balance(); p.flash = 2.6;
         if (p.out.prize !== undefined) {
             // a claw machine pays in plush, not tickets
@@ -278,9 +297,9 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
         if (p.phase === "show" && s.rig.done()) landed(p);
         if (p.flash > 0) p.flash = Math.max(0, p.flash - dt);
         if (p.phase !== "aim" && p.phase !== "sending" && p.phase !== "show") p.shown = p.after != null && p.phase === "result" ? p.after : balance();
-        const label = p.busy ? "Please wait…" : p.phase === "aim" ? s.rig.action : p.phase === "show" || p.phase === "sending" ? s.rig.action : p.phase === "result" ? "Play again · " + m.stake : "Play · " + m.stake + " tickets";
+        const label = p.busy ? "Please wait…" : p.phase === "aim" ? s.rig.action : p.phase === "show" || p.phase === "sending" ? s.rig.action : p.phase === "result" ? "Play again · " + m.price : "Play · " + m.price + " tickets";
         hud.set({
-            balance: p.shown, title: m.title + " · " + m.stake + " tickets",
+            balance: p.shown, title: m.title + " · " + m.price + " tickets",
             say: p.say || s.rig.say?.(p) || m.hint, go: label,
             disabled: p.busy || p.phase === "sending" || p.phase === "show" || (p.phase === "aim" && s.rig.ready && !s.rig.ready()),
             hot: p.phase === "idle" || p.phase === "result" || (p.phase === "aim" && !!s.rig.ready?.()),
@@ -292,7 +311,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     return {
         loaded, blockBoxes, sites, near, enter, key, tick, view,
         get active() { return !!play; },
-        get title() { const m = MACHINES[nearSite?.id]; return m ? m.title + " • " + m.stake + " tickets" : ""; },
+        get title() { const m = MACHINES[nearSite?.id]; return m ? m.title + " • " + m.price + " tickets" : ""; },
         destroy() { hud.destroy(); root.destroy(); owned.forEach(o => o.destroy?.()); }
     };
 }

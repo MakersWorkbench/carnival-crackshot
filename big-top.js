@@ -1,4 +1,4 @@
-import {Kit} from "./darts-pub.js";
+import {Kit,lampSpots} from "./darts-pub.js";
 import {inks,printSet,star} from "./big-top-print.js";
 import {mechanism} from "./big-top-motion.js";
 import {Color,Entity,Texture,VertexIterator} from "playcanvas";
@@ -54,17 +54,13 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     const tex=new Texture(app.graphicsDevice,{name,srgb:true,mipmaps:true});tex.setSource(sheet);
     const m=mat(name,"#777777");m.emissive.set(.95,.95,.95);m.emissiveMap=m.diffuseMap=tex;m.update();owned.push(tex);return m;
  }
- const sign=print("Ticket Arcade",1536,256,c=>{
-    c.fillStyle="#251336";c.fillRect(0,0,1536,256);c.strokeStyle="#ffba3f";c.lineWidth=12;c.strokeRect(10,10,1516,236);
-    c.textAlign="center";c.font="900 155px Georgia";c.fillStyle="#ffde84";c.fillText("★ TICKET ARCADE ★",768,182,1460);
- });
  const center=49.8;
 
  part(root,wood,55,-.073,center,33.5,.16,17.16);
  for(let i=0;i<82;i++)part(root,i%3?wood:black,38.5+i*.405,.009,center,.012,.006,17.15);
  for(const side of [-1,1]){
     part(root,red,55,.017,center+side*3.75,33,.012,2.6);
-    for(const a of [-1,1])part(root,brass,55,.025,center+side*3.75+a*1.18,33,.01,.052);
+    for(const a of [-1,1])part(root,brass,55,.025,center+side*3.75+a*1.18,32.99,.01,.052);   // ends stop short of the runner's
     for(let i=0;i<32;i++){
        const x=38.37+(i+.5)*1.04,m=i%2?red:ivory;
        part(root,m,x,5.94,center+side*4.29,1.04,.075,9.01).setLocalEulerAngles(side*17.8,0,0);
@@ -83,14 +79,67 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     const x=38.37+j*8.32;
     for(let i=0;i<=40;i++){
        const z=(i-20)*.42,h=4.1+1.55*(1-(i-20)**2/400);
+       if(!j&&Math.abs(z)<4.3)continue; // the marquee fills the entrance arch here
        lamp(root,i+j,x,h,center+z,.145);
        if(i<40)part(root,black,x,h,center+z,.034,.032,.46).setLocalEulerAngles((i-20)*2,0,0);
     }
  }
- part(root,sign,38.28,4.85,center,8.4,1,1.4,"plane").setLocalEulerAngles(90,-90,0);
  for(let i=0;i<28;i++)lamp(root,i,38.21,4.07,44.4+i*.4,.16);
  const ids=Object.keys(MACHINES);
  const kit=new Kit(),meshes=[];
+ // TICKET ARCADE marquee: a framed board hung just in front of the entrance arch, with cast channel letters
+ // (Sancreek, red faces with a gold inline, gilt returns) studded with lamp bulbs and a chase-bulb border,
+ // lit like the booth marquees. It is lettered on both faces, so it reads from the midway and from inside the tent.
+ let gone=false;
+ (async()=>{
+    await document.fonts.load("400 300px Sancreek").catch(()=>{});
+    if(gone)return;
+    const signKit=new Kit(),bx=38.05,by=4.85,half=.08;
+    const board=mat("Marquee board","#2a1240",.12),rim=mat("Marquee rim","#e0a446",.3);
+    const collar=mat("Marquee lamp collar","#8c6a40",.12);
+    const bulbs=mat("Marquee letter lamps","#fff6de");bulbs.emissive.fromString("#ffd88e");bulbs.emissiveIntensity=2.6;bulbs.gloss=.6;bulbs.update();
+    signKit.add(board,"box",[bx,by,center],[half*2,1.2,8]);
+    signKit.add(rim,"box",[bx,by,center],[.1,1.4,8.2]);
+    const text="TICKET ARCADE",font="400 300px Sancreek, Georgia, serif",width=7.3,height=.78,depth=.12,lampR=.032,spacing=.13;
+    const probe=document.createElement("canvas").getContext("2d");probe.font=font;
+    const mt=probe.measureText(text),asc=mt.actualBoundingBoxAscent,desc=mt.actualBoundingBoxDescent;
+    const left=mt.actualBoundingBoxLeft,tw=left+mt.actualBoundingBoxRight,pad=16;
+    const cw=Math.ceil(tw)+pad*2,ch=Math.ceil(asc+desc)+pad*2,sc=Math.min(width/tw,height/(asc+desc)),ox=pad+left,oy=pad+asc;
+    const sheet=document.createElement("canvas");sheet.width=cw;sheet.height=ch;
+    const c=sheet.getContext("2d");c.font=font;c.textBaseline="alphabetic";c.fillStyle="#d8203c";c.fillText(text,ox,oy);
+    const alpha=c.getImageData(0,0,cw,ch).data;
+    c.globalCompositeOperation="source-atop";c.lineJoin="round";c.lineWidth=14;c.strokeStyle="#ffcf5a";c.strokeText(text,ox,oy);
+    const tex=new Texture(app.graphicsDevice,{name:"Marquee letters",srgb:true,mipmaps:true,anisotropy:8});tex.setSource(sheet);owned.push(tex);
+    const face=mat("Marquee letter faces","#ffffff");face.emissive.set(.55,.55,.55);
+    face.diffuseMap=face.emissiveMap=face.opacityMap=tex;face.opacityMapChannel="a";face.alphaTest=.45;face.gloss=.7;face.update();
+    const gilt=mat("Marquee letter returns","#b98d34");
+    gilt.useMetalness=true;gilt.metalness=.7;gilt.gloss=.6;gilt.opacityMap=tex;gilt.opacityMapChannel="a";gilt.alphaTest=.45;gilt.update();
+    const spots=lampSpots(alpha,cw,ch,sc,lampR,spacing);
+    // s=-1 is the midway face (looking +x, text runs toward +z); s=1 is the inside face (text runs toward -z).
+    for(const s of [-1,1]){
+       const at=(px,py,x)=>[x,by+(ch/2-py)*sc,center-s*(px-cw/2)*sc];
+       const quad=(m,x)=>signKit.quad(m,[at(0,ch,x),at(cw,ch,x),at(cw,0,x),at(0,0,x)]);
+       const surface=bx+s*half;
+       for(let d=.011;d<depth-.004;d+=.011)quad(gilt,surface+s*d);
+       quad(face,surface+s*depth);
+       for(const [px,py] of spots){
+          const p=at(px,py,surface+s*(depth+.006));
+          signKit.add(collar,"cylinder",p,[lampR*3,.008,lampR*3],[0,0,90]);
+          signKit.add(bulbs,"ball",[p[0]+s*lampR*.7,p[1],p[2]],[lampR*1.9,lampR*2.3,lampR*2.3]);
+       }
+       // chase bulbs round the board's edge, on the arcade's own chasing lamp material
+       const edge=[];
+       for(let k=0;k<=38;k++)edge.push([center-3.88+k*7.76/38,by+.5]);
+       for(let k=1;k<5;k++)edge.push([center+3.88,by+.5-k*.2]);
+       for(let k=38;k>=0;k--)edge.push([center-3.88+k*7.76/38,by-.5]);
+       for(let k=4;k>0;k--)edge.push([center-3.88,by+.5-k*.2]);
+       edge.forEach(([z,y],i)=>{
+          signKit.add(collar,"cylinder",[surface+s*.006,y,z],[.1,.008,.1],[0,0,90]);
+          signKit.add(lights[i%3],"ball",[surface+s*.03,y,z],[.07,.075,.075]);
+       });
+    }
+    signKit.build(app.graphicsDevice,root,"Ticket Arcade marquee",meshes);
+ })();
  const labels={};
  for(const n of [4,8,15])labels[n]=print("Ticket "+n,96,80,c=>{
     c.fillStyle="#ffdf89";c.fillRect(0,0,96,80);c.fillStyle="#271326";c.font="900 58px Georgia";c.textAlign="center";c.fillText(n,48,61);
@@ -148,6 +197,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  for(const dz of [-4.2,4.2])work(BACK_X-1.6,5,center+dz,6.5,1.1,false);
  for(let j=0;j<5;j++)for(let k=0;k<34;k++){
     const z=(k-16.5)*.49,y=4.08+1.55*(1-((k-16.5)/17)**2);
+    if(!j&&Math.abs(z)<4.3)continue;
     kit.add(trim[(j+k)%4],"tri",[38.37+j*8.32,y-.07,center+z],[.43,.43,.43],[0,90,0]);
  }
  const models=ids.map((id,i)=>{
@@ -304,7 +354,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
     return !!closest;
  }
  return {sites,blockBoxes,near,loaded:arcade.loaded,get active(){return ui.active||arcade.active},
-    get stationTitle(){return arcadeNear?arcade.title:MACHINES[closest.id].title+" • "+MACHINES[closest.id].stake+" tickets"},
+    get stationTitle(){return arcadeNear?arcade.title:MACHINES[closest.id].title+" • "+MACHINES[closest.id].price+" tickets"},
     view(camera){arcade.view(camera);view(camera)},enter(){if(arcadeNear)arcade.enter();else open(closest)},key:e=>arcade.key(e)||ui.key(e),tick(dt){
        time+=dt;arcade.tick(dt);lights.forEach((m,i)=>{m.emissive.copy(m.diffuse).mulScalar((Math.floor(time*6)+i)%3?.55:3);m.update()});
        ui.tick(dt);
@@ -316,5 +366,5 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
           const flash=1.4+Math.sin(time*14)*.45;
           live.emissive.set(flash,flash,flash);live.update();
        }else if(live.emissive.r!==.95){live.emissive.set(.95,.95,.95);live.update()}
-    },destroy(){release();ui.destroy();arcade.destroy();root.destroy();meshes.forEach(m=>m.destroy());owned.forEach(m=>m.destroy())}};
+    },destroy(){gone=true;release();ui.destroy();arcade.destroy();root.destroy();meshes.forEach(m=>m.destroy());owned.forEach(m=>m.destroy())}};
 }

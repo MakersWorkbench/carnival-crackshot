@@ -1,4 +1,4 @@
-import { Asset, Vec3 } from "playcanvas";
+import { Asset, Vec3, Plane, Texture, StandardMaterial, BLEND_NORMAL, PIXELFORMAT_SRGBA8, ADDRESS_CLAMP_TO_EDGE } from "playcanvas";
 import { batchStatic } from "./static-batch.js";
 import { instanceRenders } from "./instance-draw.js";
 import {dressBooth,BOOTHS} from "./midway-dress.js";
@@ -46,7 +46,13 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         ink=coat("Pitch","#141528"),gold=coat("Gilt","#ffb021");
     const box=(p,m,...args)=>solid(p,m.name,"box",m,args.slice(0,3),args.slice(3));
     const orb=(p,m,...args)=>solid(p,m.name,"sphere",m,args.slice(0,3),args.slice(3));
-    const eye=new Vec3(),look=new Vec3(),views=[],fleet=[];
+    const eye=new Vec3(),look=new Vec3(),views=[],fleet=[],debris=[];
+    // Shot-damage decal: SCAR_M metres of ship (centred on its origin) painted at SCAR_PX pixels.
+    const SCAR_M=[2.04,.62],SCAR_PX=[1024,311];
+    // Sea-ports: ships run on a track u from ENTER inside one wall to ENTER past the other, are cut away by world
+    // clip planes at |x| = PORT, and keep at least GAP between centres (a hull and its bowsprit are 2.1 long).
+    const ENTER=5.95,SPAN=11.9,GAP=2.45,PORT=4.69;
+    const lanes=[0,1,2].map(()=>({wait:0,extra:0}));
     const ball=orb(root,duck?red:ink,0,0,0,.125,.125,.125);
     let lane=0,state,projectile,score,hits,ships,rolls,thrown,charging,power,pins,cycle,clock=0,message;
     // Broadside's aim circle swells and shrinks at random. Its radius is how far the shot can stray, as a slope
@@ -76,15 +82,29 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             views.push(set);
         }
     }else{
-        for(let row=0;row<3;row++)for(let i=0;i<2;i++){
-            const g=group(root,"Packet ship"),holes=[];
-            for(let j=0;j<3;j++){
-                const h=group(g,"Impact");
-                orb(h,gold,0,0,0,.211,.211,.024);orb(h,ink,0,0,.014,.18,.18,.024);
-                holes.push(h);
-            }
-            fleet.push({g,row,holes,d:1.36+2.37*row,y:.83+1.14*row,phase:row*1.93,track:i});
+        // Three packet ships per row sail out of one sea-port and in at the other. Rows 0 and 2 run bow-first to +x,
+        // row 1 the other way. Each ship carries one canvas decal for its shot damage, cut to the hull outline.
+        for(let row=0;row<3;row++)for(let i=0;i<3;i++){
+            const g=group(root,"Packet ship");
+            const canvas=document.createElement("canvas");canvas.width=SCAR_PX[0];canvas.height=SCAR_PX[1];
+            const tex=new Texture(app.graphicsDevice,{name:"Shot damage",width:SCAR_PX[0],height:SCAR_PX[1],format:PIXELFORMAT_SRGBA8,
+                mipmaps:true,addressU:ADDRESS_CLAMP_TO_EDGE,addressV:ADDRESS_CLAMP_TO_EDGE});
+            tex.setSource(canvas);
+            const m=new StandardMaterial();m.name="Shot damage";
+            m.diffuseMap=m.emissiveMap=m.opacityMap=tex;m.opacityMapChannel="a";
+            m.emissive.set(1,1,1);m.emissiveIntensity=.3;m.gloss=.15;
+            m.blendType=BLEND_NORMAL;m.depthWrite=false;m.update();
+            resources.push(m,tex);
+            const scar=solid(g,"Shot damage","plane",m,[0,0,.062],[SCAR_M[0],1,SCAR_M[1]]);
+            scar.setLocalEulerAngles(90,0,0);scar.enabled=false;
+            fleet.push({g,row,i,scar,canvas,tex,d:1.36+2.37*row,y:.71+1.14*row,dir:row===1?-1:1,base:[.72,.95,1.18][row],
+                u:0,v:0,goal:0,retarget:0,on:false,sink:0,damage:[],x:0,bob:0,tilt:0});
         }
+        // Pooled hit debris: torn planks and splinters in the hull's coat and bare wood, and white-hot sparks.
+        const wood=coat("Splinter","#e3bf86"),coats=["#c12e20","#134976","#086956"].map((c,k)=>coat("Plank "+k,c));
+        const spark=coat("Shot spark","#ff9330");spark.emissiveIntensity=2.4;spark.update();
+        for(let k=0;k<54;k++){const e=box(root,wood,0,0,0,.01,.01,.01);e.enabled=false;debris.push({e,life:0,spark:false,wood,coats});}
+        for(let k=0;k<36;k++){const e=orb(root,spark,0,0,0,.01,.01,.01);e.enabled=false;debris.push({e,life:0,spark:true});}
     }
     let cannon,wick,flash,sparks=[],kick=0;
     const burn=.55;
@@ -106,6 +126,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             }
             original.destroy();
         }
+        clipShips();
         cannon=prop("Thunder");
         cannon.setLocalPosition(0,1.31,2.53);
         for(const side of [-1,1]){
@@ -151,14 +172,133 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         }
         return inside;
     }
+    // World clip planes so a ship vanishes exactly at the sea-port in each side wall (the booth faces -z).
+    const clips=[new Plane(new Vec3(1,0,0),PORT-x),new Plane(new Vec3(-1,0,0),x+PORT)];
+    function clipShips(){
+        for(const s of fleet)for(const r of s.g.findComponents("render"))for(const mi of r.meshInstances)mi.clippingPlanes=clips;
+    }
+    // Splintered cannon-ball damage, painted into the ship's decal and clipped to its hull so it never shows off the ship.
+    function drawDamage(s){
+        const [W,H]=SCAR_PX,c=s.canvas.getContext("2d");
+        c.clearRect(0,0,W,H);
+        s.scar.enabled=s.damage.length>0;
+        if(s.damage.length){
+            const px=(a,h)=>[(a/SCAR_M[0]+.5)*W,(.5-h/SCAR_M[1])*H];
+            c.save();c.beginPath();
+            hull.forEach(([a,h],k)=>{const [u,v]=px(s.dir*a,h);k?c.lineTo(u,v):c.moveTo(u,v);});
+            c.closePath();c.clip();
+            for(const [a,h,seed] of s.damage)splinter(c,...px(a,h),W/SCAR_M[0],seed);
+            c.restore();
+        }
+        s.tex.upload();
+    }
+    function splinter(c,x,y,scale,seed){
+        let k=Math.floor(seed*233280);
+        const rnd=()=>(k=(k*9301+49297)%233280)/233280,r=.1*scale,TAU=Math.PI*2;
+        // Scorch and powder burn.
+        // The game blends in linear light, so a half-alpha stain reads as barely there: these alphas are set high on purpose.
+        const burn=c.createRadialGradient(x,y,r*.5,x,y,r*2.5);
+        burn.addColorStop(0,"rgba(12,7,3,.98)");burn.addColorStop(.35,"rgba(24,14,7,.9)");burn.addColorStop(.7,"rgba(38,24,12,.6)");burn.addColorStop(1,"rgba(40,26,14,0)");
+        c.fillStyle=burn;c.save();c.translate(x,y);c.scale(1.25,.85);c.translate(-x,-y);c.beginPath();c.arc(x,y,r*2.5,0,TAU);c.fill();c.restore();
+        // Powder soot blown up the planking above the hole.
+        const soot=c.createRadialGradient(x,y-r*1.2,r*.2,x,y-r*1.2,r*1.9);
+        soot.addColorStop(0,"rgba(16,10,6,.75)");soot.addColorStop(1,"rgba(16,10,6,0)");
+        c.fillStyle=soot;c.beginPath();c.ellipse(x,y-r*1.2,r*1.5,r*1.9,0,0,TAU);c.fill();
+        // The shot breaks the hull plank by plank: each plank band snaps at its own length, so the hole is stepped and
+        // wider fore and aft (along the grain), never a round disc.
+        const band=r*.34,bands=[];
+        for(let yy=y-r*.85;yy<y+r*.85;yy+=band){
+            const mid=yy+band/2,t=Math.abs(mid-y)/(r*.95),open=Math.sqrt(Math.max(0,1-t*t));
+            if(open<.18)continue;
+            bands.push({top:yy,bot:yy+band,l:x-r*(.35+rnd()*1.05)*open*1.3,rt:x+r*(.35+rnd()*1.05)*open*1.3});
+        }
+        // Cracks running out along the plank seams past the break.
+        c.strokeStyle="#120a05";c.lineCap="round";
+        for(const q of bands)for(const side of [-1,1]){
+            if(rnd()<.35)continue;
+            const yy=(rnd()<.5?q.top:q.bot)+(rnd()-.5)*band*.2;let xx=side<0?q.l:q.rt;
+            c.lineWidth=r*(.05+rnd()*.06);c.beginPath();c.moveTo(xx,yy);let ty=yy;
+            for(let j=0;j<3;j++){xx+=side*r*(.2+rnd()*.3);ty+=(rnd()-.5)*r*.08;c.lineTo(xx,ty);}
+            c.stroke();
+        }
+        // Torn fibres at each broken plank end: long thin slivers along the grain, freshly split pale wood with a dark edge.
+        for(const q of bands)for(const side of [-1,1]){
+            const end=side<0?q.l:q.rt,n=2+Math.floor(rnd()*3);
+            for(let i=0;i<n;i++){
+                const y0=q.top+band*(i+.15+rnd()*.7)/n,len=r*(.3+rnd()*.7),w=band*(.12+rnd()*.16),tilt=(rnd()-.5)*r*.22;
+                const pale=rnd()<.7;
+                c.fillStyle=pale?(rnd()<.5?"#f0cf98":"#dcae70"):"#9a6532";
+                c.beginPath();c.moveTo(end-side*r*.12,y0-w);c.lineTo(end+side*len,y0+tilt);c.lineTo(end-side*r*.12,y0+w);c.closePath();c.fill();
+                c.strokeStyle="rgba(40,22,10,.9)";c.lineWidth=r*.035;c.stroke();
+            }
+        }
+        // The hole: each plank band open between its two broken ends, with a jagged tooth line at each end.
+        c.fillStyle="#0a0604";
+        for(const q of bands){
+            c.beginPath();c.moveTo(q.l,q.top);
+            const teeth=3;
+            for(let i=1;i<=teeth;i++)c.lineTo(q.l+(i%2?-1:1)*r*(.05+rnd()*.14),q.top+band*i/teeth);
+            for(let i=teeth;i>=0;i--)c.lineTo(q.rt+(i%2?1:-1)*r*(.05+rnd()*.14),q.top+band*i/teeth);
+            c.closePath();c.fill();
+        }
+        // Broken frame timber and plank ends showing just inside the hole.
+        c.fillStyle="rgba(96,60,30,.95)";
+        for(const q of bands){
+            if(rnd()<.45)continue;
+            const side=rnd()<.5?-1:1,end=side<0?q.l:q.rt,yy=q.top+band*(.25+rnd()*.5);
+            c.beginPath();c.moveTo(end,yy-band*.18);c.lineTo(end-side*r*(.2+rnd()*.25),yy+band*(rnd()-.5)*.2);c.lineTo(end,yy+band*.18);c.closePath();c.fill();
+        }
+    }
+    // Wood flies off the hull toward the counter with sparks from the shot; gravity and tumble, then they shrink away.
+    function burst(s,x0,y0,z0){
+        let planks=0,chips=0,glints=0;
+        for(const p of debris){
+            if(p.life>0)continue;
+            if(p.spark?glints>=24:planks+chips>=17)continue;
+            const big=!p.spark&&planks<4&&chips>=8;
+            if(p.spark)glints++;else if(big)planks++;else chips++;
+            if(!p.spark)p.e.render.material=big||chips%3===0?p.coats[s.row]:p.wood;
+            p.size=p.spark?[.0065,.0065,.05+Math.random()*.05]:big?[.1+Math.random()*.07,.032,.013]:[.011+Math.random()*.01,.045+Math.random()*.08,.008];
+            const a=Math.random()*Math.PI*2,out=p.spark?2.2+Math.random()*3:.8+Math.random()*1.8;
+            p.pos=[x0,y0,z0];
+            p.vel=[Math.cos(a)*out,(p.spark?.4:1.1)+Math.sin(a)*out*.7+Math.random()*(p.spark?.8:1.6),.5+Math.random()*(p.spark?2.6:1.5)];
+            p.rot=[Math.random()*360,Math.random()*360,Math.random()*360];
+            p.spin=[(Math.random()-.5)*1400,(Math.random()-.5)*1400,(Math.random()-.5)*1400];
+            p.life=p.max=p.spark?.35+Math.random()*.4:.75+Math.random()*.55;
+            p.e.enabled=true;
+        }
+    }
+    function fly(dt){
+        for(const p of debris){
+            if(p.life<=0)continue;
+            p.life-=dt;
+            if(p.life<=0){p.e.enabled=false;continue;}
+            p.vel[1]-=(p.spark?3.5:9.8)*dt;
+            for(let k=0;k<3;k++){p.pos[k]+=p.vel[k]*dt;p.rot[k]+=p.spin[k]*dt;}
+            const f=Math.min(1,p.life/p.max*(p.spark?1.4:3));
+            p.e.setLocalPosition(...p.pos);
+            // A spark is a hot streak stretched along its flight, not a ball.
+            if(p.spark)p.e.setLocalEulerAngles(-Math.atan2(p.vel[1],Math.hypot(p.vel[0],p.vel[2]))*57.2958,Math.atan2(p.vel[0],p.vel[2])*57.2958,0);
+            else p.e.setLocalEulerAngles(...p.rot);
+            p.e.setLocalScale(p.size[0]*f,p.size[1]*f,p.size[2]*f);
+        }
+    }
+    function launch(s,u){
+        s.on=true;s.u=u;s.goal=s.v=s.base*(.8+Math.random()*.4);s.retarget=1+Math.random()*2.5;
+    }
     function clearShip(s){
-        s.sink=0;s.damage=[];s.g.enabled=true;
-        s.holes.forEach(h=>h.enabled=false);
+        s.sink=0;s.damage=[];drawDamage(s);
     }
     function reset(){
         state="idle";charging=ball.enabled=false;message="";
         score=hits=ships=thrown=power=cycle=0;projectile=null;rolls=[];pins=rack();
-        fleet.forEach(clearShip);
+        fleet.forEach(s=>{clearShip(s);s.on=false;});
+        if(!duck)for(let row=0;row<3;row++){
+            // Two ships already under way in each row, at their own spacing.
+            const line=fleet.filter(s=>s.row===row),first=2+Math.random()*2.6;
+            launch(line[0],first);launch(line[1],first+GAP+.5+Math.random()*2.3);
+            Object.assign(lanes[row],{wait:Math.random()*1.5,extra:Math.random()*2});
+        }
         kick=0;aimCannon(0,.12);animateCannon(0);
         if(duck)drawPins();
     }
@@ -220,19 +360,50 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         cycle=1;projectile=null;ball.enabled=false;
     }
     function sail(dt){
+        fly(dt);
+        for(let row=0;row<3;row++){
+            // Leader first: each ship picks its own pace now and then, eases toward it, and is held back by the ship
+            // ahead so the gap never drops below GAP. A sinking ship stops dead and stays in the way until it is under.
+            const line=fleet.filter(s=>s.row===row&&s.on).sort((a,b)=>b.u-a.u);
+            let lead=null;
+            for(const s of line){
+                if(s.sink)s.v=Math.max(0,s.v-dt*1.8);
+                else{
+                    s.retarget-=dt;
+                    if(s.retarget<=0){s.goal=s.base*(.6+Math.random()*.8);s.retarget=1.5+Math.random()*2.5;}
+                    s.v+=(s.goal-s.v)*Math.min(1,dt*.9);
+                }
+                if(lead){
+                    s.v=Math.min(s.v,Math.max(0,lead.v+(lead.u-s.u-GAP)*1.5));
+                    s.u=Math.min(s.u+s.v*dt,lead.u-GAP);
+                }else s.u+=s.v*dt;
+                if(s.u>SPAN)s.on=false;
+                lead=s;
+            }
+            // Next ship out of the port once the last one has a clear lead plus a random extra.
+            const lane=lanes[row],last=line.filter(s=>s.on).at(-1);
+            lane.wait-=dt;
+            const ready=fleet.filter(s=>s.row===row&&!s.on&&!s.sink);
+            if(lane.wait<=0&&ready.length&&(!last||last.u>=GAP+lane.extra)){
+                launch(ready[Math.floor(Math.random()*ready.length)],0);
+                lane.wait=.4+Math.random()*2.4;lane.extra=Math.random()*2.2;
+            }
+        }
         for(const s of fleet){
-            // Two synchronized carriages per rail reverse before the side walls.
-            const phase=(clock*(.77+.28*s.row)+s.phase)%9.64;
-            const travel=2.41-Math.abs(phase-4.82);
-            s.x=(s.row===1?-1:1)*(travel+(s.track?1.18:-1.18));
             if(s.sink){
                 s.sink+=dt;
-                if(s.sink>1)s.g.enabled=false;
+                if(s.sink>1)s.on=false;
                 if(s.sink>2.15)clearShip(s);
             }
-            s.g.setLocalPosition(s.x,s.y-Math.min(1,s.sink)*1.38,-s.d);
-            s.g.setLocalEulerAngles(0,0,-Math.min(1,s.sink)*43);
-            if(!s.sink)s.g.enabled=true;
+            s.x=s.dir*(s.u-ENTER);
+            s.g.enabled=s.on&&Math.abs(s.x)<ENTER-.1;
+            if(!s.g.enabled)continue;
+            // Riding the swell: a bob and a pitch that roll along the row with the ship.
+            const sink=Math.min(1,s.sink);
+            s.bob=.045*Math.sin(clock*1.9+s.x*1.6+s.row*1.3);
+            s.tilt=3.2*Math.sin(clock*1.4+s.x*1.1+s.i*2.1+s.row);
+            s.g.setLocalPosition(s.x,s.y+s.bob-sink*1.38,-s.d);
+            s.g.setLocalEulerAngles(0,0,s.tilt-s.dir*sink*43);
         }
         const b=projectile;
         if(!b)return;
@@ -249,12 +420,17 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         const [xx,yy]=position(b.d);
         ball.setLocalPosition(xx,yy,-b.d);
         for(const s of fleet){
-            if(s.sink||old>=s.d||b.d<s.d)continue;
-            const [u,v]=position(s.d),a=u-s.x,h=v-s.y;
-            if(!onHull(s.row===1?-a:a,h)||s.damage.some(([m,n])=>Math.hypot(m-a,n-h)<.09))continue;
-            const hole=s.holes[s.damage.length];
-            hole.enabled=true;hole.setLocalPosition(a,h,.079);
-            s.damage.push([a,h]);hits++;
+            if(!s.g.enabled||s.sink||old>=s.d||b.d<s.d)continue;
+            const [u,v]=position(s.d);
+            // Past the sea-port the hull is inside the wall.
+            if(Math.abs(u)>PORT-.02)continue;
+            // Into the ship's own frame: undo its pitch, then its mirror for the row that sails the other way.
+            const a=u-s.x,h=v-s.y-s.bob,t=s.tilt*Math.PI/180;
+            const ga=a*Math.cos(t)+h*Math.sin(t),gh=h*Math.cos(t)-a*Math.sin(t);
+            if(!onHull(s.dir*ga,gh)||s.damage.some(([m,n])=>Math.hypot(m-ga,n-gh)<.09))continue;
+            s.damage.push([ga,gh,Math.random()]);hits++;
+            s.scar.setLocalPosition(0,0,.062);drawDamage(s);
+            burst(s,u,v,-s.d+.09);
             let points=50;
             if(s.damage.length===3){s.sink=.001;ships++;points+=(s.row+1)*100;}
             score+=points;message=(s.sink?"Sunk +":"Hit +")+points;
@@ -301,14 +477,16 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     // Once every model and prop is in: one draw per material for the booth, the pins, ships, cords, ball and aimed cannon left
     // alone since tick() moves or hides them. Each duckpin's four parts become two (porcelain and band) under its own group.
     function still(){
-        const moving=new Set([ball,cannon,...views.flat().flatMap(p=>[p.g,p.cord]),...fleet.map(s=>s.g)]);
+        const moving=new Set([ball,cannon,...views.flat().flatMap(p=>[p.g,p.cord]),...fleet.map(s=>s.g),...debris.map(p=>p.e)]);
         batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
         for(const {g} of views.flat())batchStatic(app,"Duckpin static",[...g.children]);
         // Fifty pins of one shape and their cords: drawn as copies, two calls for the pins and one for the
         // cords, while drawPins() still moves and hides each pin and cord on its own.
         if(duck)instanceRenders(app,"Duckpins",root,views.flat().flatMap(({g,cord})=>[...g.children,cord]),{sameShape:true});
-        // Each ship's hull and rigging merge under the ship; the impact holes stay apart since hits show them one by one.
-        for(const {g,holes} of fleet){const shown=new Set(holes);batchStatic(app,"Ship static",[...g.children],e=>shown.has(e));}
+        // Each ship's hull and rigging merge under the ship (shown for the merge, since ships off stage are hidden);
+        // the damage decal stays apart since hits repaint it. The merged parts get the sea-port clip planes again.
+        for(const s of fleet){const was=s.g.enabled;s.g.enabled=true;batchStatic(app,"Ship static",[...s.g.children],e=>e===s.scar);s.g.enabled=was;}
+        if(!duck)clipShips();
     }
     return {id,title,x,eye,look,counterZ,loaded,pick,tick,still,reach:4.96,fov:duck?33:46,
         get standX(){return eye.x;},get state(){return state;},

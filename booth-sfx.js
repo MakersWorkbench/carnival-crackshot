@@ -236,9 +236,65 @@ const SOUNDS = {
         for(let j=0;j<6;j++)v.wood(t+j*.066,255*o.p,.05,.055);
         v.wood(t+.49,143,.18,.14);
     },
+    // On Point's overhead carriage: steel wheels rumbling along the rail, ticking over the joints.
+    railRoll(v,t,o){
+        v.roll(t,.3,.05*o.vel,300*o.p,1.1,17);
+        v.wood(t+rnd(.02,.12),520*o.p,.03*o.vel,.03);
+    },
+    // The carriage hitting the end of its run and swinging back.
+    railStop(v,t,o){
+        v.thud(t,96*o.p,.15*o.vel,.16);
+        v.wood(t+.012,240*o.p,.07*o.vel,.06);
+        v.osc(t+.01,"triangle",880*o.p,860*o.p,.018*o.vel,.25);
+    },
+    // Rope and pulley creak at the end of each pendulum swing.
+    ropeCreak(v,t,o){
+        const c=v.osc(t,"sawtooth",142*o.p,118*o.p,.028*o.vel,.36,.08);
+        for(let j=1;j<12;j++)c.frequency.setValueAtTime((130+18*Math.sin(j*2.3))*o.p,t+j*.028);
+        v.hiss(t,{f:1300*o.p,q:3,peak:.03*o.vel,attack:.06,decay:.28});
+    },
+    // The pop-up target's spring kicking the face up, then the latch clacking.
+    popSpring(v,t,o){
+        v.osc(t,"triangle",210*o.p,540*o.p,.07*o.vel,.18,.01);
+        v.hiss(t,{f:2400,f1:900,peak:.06*o.vel,decay:.12});
+        v.wood(t+.2,330*o.p,.12*o.vel,.06);
+    },
+    // A quick whirr as the face spins edge-on.
+    spinWhirr(v,t,o){
+        v.roll(t,.7,.05*o.vel,640*o.p,2.2,26);
+        v.hiss(t,{f:900,f1:1800,q:1.5,peak:.035*o.vel,attack:.1,decay:.5});
+    },
+    // Water slapping the tank walls, with a running trickle from the pump and small bubbling plops.
     pondLapping(v,t,o){
-        v.hiss(t,{f:630*o.p,f1:350,q:.65,peak:.059,attack:.34,decay:1.27});
-        for(let i=0;i<5;i++)v.osc(t+rnd(0,.8),"sine",rnd(330,610),rnd(775,1190),.013,rnd(.06,.14),.015);
+        v.hiss(t,{f:630*o.p,f1:350,q:.65,peak:.11,attack:.3,decay:1.3});
+        v.hiss(t+.1,{f:2600*o.p,f1:1900,q:1.6,peak:.035,attack:.2,decay:.95});
+        for(let i=0;i<8;i++)v.osc(t+rnd(0,.85),"sine",rnd(330,610),rnd(775,1290),.027,rnd(.05,.12),.012);
+    },
+    // A baby duck: a short, high, rising cheep, sometimes twice.
+    duckPeep(v,t,o){
+        const n=Math.random()<.4?2:1;
+        for(let i=0;i<n;i++){
+            const at=t+i*rnd(.13,.19),f=rnd(2150,2600)*o.p;
+            const a=v.osc(at,"sine",f*.82,f*1.18,.05*o.vel,.085,.012);
+            a.frequency.exponentialRampToValueAtTime(f*1.22,at+.05);
+            a.frequency.exponentialRampToValueAtTime(f*.9,at+.095);
+            v.osc(at,"sine",f*1.64,f*2.3,.012*o.vel,.07,.012);
+        }
+    },
+    // The hook takes the loop: a ratchet of reel clicks, the duck leaving the water, and a drip.
+    duckCatch(v,t,o){
+        for(let i=0;i<9;i++)v.osc(t+i*.034,"square",2300-i*40,1700,.024*o.vel,.012);
+        v.hiss(t+.05,{f:1700,f1:600,q:.9,peak:.2*o.vel,decay:.3});
+        v.osc(t+.07,"sine",420,1150,.09*o.vel,.11,.006);
+        for(let j=0;j<4;j++)v.osc(t+.42+j*rnd(.08,.15),"sine",rnd(900,1400),rnd(1800,2400),.03*o.vel,.05);
+    },
+    // A 100, 150 or 300 on the bottom: a fast bell run, a held chord and a sparkle on top.
+    bigReveal(v,t,o){
+        const root=o.big?659.25:523.25;
+        for(const [i,r] of [1,1.25,1.5,2,2.5,3].entries())v.bell(t+i*.06,root*r,.1*o.vel,.6);
+        for(const r of [1,1.25,1.5,2])v.osc(t+.38,"triangle",root*r,root*r,.06*o.vel,1.3,.02);
+        for(let i=0;i<10;i++)v.glass(t+.4+i*.07,rnd(2600,4200),.03*o.vel,.25);
+        if(o.big)for(const [i,r] of [2,2.5,3,4].entries())v.bell(t+.9+i*.09,root*r,.09,1);
     },
     pondCricket(v,t,o){
         for(let j=0;j<2;j++)for(let i=0;i<4;i++)

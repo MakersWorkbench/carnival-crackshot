@@ -131,6 +131,17 @@ const POSTERS = {
     }]
 };
 
+/** Paints one of the midway posters (border, banner, motif, title, tag) onto a 2D canvas context. */
+export function drawPoster(id, c, cw, ch) {
+    const [title, tag, bg, fg, motif] = POSTERS[id];
+    c.fillStyle = bg; c.fillRect(0, 0, cw, ch);
+    c.strokeStyle = fg; c.lineWidth = 10; c.strokeRect(18, 18, cw - 36, ch - 36);
+    c.fillStyle = fg; c.textAlign = "center"; c.font = "bold 30px Georgia"; c.fillText("THE MIDWAY PRESENTS", cw / 2, 78);
+    motif(c, cw, ch);
+    c.fillStyle = fg; c.font = `bold ${title.length > 11 ? 56 : 74}px Georgia`; c.fillText(title, cw / 2, ch - 150, cw - 60);
+    c.font = "italic 34px Georgia"; c.fillText(tag, cw / 2, ch - 96, cw - 60);
+}
+
 export function dressBooth(app, root, spec, fetchModel) {
     const device = app.graphicsDevice, mats = [], texs = [], meshes = [], kit = new Kit();
     const holder = new Entity(spec.name + " finishing"); root.addChild(holder);
@@ -220,15 +231,8 @@ export function dressBooth(app, root, spec, fetchModel) {
     // ---- Posters for the other games, framed ----
     const frame = mat("poster frame", spec.frame ?? "#3b2414", { gloss: .5 });
     for (const p of spec.posters ?? []) {
-        const [title, tag, bg, fg, motif] = POSTERS[p.id], w = p.w ?? .52, h = p.h ?? .7;
-        const tex = canvas("Poster " + title, 512, Math.round(512 * h / w), (c, cw, ch) => {
-            c.fillStyle = bg; c.fillRect(0, 0, cw, ch);
-            c.strokeStyle = fg; c.lineWidth = 10; c.strokeRect(18, 18, cw - 36, ch - 36);
-            c.fillStyle = fg; c.textAlign = "center"; c.font = "bold 30px Georgia"; c.fillText("THE MIDWAY PRESENTS", cw / 2, 78);
-            motif(c, cw, ch);
-            c.fillStyle = fg; c.font = `bold ${title.length > 11 ? 56 : 74}px Georgia`; c.fillText(title, cw / 2, ch - 150, cw - 60);
-            c.font = "italic 34px Georgia"; c.fillText(tag, cw / 2, ch - 96, cw - 60);
-        });
+        const [title] = POSTERS[p.id], w = p.w ?? .52, h = p.h ?? .7;
+        const tex = canvas("Poster " + title, 512, Math.round(512 * h / w), (c, cw, ch) => drawPoster(p.id, c, cw, ch));
         const m = mat("poster " + title, "#ffffff", { map: tex, gloss: .45, lit: .6 });
         kit.place(p.pos, p.yaw, 1, () => {
             kit.add(frame, "box", [0, 0, .012], [w + .08, h + .08, .024]);
@@ -356,6 +360,30 @@ export function dressBooth(app, root, spec, fetchModel) {
         }
     }
 
+    // Prize shelves up front: boards on both side walls just behind the counter, packed two rows deep with sitting
+    // plush (the back row on a riser), turned partly toward the walk so the faces read from the counter.
+    for (const s of spec.shelves ?? []) {
+        const wood = mat("prize shelf", s.wood ?? "#3e2414", { gloss: .45 }), lip = mat("prize shelf lip", s.lip ?? "#b4974a", { gloss: .6, metal: .5 });
+        const depth = s.depth ?? .36, len = s.z1 - s.z0, zc = (s.z0 + s.z1) / 2, step = s.step ?? .26, sc = s.scale ?? .78;
+        for (const d of [-1, 1]) {
+            const xw = d * s.x - d * .008;   // a hair off the wall face so the board's back never shares its plane
+            let i = d > 0 ? 3 : 0;
+            for (const y of s.ys) {
+                kit.add(wood, "box", [xw - d * depth / 2, y - .016, zc], [depth, .032, len]);
+                kit.add(lip, "box", [xw - d * (depth + .009), y - .006, zc], [.018, .052, len + .02]);
+                kit.add(wood, "box", [xw - d * .085, y + .035, zc], [.17, .07, len]);   // riser for the back row
+                for (let z = s.z0 + .1; z < s.z1; z += .62) kit.add(wood, "box", [xw - d * depth * .32, y - .1, z], [depth * .62, .13, .03]);
+                for (const [dx, dy, z0] of [[.085, .07, s.z0 + .13 + step / 2], [.265, 0, s.z0 + .13]])
+                    for (let z = z0; z <= s.z1 - .12; z += step) {
+                        const item = s.lineup[i++ % s.lineup.length], [parts] = KINDS[item[0]](...item.slice(1));
+                        const k = sc * (.92 + rng() * .16);
+                        kit.place([xw - d * dx, y + dy, z], (d < 0 ? 52 : -52) + (rng() - .5) * 22, k, () => { for (const p of parts) kit.add(...p); });
+                        prizeCount++;
+                    }
+            }
+        }
+    }
+
     // Ceiling drops: a pole across the booth with prizes dangling on strings of different lengths.
     const LENS = [.2, .55, .34, .72, .26, .48, .62, .4];
     for (const dr of spec.drops ?? []) {
@@ -404,10 +432,13 @@ export function dressBooth(app, root, spec, fetchModel) {
 const front = set => ({ set, x0: -4.63, x1: 4.63, z0: 3.65, z1: 4.37, y: 1.113 });
 // Two ceiling poles across a booth's front half, each with n prizes (booth-local; the walk side is +z).
 const drops = (x, y, zs, n, lineup, wood, scale = 1) => zs.map((z, i) => ({ x0: -x, x1: x, y, z, n, lineup, wood, scale, offset: i * 2 }));
+// Front prize shelves on both side walls (x = the wall face), three boards by default.
+const shelf = (x, z0, z1, lineup, wood, ys = [1.42, 1.84, 2.26]) => [{ x, z0, z1, ys, lineup, wood }];
 const sides = (x, z0, z1, y1, y0) => [{ x: -x, z0, z1, y0, y1 }, { x, z0, z1, y0, y1 }];
 export const BOOTHS = {
     bombsaway: {
         name: "Bombs Away", seed: 41,
+        shelves: shelf(4.71, 1.9, 3.45, [["bear", "#7a5a32", "#c8302a"], ["bomb", "#6b7444"], ["star", "#ecd49a"], ["bear", "#5f6a3a", "#ecd49a"], ["bomb", "#8a8f62"], ["bear", "#c98b3c", "#3d4428"]], "#3d4428"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["bomb", "#6b7444"], ["bear", "#7a5a32", "#c8302a"], ["star", "#ecd49a"], ["bomb", "#8a8f62"], ["bear", "#5f6a3a", "#ecd49a"]], "#3d4428"),
         slats: [{ set: "painted", tint: "#7c8552", rail: "#b4974a", railMetal: .5, walls: sides(4.71, -7.0, 3.5, 1.28) }],
         counter: front("bombsaway"),
@@ -416,6 +447,7 @@ export const BOOTHS = {
     },
     backroad: {
         name: "Backroad Plinking", seed: 42,
+        shelves: shelf(4.715, .45, 2.0, [["bear", "#c98b3c", "#ff9b17"], ["star", "#ffcc1f"], ["bear", "#b5322a", "#ffcc1f"], ["bear", "#7a5a32", "#222226"], ["star", "#ff9b17"]], "#222226"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["star", "#ffcc1f"], ["bear", "#c98b3c", "#ff9b17"], ["bear", "#b5322a", "#ffcc1f"], ["star", "#ff9b17"], ["bear", "#7a5a32", "#222226"]], "#222226"),
         slats: [{ set: "timber", tint: "#a68d6c", rail: "#4a3a2a", walls: sides(4.715, -7.0, 3.5, 1.02) }],
         counter: front("backroad"),
@@ -424,6 +456,7 @@ export const BOOTHS = {
     },
     griddarts: {
         name: "Pick 'N' Pierce", seed: 43,
+        shelves: shelf(4.71, 1.9, 3.45, [["bear", "#2f7d4d", "#ef963b"], ["dart", "#c8412f"], ["bear", "#e9dcc0", "#2f7d4d"], ["star", "#e3b04b"], ["bear", "#c8412f", "#e9dcc0"], ["bear", "#7a4a28"]], "#142d29"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["dart", "#2f7d4d"], ["bear", "#2f7d4d", "#ef963b"], ["dart", "#c8412f"], ["star", "#e3b04b"], ["bear", "#c8412f", "#e9dcc0"], ["dart", "#e3b04b"]], "#142d29"),
         slats: [{ set: "timber", tint: "#8f6a4c", rail: "#142d29", walls: sides(4.71, -7.0, 3.5, 1.2) }],
         counter: front("griddarts"),
@@ -432,6 +465,7 @@ export const BOOTHS = {
     },
     dinedash: {
         name: "Dine & Dash", seed: 44,
+        shelves: shelf(4.71, 1.9, 3.3, [["burger"], ["bear", "#b3262f", "#f2efe0"], ["shake"], ["bear", "#c9d0d4", "#b3262f"], ["star", "#e3b04b"]], "#2a2a2e"),
         drops: drops(4.6, 4.45, [2.3, .8, -.7], 13, [["burger"], ["shake"], ["bear", "#b3262f", "#f2efe0"], ["burger"], ["star", "#e3b04b"], ["shake"], ["bear", "#c9d0d4", "#b3262f"]], "#2a2a2e"),
         slats: [{ set: "painted", tint: "#b3262f", rail: "#c9d0d4", railMetal: .85, walls: sides(4.71, -7.0, 3.5, .95) }],
         battens: [-1, 1].map(d => ({ x: d * 4.6, z0: -6.6, z1: 2.6, ys: [3.4, 4.05], wood: "#2a2a2e",
@@ -440,6 +474,7 @@ export const BOOTHS = {
     },
     broadside: {
         name: "Broadside", seed: 51, fill: .27,
+        shelves: shelf(4.5, 1.3, 2.75, [["parrot"], ["fish", "#2d8fb5"], ["bear", "#5a3a1f", "#c8302a"], ["kraken", "#7b3f8f"], ["star", "#e9874a"], ["fish", "#e3b04b"]], "#3a2414"),
         drops: drops(4.55, 4.85, [2.4, .6, -1.2], 14, [["fish", "#2d8fb5"], ["parrot"], ["kraken", "#7b3f8f"], ["star", "#e9874a"], ["fish", "#e3b04b"], ["bear", "#5a3a1f", "#c8302a"]], "#3a2414", 1.3)
             // The back pole hangs in front of the JACOB'S ARMADA sign, so it carries only the short fish and starfish: bears, parrots and krakens hang low enough to hide a letter.
             .map((d, i) => i === 2 ? { ...d, lineup: d.lineup.filter(p => p[0] === "fish" || p[0] === "star") } : d),
@@ -451,6 +486,7 @@ export const BOOTHS = {
     },
     duckpin: {
         name: "What The Duck?", seed: 52, fill: .27,
+        shelves: shelf(4.6, 1.5, 3.0, [["duck"], ["bear", "#1f6b66", "#f2dfa4"], ["pin"], ["bear", "#b5322a", "#f5f2ea"], ["duck"]], "#3a2414"),
         drops: drops(4.6, 4.85, [2.4, .6, -1.2], 14, [["duck"], ["pin"], ["bear", "#1f6b66", "#f2dfa4"], ["duck"], ["pin"], ["bear", "#b5322a", "#f5f2ea"]], "#3a2414", 1.3),
         battens: [-1, 1].map(d => ({ x: d * 4.6, z0: -10.4, z1: 3.0, ys: [3.5, 4.15], wood: "#3a2414",
             lineup: [["duck"], ["pin"], ["bear", "#1f6b66", "#f2dfa4"], ["duck"], ["bear", "#b5322a", "#f5f2ea"], ["pin"]] })),
@@ -458,6 +494,7 @@ export const BOOTHS = {
     },
     soccerpunch: {
         name: "Soccer Punch", seed: 53, fill: .27, frame: "#f2f0e8",
+        shelves: shelf(4.725, 1.98, 3.45, [["ball"], ["bear", "#2a3f72", "#f2f0e8"], ["star", "#e3b04b"], ["bear", "#6fa8dc", "#2a3f72"], ["ball"]], "#14203d"),
         drops: drops(4.6, 4.85, [2.6, .9, -.8], 14, [["ball"], ["trophy"], ["bear", "#2a3f72", "#f2f0e8"], ["ball"], ["star", "#e3b04b"], ["bear", "#6fa8dc", "#2a3f72"]], "#14203d", 1.3),
         slats: [{ set: "painted", tint: "#2a3f72", rail: "#f2f0e8", skirt: "#14203d",
             walls: [...sides(4.725, -7.1, 3.6, 2.3), { z: -7.195, x0: -4.72, x1: 4.72, y1: 3.6, skirt: false }] }],
@@ -489,6 +526,7 @@ export const BOOTHS = {
     },
     axemarks: {
         name: "Axe Marks The Spot", seed: 54, fill: .27,
+        shelves: shelf(4.4, 1.4, 2.85, [["ox"], ["bear", "#7a4a28", "#b5322a"], ["log"], ["bear", "#2f5b2c", "#f0d9a6"], ["axe"]], "#3a1712"),
         drops: drops(4.3, 4.85, [2.4, .7, -1.0], 13, [["axe"], ["log"], ["bear", "#7a4a28", "#b5322a"], ["ox"], ["axe"], ["bear", "#2f5b2c", "#f0d9a6"]], "#3a1712", 1.3),
         slats: [{ set: "timber", tint: "#d2ad85", rail: "#3a1712", walls: [{ z: -7.195, x0: -4.72, x1: 4.72, y1: 3.15, skirt: false }] }],
         counter: { set: "axemarks", x0: -4.93, x1: 4.93, z0: 2.94, z1: 3.96, y: .853 },

@@ -3,10 +3,11 @@
 // it, or the arrow keys), steps up to it, draws back their own fist and punches it through: the tissue bursts into
 // six ragged petals that fold into the cup, scraps of paper fly, and the slip at the bottom of the cup shows what it
 // held. Then the panel lights every other square with what its seal hid. The value comes from the wallet (big-top.mjs "punch"):
-// 10 blanks, 6 × 2, 3 × 6, 1 × 24 on each fresh board.
+// 6 blanks, 10 × 2, 3 × 6, 1 × 24 on each fresh board.
 import modelUrl from "./models/arcade-punch.glb?url";
 import { Quat, Vec3 } from "playcanvas";
 import { lettering, star } from "./big-top-print.js";
+import { punchBoard as BOARD } from "./big-top.mjs";
 
 // ---- numbers mirrored from build_punch.py
 const P = .30, R = .105, Y_TOP = 2.1, PAPER_Z = -.004, PR = R * .95;
@@ -14,7 +15,6 @@ const PX0 = -.81, PX1 = .81, PY0 = .99, PY1 = 2.31;
 const STAKE = 3, THROUGH = .06;                         // the knuckles finish 6 cm through the paper
 const SHOULDER = [.2, -.3, -.08];                       // the player's right shoulder from the camera's eye
 const cell = k => [(k % 5 - 2) * P, Y_TOP - Math.floor(k / 5) * P];
-const BOARD = [...Array(10).fill(0), ...Array(6).fill(2), ...Array(3).fill(6), 24];
 const VAL = {0: {bg: "#3a3550", ink: "#c9c4e0", word: "SO CLOSE"}, 2: {bg: "#1f5fd6", ink: "#ffffff", word: "WIN 2"}, 6: {bg: "#8a2ad6", ink: "#fff2a0", word: "WIN 6"}, 24: {bg: "#ffc21a", ink: "#7a1a00", word: "JACKPOT"}};
 const ICON = ["#d6202e", "#1c3fae", "#e08a00", "#138a4a", "#b0208a"];
 const SANS = "system-ui, sans-serif";
@@ -127,7 +127,7 @@ function legend(g, w, h) {
     g.strokeStyle = "#ffd760"; g.lineWidth = 5; g.strokeRect(7, 7, w - 14, h - 14);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffffff";
     g.font = "900 " + Math.round(h * .17) + "px " + SANS; g.fillText(STAKE + " TICKETS A PUNCH  ·  EVERY BOARD HOLDS", w / 2, h * .17, w * .9);
-    [[24, "× 1"], [6, "× 3"], [2, "× 6"], [0, "× 10"]].forEach(([v, n], i) => {
+    [24, 6, 2, 0].map(v => [v, "× " + BOARD.filter(b => b === v).length]).forEach(([v, n], i) => {
         const cx = w * (.14 + i * .24), cy = h * .6, V = VAL[v];
         g.fillStyle = V.bg; g.fillRect(cx - w * .1, cy - h * .25, w * .2, h * .5);
         g.strokeStyle = "#ffffff55"; g.lineWidth = 3; g.strokeRect(cx - w * .1, cy - h * .25, w * .2, h * .5);
@@ -143,7 +143,7 @@ function sign(g, w, h) {
     g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#ffffff";
     g.font = "900 " + Math.round(w * .14) + "px " + SANS; g.fillText(STAKE + " TICKETS", w / 2, h * .26);
     g.font = "700 " + Math.round(w * .055) + "px " + SANS; g.fillText("ONE PUNCH · FRESH BOARD EVERY PLAY", w / 2, h * .33, w * .86);
-    [[24, "1 in 20"], [6, "3 in 20"], [2, "6 in 20"], [0, "10 in 20"]].forEach(([v, odds], i) => {
+    [24, 6, 2, 0].map(v => [v, BOARD.filter(b => b === v).length + " in 20"]).forEach(([v, odds], i) => {
         const y = h * (.45 + i * .115), V = VAL[v];
         g.fillStyle = V.bg; g.fillRect(w * .08, y - w * .07, w * .08, w * .09);
         g.textAlign = "left"; g.fillStyle = "#ffffff"; g.font = "800 " + Math.round(w * .064) + "px " + SANS;

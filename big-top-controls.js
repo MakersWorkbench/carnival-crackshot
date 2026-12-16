@@ -44,7 +44,7 @@ export function controls(audio,scores){
     betsUI.hidden=s.id!=="wheel";
     if(!betsUI.hidden)Array.from(betsUI.children).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===s.choice)));
     el("span").textContent=""+(s.out&&s.p<1?s.before:scores()?.account?.wallet?.balance??0)+" tickets";
-    go.textContent=s.busy?"Please wait…":s.out?"Play again · "+m.stake+" tickets":s.running?s.offer?"Risk for 24":labels[s.id]:"Play · "+m.stake+" tickets";
+    go.textContent=s.busy?"Please wait…":s.out?"Play again · "+m.price+" tickets":s.running?s.offer?"Risk for 24":labels[s.id]:"Play · "+m.price+" tickets";
     if(s.id==="horses"&&s.running&&!s.busy){
        const seats=s.bets.filter(n=>n!==null).length;
        go.textContent="Race • "+seats*m.stake+" total ("+(seats-1)*m.stake+" more)";

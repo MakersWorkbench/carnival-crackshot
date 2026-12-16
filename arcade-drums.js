@@ -7,32 +7,34 @@
 // brings slot i to the payline at θ = i * 30°.
 import { Vec3 } from "playcanvas";
 import modelUrl from "./models/arcade-drums.glb?url";
-import { drumStops } from "./big-top.mjs";
+import { drumStops, drumCost } from "./big-top.mjs";
 import { lettering, star } from "./big-top-print.js";
 
-const DX = [-.93, -.31, .31, .93], DY = 1.72, DR = .914, DZ = -.6, DW = .4, N = 12, STEP = 360 / N, STAKE = 5;
+const DX = [-.93, -.31, .31, .93], DY = 1.72, DR = .914, DZ = -.6, DW = .4, N = 12, STEP = 360 / N, STAKE = drumCost[0];
 const HY = .86, HZ = .36, KNOB = .245, LEAN = -12;
 const LANE = ["#ee4661", "#229dce", "#13ae83", "#ffbd28"];
 const mod = (a, n) => ((a % n) + n) % n;
-const TOP = Math.max(...drumStops);
+const TOP = drumStops.map(r => Math.max(...r));             // each drum's top prize
 
 // ---- painted art
-function slotColour(v) {
-    return v >= 25 ? ["#ffcf3a", "#b86a00"] : v >= 10 ? ["#ff5a6e", "#9c1024"] : v >= 4 ? ["#46c3ff", "#11558f"] : v > 0 ? ["#47dca6", "#0b6e4c"] : ["#fff4dc", "#c9b48e"];
+// colours by share of the drum's top prize, so every drum's best slot is gold
+function slotColour(v, top) {
+    const f = v / top;
+    return f >= 1 ? ["#ffcf3a", "#b86a00"] : f >= .4 ? ["#ff5a6e", "#9c1024"] : f >= .2 ? ["#46c3ff", "#11558f"] : v > 0 ? ["#47dca6", "#0b6e4c"] : ["#fff4dc", "#c9b48e"];
 }
 // The rim strip: u runs across the drum, v runs round it from 15° below the front, so slot i is the band
 // v = i/12 .. (i+1)/12, which is canvas rows h*(1-(i+1)/12) .. h*(1-i/12) (canvas top = v 1), upright at the front.
-function drum(g, w, h, site, hot = -1, on = false) {
-    const band = h / N;
+const drum = lane => (g, w, h, site, hot = -1, on = false) => {
+    const band = h / N, top = TOP[lane];
     for (let i = 0; i < N; i++) {
-        const v = drumStops[i], y0 = h - (i + 1) * band;
-        const [hi, lo] = i === hot && on ? ["#ffffff", "#fff09a"] : slotColour(v);
+        const v = drumStops[lane][i], y0 = h - (i + 1) * band;
+        const [hi, lo] = i === hot && on ? ["#ffffff", "#fff09a"] : slotColour(v, top);
         const grd = g.createLinearGradient(0, y0, 0, y0 + band);
         grd.addColorStop(0, lo); grd.addColorStop(.18, hi); grd.addColorStop(.82, hi); grd.addColorStop(1, lo);
         g.fillStyle = grd; g.fillRect(0, y0, w, band);
         g.fillStyle = "#00000022"; g.fillRect(0, y0, w * .06, band); g.fillRect(w * .94, y0, w * .06, band);
-        const dark = v === 0 || v >= 25 || (i === hot && on);
-        if (v >= 25) { star(g, w * .16, y0 + band * .5, band * .22, "#fff6c0"); star(g, w * .84, y0 + band * .5, band * .22, "#fff6c0"); }
+        const dark = v === 0 || v >= top || (i === hot && on);
+        if (v >= top) { star(g, w * .16, y0 + band * .5, band * .22, "#fff6c0"); star(g, w * .84, y0 + band * .5, band * .22, "#fff6c0"); }
         g.textAlign = "center"; g.textBaseline = "middle";
         g.font = "900 " + Math.round(band * .58) + "px Sancreek, Georgia, serif";
         g.lineWidth = band * .04; g.strokeStyle = dark ? "#ffffffaa" : "#1a0d10"; g.strokeText(String(v), w / 2, y0 + band * .44, w * .84);
@@ -40,7 +42,7 @@ function drum(g, w, h, site, hot = -1, on = false) {
         g.font = "800 " + Math.round(band * .15) + "px system-ui";
         g.fillStyle = dark ? "#5a2a00" : "#fff8e0"; g.fillText(v === 1 ? "TICKET" : "TICKETS", w / 2, y0 + band * .82, w * .9);
     }
-}
+};
 function marquee(g, w, h) {
     const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#2b1458"); sky.addColorStop(1, "#6a1840");
     g.fillStyle = sky; g.fillRect(0, 0, w, h);
@@ -53,15 +55,14 @@ function sign(g, w, h) {
     lettering(g, "FOUR STAR", w / 2, h * .1, w * .15, w * .84, "#ffd760");
     lettering(g, "SPIN", w / 2, h * .19, w * .15, w * .84, "#ffd760");
     g.textAlign = "center"; g.fillStyle = "#ffeec2";
-    g.font = "900 " + Math.round(w * .13) + "px system-ui"; g.fillText(STAKE + " TICKETS", w / 2, h * .32);
-    g.font = "700 " + Math.round(w * .065) + "px system-ui"; g.fillText("PICK ONE DRUM · PULL", w / 2, h * .38);
-    const counts = {}; for (const v of drumStops) counts[v] = (counts[v] || 0) + 1;
-    Object.keys(counts).map(Number).sort((a, b) => b - a).forEach((v, i) => {
-        const y = h * (.47 + i * .065);
-        g.fillStyle = slotColour(v)[0]; g.beginPath(); g.arc(w * .2, y - w * .02, w * .03, 0, 7); g.fill();
-        g.font = "800 " + Math.round(w * .07) + "px system-ui"; g.fillStyle = v >= 25 ? "#ffd760" : "#ffeec2";
-        g.textAlign = "left"; g.fillText(v + " tickets", w * .27, y);
-        g.textAlign = "right"; g.fillText(counts[v] + "/12", w * .86, y);
+    g.font = "900 " + Math.round(w * .11) + "px system-ui"; g.fillText("PICK YOUR DRUM", w / 2, h * .31);
+    g.font = "700 " + Math.round(w * .06) + "px system-ui"; g.fillText("BIGGER DRUM · BIGGER PRIZES", w / 2, h * .37);
+    drumCost.forEach((c, i) => {
+        const y = h * (.5 + i * .1);
+        g.fillStyle = LANE[i]; g.beginPath(); g.arc(w * .16, y - w * .025, w * .035, 0, 7); g.fill();
+        g.font = "800 " + Math.round(w * .068) + "px system-ui"; g.fillStyle = "#ffeec2";
+        g.textAlign = "left"; g.fillText("Drum " + (i + 1) + " · " + c + " tix", w * .23, y);
+        g.textAlign = "right"; g.fillStyle = "#ffd760"; g.fillText("top " + TOP[i], w * .9, y);
     });
     g.textAlign = "center"; g.fillStyle = "#c9b6e6"; g.font = "600 " + Math.round(w * .055) + "px system-ui";
     g.fillText("The front payline pays", w / 2, h * .95);
@@ -85,8 +86,8 @@ export const fourStar = {
     zone: [-1.4, 1.4, .52, 2.3],
     shared: {"Art marquee": [1024, 112, marquee, 1.15], "Art sign": [256, 340, sign, .8]},
     own: {
-        "Art drum 0": [256, 4096, drum, .55], "Art drum 1": [256, 4096, drum, .55],
-        "Art drum 2": [256, 4096, drum, .55], "Art drum 3": [256, 4096, drum, .55],
+        "Art drum 0": [256, 4096, drum(0), .55], "Art drum 1": [256, 4096, drum(1), .55],
+        "Art drum 2": [256, 4096, drum(2), .55], "Art drum 3": [256, 4096, drum(3), .55],
         "Art pedestal": [512, 220, pedestal, 1.1]
     },
     make: rigDrums
@@ -102,19 +103,22 @@ function rigDrums(ctx) {
         return {theta, omega: 0, plan: null, settle: 0, rock: 0, flap: 0, flapV: 0, peg: Math.floor(theta / STEP + .5), pull: 0, pulling: 0};
     });
     let k = -1, spun = false, slot = -1, won = 0, show = null, drag = null, lastPed = "", topSpin = 0, topAngle = 0;
+    let funds = Infinity;                       // tickets left after the base stake, so dearer drums can be greyed out
+    const afford = i => drumCost[i] - STAKE <= funds;
     const ped = (big, small, tone) => { const key = big + small + tone + k; if (key !== lastPed) { lastPed = key; ctx.repaint("Art pedestal", big, small, tone, k); } };
 
     function choose(i) {
         if (spun) return;
+        if (!afford(i)) { ctx.sound("buzzer", {vel: .3}); ped("DRUM " + (i + 1) + " · " + drumCost[i], "NOT ENOUGH TICKETS FOR THIS DRUM", "lose"); return; }
         k = i; ctx.sound("buttonPress", {pitch: .9 + i * .08});
-        ped("DRUM " + (i + 1), "PULL THE HANDLE OR DRAG THE DRUM DOWN", "aim");
+        ped("DRUM " + (i + 1) + " · " + drumCost[i] + " TIX", "TOP PRIZE " + TOP[i] + " · PULL OR DRAG DOWN", "aim");
     }
     function spin(speed) {
-        if (k < 0 || spun) return null;
+        if (k < 0 || spun || !afford(k)) return null;
         const w = W[k];
         spun = true; w.omega = speed; w.plan = null; w.settle = 0; w.pulling = 1;
         ctx.sound("leverPull", {vel: .8}); ctx.sound("roundStart", {delay: .2, vel: .7});
-        ped("SPINNING!", "DRUM " + (k + 1) + " · TOP PRIZE " + TOP, "spin");
+        ped("SPINNING!", "DRUM " + (k + 1) + " · TOP PRIZE " + TOP[k], "spin");
         return {choice: k};
     }
     // A steady slowdown from the current speed that ends with slot s under the flapper.
@@ -153,20 +157,22 @@ function rigDrums(ctx) {
             return {eye: [0, 1.78, .4 + d], target: [0, 1.66, 0], fov: vf};
         },
         enter() { ped("INSERT " + STAKE, "TICKETS · PRESS PLAY", "idle"); },
-        start() {
-            spun = false; won = 0; slot = -1; show = null;
-            if (k >= 0) choose(k); else ped("PICK A DRUM", "ANY ONE OF THE FOUR · KEYS 1–4", "aim");
+        start(p) {
+            spun = false; won = 0; slot = -1; show = null; funds = p?.shown ?? Infinity;
+            if (k >= 0 && !afford(k)) k = -1;
+            if (k >= 0) choose(k); else ped("PICK A DRUM", "3 · 5 · 10 · 20 TICKETS · KEYS 1–4", "aim");
         },
-        ready: () => k >= 0 && !spun,
+        ready: () => k >= 0 && !spun && afford(k),
         say(p) {
-            if (p.phase === "aim") return k < 0 ? "Pick one of the four drums" : "Drum " + (k + 1) + " — pull its handle or drag the rim down";
+            if (p.phase === "aim") { funds = p.shown ?? funds; return k < 0 ? "Pick a drum: 3, 5, 10 or 20 tickets" : "Drum " + (k + 1) + " (" + drumCost[k] + " tickets, top " + TOP[k] + ") — pull its handle or drag the rim down"; }
             if (p.phase === "show" || p.phase === "sending") return "Clack-clack-clack…";
             if (p.phase === "result") return won > 0 ? "The payline says " + won + " tickets!" : "Zero this time. Pull again?";
             return "";
         },
         choices(p) {
             if (p.phase !== "aim") return null;
-            return [0, 1, 2, 3].map(i => ({label: "Drum " + (i + 1), color: LANE[i], pressed: i === k, disabled: spun}));
+            funds = p.shown ?? funds;
+            return [0, 1, 2, 3].map(i => ({label: "Drum " + (i + 1) + " · " + drumCost[i], color: LANE[i], pressed: i === k, disabled: spun || !afford(i)}));
         },
         choose(i) { if (!spun) choose(i); },
         act: () => spin(520 + Math.random() * 160),
@@ -201,7 +207,7 @@ function rigDrums(ctx) {
         },
         result(out) { slot = out.slot; won = out.tickets; land(W[out.lane ?? k], slot); },
         done: () => k >= 0 && !!W[k].plan && W[k].plan.t >= W[k].plan.T && W[k].settle > .6,
-        celebrate(n) { show = {t: 0, n, count: 0}; if (n >= 10) { topSpin = n >= 25 ? 900 : 540; ctx.sound(n >= 25 ? "winBig" : "winSmall", {delay: .1}); } },
+        celebrate(n) { show = {t: 0, n, count: 0}; const top = TOP[k] ?? 25; if (n >= top * .4) { topSpin = n >= top ? 900 : 540; ctx.sound(n >= top ? "winBig" : "winSmall", {delay: .1}); } },
         leave() { spun = false; drag = null; for (const w of W) if (!w.plan) w.omega = 0; ped("INSERT " + STAKE, "TICKETS · PRESS PLAY", "idle"); },
         update(dt, time, active) {
             for (let i = 0; i < 4; i++) {
@@ -256,18 +262,18 @@ function rigDrums(ctx) {
                 if (show.n > 0) {
                     const c = Math.min(show.n, Math.floor(show.t / .07));
                     if (c !== show.count) { show.count = c; ctx.sound("scorePop", {vel: .25, pitch: 1 + c / show.n * .5}); }
-                    ped("WIN " + show.count + "!", show.n >= 25 ? "★ FOUR STAR BONUS ★" : show.n >= 10 ? "★ BIG STAR ★" : "THE ARROW PAYS!", "win");
+                    ped("WIN " + show.count + "!", show.n >= TOP[k] ? "★ FOUR STAR BONUS ★" : show.n >= TOP[k] * .4 ? "★ BIG STAR ★" : "THE ARROW PAYS!", "win");
                 } else ped("ZERO!", "SO CLOSE · PULL AGAIN", "lose");
                 if (show.t > 3.2) { show = null; ctx.repaint("Art drum " + k, -1); }
             }
             if (ctx.playing?.phase === "result" && !show) {
                 spun = false;
                 for (const w of W) if (w.plan && w.plan.t >= w.plan.T) w.plan = null;
-                ped("PLAY AGAIN", STAKE + " TICKETS · PICK A DRUM", "idle");
+                ped("PLAY AGAIN", "3 · 5 · 10 · 20 TICKETS · PICK A DRUM", "idle");
             }
 
             const phase = time + ctx.site.x * .37, speed = k >= 0 ? Math.abs(W[k].omega) : 0;
-            if (show && show.n > 0) { const s = Math.floor(phase * (show.n >= 10 ? 16 : 10)) % 2; ctx.bulbs(s ? 2.8 : .2, s ? .2 : 2.8); }
+            if (show && show.n > 0) { const s = Math.floor(phase * (show.n >= TOP[k] * .4 ? 16 : 10)) % 2; ctx.bulbs(s ? 2.8 : .2, s ? .2 : 2.8); }
             else if (show) ctx.bulbs(.3, .3);
             else { const s = Math.floor(phase * (1.4 + speed / 50)) % 2; ctx.bulbs(s ? 1.25 : .35, s ? .35 : 1.25); }
         }

@@ -1,6 +1,6 @@
 import {CLAW_MACHINES} from "./prizes.mjs";
 // Ticket values are gross returns. The same rules drive the cabinet signs and settlement.
-export const bins=[8,0,3,6,0,18,0,6,3,0,8];
+export const bins=[8,0,3,6,0,20,0,6,3,0,8];
 export const wheel=[0,1,0,2,1,0,3,0,1,2,0,1,0,2,0,1,3,0,1,2,0,1,0,0];
 export const colors=["#ee4661","#229dce","#13ae83","#ffbd28"];
 export const fruit=["🤡","🦆","🍎","TMWB"];
@@ -14,9 +14,18 @@ export const toys=Array.from({length:15},(_,i)=>({x:120+i%5*130+Math.sin(i*7)*31
 export const clawSlots=Array.from({length:24},(_,i)=>({x:75+(i%6)*125+Math.sin(i*5.3)*10,y:70+Math.floor(i/6)*120+Math.cos(i*2.1)*10,k:(i*3)%5}));
 // a field unit in metres across (x) and front to back (y), and how far from a plush's middle the claw can still close on it
 export const CLAW_FIELD=[.0015,.00122],CLAW_REACH=.075;
-export const drumStops=[0,2,5,0,1,10,2,0,3,25,0,4];
+// Four Star Spin: each drum has its own price and its own rim. Drum 1 costs 3 and tops out at 12, drum 2 costs 5
+// (top 20), drum 3 costs 10 (top 40), drum 4 costs 20 (top 60). Every rim returns about 83% of its price.
+export const drumCost=[3,5,10,20];
+export const drumStops=[
+ [0,1,3,0,2,5,2,0,2,12,0,3],
+ [0,2,5,0,2,10,3,0,3,20,0,5],
+ [0,4,10,0,4,20,6,0,6,40,0,10],
+ [0,12,25,0,10,40,15,0,18,60,0,20]];
+// Knock-Out: 20 seals on every board. 6 blanks, 10 x 2, 3 x 6, 1 x 24: 14 of 20 punches pay and 4 beat the stake (returns about 103%).
+export const punchBoard=[...Array(6).fill(0),...Array(10).fill(2),...Array(3).fill(6),24];
 export const topGames={
- pegdrop:["Big Top Drop",5,"8 · 0 · 3 · 6 · 0 · 18 · 0 · 6 · 3 · 0 · 8","Slide across the top and release to drop"],
+ pegdrop:["Big Top Drop",5,"8 · 0 · 3 · 6 · 0 · 20 · 0 · 6 · 3 · 0 · 8","Slide across the top and release to drop"],
  striker:["High Striker",5,"0–79 0  •  80+ Iron Arm 2  •  90+ Mighty 3  •  98+ Ringer 15","Hold, then let go in the gold • 3 tries to ring the bell"],
  wheel:["Big Wheel",5,"Red 11/24 → 9   Blue 7/24 → 15   Jade 4/24 → 26   Gold 2/24 → 52","Pick a color below • drag down to spin"],
  crane:["Claw Crane",4,"Win the plush you grab · each machine has its own five · a miss or a slip wins nothing","Steer, let the claw settle, then DROP within 15s"],
@@ -25,10 +34,12 @@ export const topGames={
  chase:["Cyclone",4,"Center 20–60 · ±1 lamp 8 · ±2 lamps 3 · Other 0","Stop on the star • pot grows by 1 per miss"],
  reels:["Lucky Reels",4,"Any pair 3 · Three stuffies 14 / 20 / 30 · Three TMWB jackpot 60 · Other 0","Pull the lever • center line pays once"],
  blocks:["Stacker",4,"Row 6 bank 6 · Risk it for 24 at row 10 · Miss 0","Lock over the last row • keep the overlap"],
- drums:["Four Star Spin",5,"One drum • 0 / 1 / 2 / 3 / 4 / 5 / 10 / 25 tickets","Drag down on one drum • center arrow pays"],
- punch:["Knock-Out",3,"10 blanks · 6 × 2 · 3 × 6 · 1 × 24 • fresh board each play","Punch one paper seal"]
+ drums:["Four Star Spin",3,"Drum 1: 3 tix, top 12 • Drum 2: 5 tix, top 20 • Drum 3: 10 tix, top 40 • Drum 4: 20 tix, top 60","Pick a drum • drag it down • center arrow pays"],
+ punch:["Knock-Out",3,"6 blanks · 10 × 2 · 3 × 6 · 1 × 24 • fresh board each play","Punch one paper seal"]
 };
-export const MACHINES=Object.fromEntries(Object.entries(topGames).map(([id,[title,stake,sign,hint]])=>[id,{title,stake,sign,hint}]));
+// price: what the machine's labels show when the stake is only the cheapest option (Four Star Spin's drums)
+const prices={drums:"3–20"};
+export const MACHINES=Object.fromEntries(Object.entries(topGames).map(([id,[title,stake,sign,hint]])=>[id,{title,stake,sign,hint,price:prices[id]??String(stake)}]));
 export const phase=(t,n)=>n-Math.abs((t%(2*n))-n);
 // The striker's power bar fills and drains once every STRIKE_MS; the gold Champion band (98+) is about 20 ms of it.
 export const STRIKE_MS=800;
@@ -73,8 +84,9 @@ export function resolveGame(id,input,random,pot=20){
  }
  case "drums":{
     if(!valid(k,4))break;
-    const slot=roll(drumStops.length);
-    return result(drumStops[slot],{slot,lane:k});
+    // drum 1's price is the stake; a dearer drum charges the difference when it is pulled
+    const slot=roll(drumStops[k].length);
+    return result(drumStops[k][slot],{slot,lane:k,extraStake:drumCost[k]-drumCost[0]});
  }
  case "wheel":{
     if(!valid(k,4))break;
@@ -96,7 +108,7 @@ export function resolveGame(id,input,random,pot=20){
  case "punch":{
     if(!valid(k,20))break;
     const n=(k+roll(20))%20;
-    return result(n<10?0:n<16?2:n<19?6:24);
+    return result(punchBoard[n]);
  }
  case "reels":{
     const reels=[roll(4),roll(4),roll(4)];

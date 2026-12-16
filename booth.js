@@ -784,7 +784,7 @@ export function mountBooth(app,controller) {
         dunk:{title:"Dunk Unk",tagline:"World Wide Bath Time!",ok:"Play ball",rules:[["Three baseballs","Aim at the red centre and hold LMB. Push straight up and release in the green band."],["Trip the latch","A weak throw or an edge hit leaves Unk dry. Each dunk moves you back five feet."]],fine:"A fast finish adds power. Watch the gauge as you push."},
         bingo:{title:"Bingo Battle",tagline:"Champion's Hall BINGO",ok:"Roll for bingo",rules:[["Take turns","Aim across the spinning table. Hold for speed and release. Each card has 24 of 36 numbers. Only matching cards get marked. Claimed holes close until the next game."],["Beat the house","First line across, down or diagonal wins. FREE counts. Three house cards play along. Only players roll."]],fine:"Local play · Best card pays once to this locker · First bingo ends play."},
         broadside:{title:"Broadside",tagline:"Jacob's Armada",ok:"Take 18 shots",rules:[["Aim","Hold to build power. Release to lock aim and light the 0.55 s fuse. The aim circle swells and shrinks: the ball lands anywhere inside it, so fire when it is tight. Lead the hull and allow for drop. Sails and holes pay nothing."],["Three hits sink a ship","50 per hit plus 100 near, 200 middle or 300 far. Damage stays until sunk."],["Cumulative prizes","2 ships for a cutlass · 4 for a pirate ship · 6 for a kraken"]],fine:"Prizes go by ships sunk."},
-        luckyducks:{title:"Lucky Ducks",tagline:"Flynn Farms Pond",ok:"Go fishing",rules:[["Hook three","Hold the button to lower the hook. Follow a duck and release over its loop. Misses are free."],["Flip to reveal","Each duck hides 1, 2 or 3 points. Add all three catches."],["Prizes","3 for a duck · 5 for a fish · 7 for a hay bale"]],fine:"Three catches."},
+        luckyducks:{title:"Lucky Ducks",tagline:"Flynn Farms Pond",ok:"Go fishing",rules:[["One minute","Hold the button to lower the hook. Follow a duck and release over its loop. Hook as many as you can before the clock on the back wall runs out."],["Flip to reveal","Every duck has a number on the bottom. Your score is all of them added up. Three gold ducks hide 100, 150 and 300."],["Prizes","600 for a duck · 1200 for a fish · 1800 for a hay bale"]],fine:"60 seconds, unlimited catches."},
         onpoint:{title:"On Point",tagline:"Tuck's Target Range",ok:"Enter the range",rules:[["Draw","Hold for power and release in green. Watch the wind and the moving target."],["Five rounds","Five shots each at still, swinging, crossing and retreating targets. Finish with three hits on the pop-up. Only the faces score."],["Score","Inner bull 5 · Outer bull 4 · Other rings 1–3. Earn crossed arrows at 20, the honey beaver at 45 and the woodland fox at 75."]],fine:"Points add up across all five rounds."},
         axemarks:{title:"Axe Marks The Spot",tagline:"Sequoia Logging Camp",ok:"Take five axes",rules:[["Throw","Lead your moving round. Hold LMB and pull DOWN. Sideways movement steers. Release in green."],["Score","Outer ring 1 to bullseye 5. Bad rotation or a wall hit scores zero."],["Plush prizes","6 points for an axe · 12 for a stump · 17 for a blue ox"]],fine:"Five throws."},
         soccerpunch:{title:"Soccer Punch",tagline:"Midway Athletic",ok:"Take three kicks",rules:[["Kick","Aim past the keeper. Hold LMB for power and release. Strong kicks rise."],["Goal","Center 1 · Sides 2 · Corners 3. Saves and misses score zero."]],fine:"Three kicks."},
@@ -1116,9 +1116,12 @@ export function mountBooth(app,controller) {
     // The count: bytes downloaded (against models/manifest.json, so the total is known from the start)
     // fill it to 85%, each booth built after its download takes it to 97%, and the first draw of the
     // whole midway takes it to 100 at the moment OK opens the midway. The shown number never goes back.
+    // Downloads start before this point, so the two functions below stay quiet until the count exists
+    // (var hoists as undefined; a let here threw in the download loop and turned the bytes into a failed load).
+    var loadingUi, earlyFail;
     let shownPct=0, stage="", builds=[], built=0;
     function showLoading(nextStage) {
-        if(allReady||loadFailed) return;
+        if(!loadingUi||allReady||loadFailed) return;
         if(nextStage) stage=nextStage;
         let loaded=0, total=0;
         for(const f of files){loaded+=f.loaded;total+=f.size||f.loaded;}
@@ -1137,6 +1140,7 @@ export function mountBooth(app,controller) {
     // A failed download (after its retries) or a model that will not parse ends on a Retry button,
     // never an automatic reload. Retry reloads the page; finished files come back from the cache.
     function loadingFailed(name) {
+        if(!loadingUi){earlyFail??=name??"";return;}
         if(loadFailed||allReady||download.signal.aborted) return;
         loadFailed=true;clearInterval(slowWatch);
         loaderText.textContent="The carnival could not load · Refresh to retry";
@@ -1147,6 +1151,7 @@ export function mountBooth(app,controller) {
     }
     // Repaints the count once a second so a stalled line shows "Slow connection" while retries run.
     const slowWatch=setInterval(()=>showLoading(),1000);
+    loadingUi=true;showLoading();if(earlyFail!==undefined)loadingFailed(earlyFail||undefined);
     app.assets.on("error",(error,asset)=>{if(!allReady)loadingFailed(asset?.file?.filename||asset?.name);});
     fitLetterBulbs(loader.querySelector("svg")).catch(()=>{});
     fetchModel(midwayUrl).then(url=>{model.file={url,filename:"midway.glb"};app.assets.add(model);app.assets.load(model);},()=>{});

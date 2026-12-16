@@ -3,6 +3,7 @@ import { Asset,Vec3,Texture,VertexIterator } from "playcanvas";
 import {batchStatic} from "./static-batch.js";
 import {instanceRenders} from "./instance-draw.js";
 import {fieldPrize,ticketsFor} from "./stats.mjs";
+import {drawPoster} from "./midway-dress.js";
 import pondURL from "./models/luckyducks.glb?url";
 import rangeURL from "./models/onpoint.glb?url";
 
@@ -37,6 +38,8 @@ export function clearRange(midway){
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const stages=["Stationary","Swing","Crossing","Retreat","Pop-up spin"];
 const tau=Math.PI*2;
+// Lucky Ducks: a one-minute round, and the three gold ducks hidden in the flock.
+const ROUND=60,BIG=[100,150,300];
 export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
     const x=pond?32.2:16.75,z=62.55,counterZ=z-4.65;
     const id=pond?"luckyducks":"onpoint",title=pond?"Lucky Ducks":"On Point";
@@ -53,7 +56,8 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
                 m.emissive.copy(m.diffuse);m.emissiveMap=m.diffuseMap;m.emissiveIntensity=.38;m.update();
             }
             const prizes=model.find(e=>e.name.startsWith("Garland "));
-            for(const depth of pond?[-2.35,-4.9]:[-3.7,-7.4,-11.1,-14.8,-18.5]){
+            // On Point keeps its prizes in front of the carriage rails (they start at z -1.93).
+            for(const depth of pond?[-2.35,-4.9]:[1.45,-1.05]){
                 const row=group(root,"Prize rail");row.setLocalPosition(0,pond?.45:.3,depth);
                 for(const e of prizes)row.addChild(e.clone());
             }
@@ -108,13 +112,21 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
         part(root,"plane",plaque,[offset,.854,3.8],[.58,1,.214]);
     }
     let state,clock=0,charging,power,shot,stage,used,hits,values,delay,message,wind,elapsed;
-    let ripple=0,chirp=0,selected=null;
-    const ducks=pond?flock():[],colors=pond?["#fff0b0","#59ceee","#ffbe20"].map((col,j)=>print("Stamp "+j,128,128,c=>{
-        c.fillStyle=col;c.fillRect(0,0,128,128);c.fillStyle="#351d19";c.font="bold 88px Georgia";c.textAlign="center";c.fillText(String(j+1),64,95);
-    })):[];
-    let hook,catching,bow,target,arrow,pose,rig,flag;
+    let ripple=0,chirp=0,peep=0,selected=null,timeLeft=ROUND,catchLen=0,revealAt=-1;
+    // Every duck is numbered 1-99 and 101-130 except three gold ones: 100, 150 and 300.
+    const ducks=pond?flock():[],stamps=new Map();
+    const stamp=value=>stamps.get(value)??stamps.set(value,print("Stamp "+value,128,128,c=>{
+        const big=BIG.includes(value);
+        c.fillStyle=big?"#ffbe20":"#fff0b0";c.fillRect(0,0,128,128);
+        if(big){c.strokeStyle="#9a3a12";c.lineWidth=8;c.strokeRect(6,6,116,116);}
+        c.fillStyle=big?"#7a1d0e":"#351d19";c.textAlign="center";c.textBaseline="middle";
+        c.font="bold "+[0,88,70,52][String(value).length]+"px Georgia";c.fillText(String(value),64,68);
+    })).get(value);
+    let hook,catching,bow,target,arrow,pose,rig,flag,clockFace;
     const stuck=[],vanes=[];
     let lastX=0,lastY=1.87,startX=0,startY=1.87,advancing=false,travel=-5.55,fromZ=-5.55;
+    // Carriage motion last frame, for the rail, rope and spring sounds.
+    let moveX=0,moveZ=-5.55,moveVx=0,moveVz=0,rumble=0,lastCycle=0;
     function clearHits(){for(const a of stuck)a.node.destroy();stuck.length=0;}
     const feathers=["#ff4250","#39daff","#82db40","#ffc337","#bf67ec","#fff7ee"].map(paint);
     const runner=print("woven field",512,512,c=>{
@@ -150,6 +162,16 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
             item.mark.setLocalEulerAngles(180,0,0);item.mark.enabled=false;
         }
         hook=group(live,"Pond hook");
+        clockFace=flipClock();
+        counterTackle();
+        // Posters for other games on the side walls, between the timbers and above the rushes.
+        const frame=paint("#3b2414");
+        for(const [px,pz,yaw,poster] of [[-4.75,-.75,90,"axe"],[-4.75,-2.55,90,"soccer"],[4.75,-.75,-90,"broadside"],[4.75,-2.55,-90,"tired"]]){
+            const w=.78,h=1.05,g=group(root,"Poster "+poster);
+            g.setLocalPosition(px,2.95,pz);g.setLocalEulerAngles(0,yaw,0);
+            box(g,frame,0,0,.012,w+.08,h+.08,.024);
+            part(g,"plane",print("Poster "+poster,512,Math.round(512*h/w),(c,cw,ch)=>drawPoster(poster,c,cw,ch)),[0,0,.036],[w,1,h]).setLocalEulerAngles(90,0,0);
+        }
     }else{
         const steel=paint("#56606a"),twine=paint("#ab7331"),tip=paint("#becbd5");
         const straw=print("Bound straw",1024,1024,c=>{
@@ -264,11 +286,13 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
             e.setLocalScale(r,r,len+r*.24);
             e.setLocalEulerAngles(-Math.asin(dy/len)*deg,Math.atan2(dx,dz)*deg,0);
         }
-        pose=(ax,ay,draw,carry)=>{
+        pose=(ax,ay,draw,carry,aim)=>{
             const gripX=-.162+.86*ax,gripY=1.63+.86*ay;
             bow.setLocalPosition(gripX,gripY,3.79);
             const depth=.205+.355*draw;
-            const yaw=.39-ax,pitch=.086+ay;
+            // Point the arrow straight at the aimed spot (the tip runs along -s).
+            const dx=aim.x-gripX,dy=aim.y-gripY,dz=aim.z-3.79;
+            const yaw=Math.atan2(-dx,-dz),pitch=Math.atan2(dy,Math.hypot(dx,dz));
             const sx=Math.sin(yaw)*Math.cos(pitch),sy=-Math.sin(pitch),sz=Math.cos(yaw)*Math.cos(pitch);
             const nx=.026+depth*sx,ny=depth*sy,nz=depth*sz;
             for(const {sign,string,sections} of limbs){
@@ -291,20 +315,95 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
         const tail=feathers[Math.floor(Math.random()*feathers.length)];
         for(const e of vanes)e.render.material=tail;
     }
+    // A split-flap clock on the back wall: two digits, each a fixed top and bottom half and a flap
+    // hinged across the middle that falls toward the player when the second changes.
+    function flipClock(){
+        const W=.56,H=.8,gap=.012,face=-7.008;
+        const halves=[0,1].map(half=>Array.from({length:10},(_,n)=>print("Flip "+n+(half?" low":" high"),128,92,(c,w,h)=>{
+            c.fillStyle="#1d1a1c";c.fillRect(0,0,w,h);
+            c.fillStyle="#fff0c8";c.font="bold 160px Arial Narrow, Arial, sans-serif";c.textAlign="center";c.textBaseline="middle";
+            c.fillText(String(n),w/2,(half?0:h)+4);
+            c.fillStyle="#00000055";c.fillRect(0,half?0:h-5,w,5);
+        })));
+        const panel=paint("#2b1a12"),brass=paint("#d9a441");
+        box(live,panel,0,2.78,-7.07,1.48,1.22,.1);
+        for(const [bx,by,bw,bh] of [[0,3.38,1.56,.06],[0,2.18,1.56,.06],[-.77,2.78,.06,1.26],[.77,2.78,.06,1.26]])box(live,brass,bx,by,-7.06,bw,bh,.13);
+        const label=print("Flip clock label",256,64,(c,w,h)=>{
+            c.fillStyle="#d9a441";c.fillRect(0,0,w,h);c.fillStyle="#2b1a12";c.font="bold 40px Georgia";c.textAlign="center";c.textBaseline="middle";c.fillText("SECONDS",w/2,h/2+2);
+        });
+        box(live,brass,0,3.56,-7.08,.6,.18,.06);
+        part(live,"plane",label,[0,3.56,-7.038],[.54,1,.135]).setLocalEulerAngles(90,0,0);
+        const digits=[-.3,.3].map(dx=>{
+            const g=group(live,"Flip digit");g.setLocalPosition(dx,2.78,face);
+            const card=(p,m,y,z,flip)=>{const e=part(p,"plane",m,[0,y,z],[W,1,H/2-gap]);e.setLocalEulerAngles(flip?-90:90,0,0);return e;};
+            const top=card(g,halves[0][6],H/4,0),low=card(g,halves[1][6],-H/4,0);
+            const flap=group(g,"Flap"),front=card(flap,halves[0][6],H/4,.012),back=card(flap,halves[1][6],H/4,-.012,true);
+            flap.enabled=false;
+            part(g,"cylinder",brass,[0,0,.02],[.018,W+.06,.018]).setLocalEulerAngles(0,0,90);
+            return {shown:6,next:6,t:1,top,low,flap,front,back};
+        });
+        const set=(d,n)=>{
+            if(n===d.next)return;
+            d.front.render.material=halves[0][d.next];d.back.render.material=halves[1][n];
+            d.top.render.material=halves[0][n];d.low.render.material=halves[1][d.next];
+            d.shown=d.next;d.next=n;d.t=0;d.flap.enabled=true;d.flap.setLocalEulerAngles(0,0,0);
+        };
+        return {
+            show(sec){set(digits[0],Math.floor(sec/10)%10);set(digits[1],sec%10);},
+            tick(dt){
+                for(const d of digits){
+                    if(d.t>=1)continue;
+                    d.t=Math.min(1,d.t+dt/.22);
+                    d.flap.setLocalEulerAngles(180*d.t*d.t,0,0);
+                    if(d.t>=1){d.flap.enabled=false;d.low.render.material=halves[1][d.next];}
+                }
+            }
+        };
+    }
+    // Cane poles and loose hooks lying on the bar, kept behind the pond markers.
+    function counterTackle(){
+        const cane=paint("#c99a52"),cork=paint("#9c6b3c"),brass=paint("#e0b04a"),steel=paint("#b9c0c6"),red=paint("#c8322c");
+        const top=.845;
+        for(const [px,pz,yaw,len] of [[1.32,3.2,7,1.55],[-1.36,3.27,-9,1.45],[3.55,3.12,-4,1.2],[-3.6,3.15,5,1.2]]){
+            const g=group(root,"Cane pole");g.setLocalPosition(px,top,pz);g.setLocalEulerAngles(0,yaw,0);
+            part(g,"cylinder",cork,[-len/2+.14,.021,0],[.042,.28,.042]).setLocalEulerAngles(0,0,90);
+            part(g,"cylinder",cane,[.14,.013,0],[.026,len-.28,.026]).setLocalEulerAngles(0,0,90);
+            for(let k=0;k<4;k++)part(g,"cylinder",brass,[-len/2+.42+k*(len-.5)/4,.017,0],[.034,.012,.034]).setLocalEulerAngles(0,0,90);
+            part(g,"cylinder",brass,[-len/2+.33,.036,0],[.07,.03,.07]).setLocalEulerAngles(90,0,0);
+        }
+        // Each hook lies flat: a shank, a curled bend of short links and a red bead at the eye.
+        const hooks=[[.62,3.42,20],[.82,3.24,-62],[-.55,3.36,140],[-.74,3.2,75],[2.02,3.4,-30],[-2.08,3.31,200],[2.2,3.18,110],[-1.95,3.18,-15],[3.05,3.38,60],[-3.1,3.4,-120]];
+        for(const [hx,hz,yaw] of hooks){
+            const g=group(root,"Loose hook");g.setLocalPosition(hx,top+.005,hz);g.setLocalEulerAngles(0,yaw,0);
+            part(g,"cylinder",steel,[0,0,0],[.009,.09,.009]).setLocalEulerAngles(0,0,90);
+            for(let k=0;k<5;k++){
+                const a=(k+.5)*Math.PI/5,r=.022,link=group(g,"Hook bend");
+                link.setLocalPosition(.045+r*Math.sin(a),0,r-r*Math.cos(a));link.setLocalEulerAngles(0,-a*57.3,0);
+                part(link,"cylinder",steel,[0,0,0],[.009,.016,.009]).setLocalEulerAngles(0,0,90);
+            }
+            puff(g,red,-.048,.004,0,.018,.018,.018);
+        }
+    }
     function reset(){
-        clearHits();advancing=false;travel=fromZ=-5.55;
-        state="idle";power=delay=elapsed=stage=used=hits=0;charging=false;shot=catching=null;message="";wind=.2;
+        clearHits();advancing=false;travel=fromZ=-5.55;moveZ=NaN;moveVx=moveVz=0;
+        state="idle";power=delay=elapsed=stage=used=hits=0;charging=false;shot=catching=null;message="";wind=.2;timeLeft=ROUND;revealAt=-1;
         values=pond?[]:[0,0,0,0,0];
         if(pond){
             hook.enabled=false;
-            const bag=[...Array(73).fill(1),...Array(44).fill(2),...Array(15).fill(3)];
+            const bag=[...Array.from({length:ducks.length-BIG.length+1},(_,i)=>i+1).filter(n=>n!==100),...BIG];
             for(const item of ducks){
                 item.out=false;item.mark.enabled=false;item.d.setLocalScale(item.size,item.size,item.size);item.d.enabled=true;item.value=bag.splice(Math.floor(Math.random()*bag.length),1)[0];
-                item.mark.render.material=colors[item.value-1];
+                item.mark.render.material=stamp(item.value);
             }
+            clockFace?.show(ROUND);
         }else{bow.enabled=arrow.enabled=false;nextColor();}
     }
     pick(x);reset();
+    // Where the camera ray crosses the target's plane, in the lane's local frame.
+    function aimAt(o,a){
+        const f=(4.65-travel)/(a.z-o.z);
+        return {x:(o.x-a.x)*f,y:o.y+(a.y-o.y)*f,z:travel+.105};
+    }
     function point(o,a){
         if(state!=="playing")return;
         if(pond){
@@ -324,13 +423,30 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
             }
             hook.setLocalPosition(hx-.055,hy+.48*(1-power),hz);
         }else{
-            if(!shot)pose((o.x-a.x)/8,(a.y-o.y)/8,power,arrow.enabled);
+            if(!shot)pose((o.x-a.x)/8,(a.y-o.y)/8,power,arrow.enabled,aimAt(o,a));
         }
     }
     function fishing(dt){
         if(state==="playing"){
             if((ripple-=dt)<=0){audio.sfx("pondLapping");ripple=.65+Math.random()*.24;}
             if((chirp-=dt)<=0){audio.sfx("pondCricket");chirp=1.7+Math.random()*3;}
+            if((peep-=dt)<=0){audio.sfx("duckPeep",{vel:.5+Math.random()*.4,pitch:.9+Math.random()*.25});peep=1.5+Math.random()*2.5;}
+            const before=Math.ceil(timeLeft);
+            timeLeft=Math.max(0,timeLeft-dt);
+            const sec=Math.ceil(timeLeft);
+            if(sec!==before){
+                if(sec<=5&&sec>0)audio.sfx("tick");
+                if(!sec){
+                    audio.sfx("buzzer");charging=false;power=0;hook.enabled=false;message="Time!";
+                    if(!catching)state="results";
+                }
+            }
+        }
+        clockFace.show(state==="idle"?ROUND:Math.ceil(timeLeft));
+        clockFace.tick(dt);
+        if(revealAt>=0&&delay<=revealAt){
+            if(BIG.includes(catching?.value))audio.sfx("bigReveal",{vel:1,big:catching.value===300});
+            revealAt=-1;
         }
         drift(ducks,Math.min(dt,.05),clock);
         for(const {i,d,out,x:px,z:pz,vx,phase} of ducks){
@@ -339,7 +455,7 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
             d.setLocalEulerAngles(0,34*vx+9*Math.sin(clock+phase),3*Math.sin(clock*2+i));
         }
         if(catching){
-            const d=catching.d,t=clamp((1.45-delay)*2,0,1),u=t*t*(3-2*t);
+            const d=catching.d,t=clamp((catchLen-delay)*2.2,0,1),u=t*t*(3-2*t);
             const size=catching.size*(1-u)+u;
             d.setLocalScale(size,size,size);
             d.setLocalPosition(catching.x*(1-u)+offsets[lane]*(1-.55*2/5.85)*u,
@@ -347,7 +463,7 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
             d.setLocalEulerAngles(-97*u,0,0);
             if(!delay){
                 d.enabled=false;catching=null;
-                if(values.length===3)state="results";else hook.enabled=true;
+                if(timeLeft<=0)state="results";else hook.enabled=true;
             }
         }
     }
@@ -373,6 +489,18 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
         const tz=travel=fromZ+(dest-fromZ)*u*u*(3-2*u);
         const yaw=stage===4?tau*clamp((cycle-.7)/1.12,0,1):0;
         rig(tx,ty,tz,stage===1,yaw);
+        if(dt>0&&moveZ===moveZ){
+            const vx=(tx-moveX)/dt,vz=(tz-moveZ)/dt,speed=Math.hypot(vx,vz);
+            const was=Math.sign(moveVx);
+            if(speed>.35&&(rumble-=dt)<=0){audio.sfx("railRoll",{vel:clamp(speed/3,.3,1),pitch:.85+speed*.06});rumble=.24;}
+            if(stage===1&&was&&Math.sign(vx)!==was)audio.sfx("ropeCreak",{vel:.7});
+            if(stage===2&&was&&Math.sign(vx)!==was)audio.sfx("railStop",{vel:.6});
+            if(Math.abs(vz)<.05&&Math.abs(moveVz)>.6)audio.sfx("railStop",{vel:.8});
+            if(stage===4&&cycle<lastCycle)audio.sfx("popSpring");
+            if(stage===4&&lastCycle<.7&&cycle>=.7)audio.sfx("spinWhirr");
+            moveVx=Math.abs(vx)>.05?vx:moveVx;moveVz=vz;
+        }
+        moveX=tx;moveZ=tz;lastCycle=cycle;
         flag.setLocalPosition(-2.81+wind,3.54,-4.6);
         flag.setLocalEulerAngles(0,0,wind*68);
         if(!shot)return;
@@ -381,7 +509,7 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
         const q=Math.min(1,shot.age/snap);
         const time=Math.max(0,shot.age-snap);
         const draw=q<1?shot.draw*Math.cos(q*Math.PI/2):-shot.draw*.13*Math.sin(time*90)*Math.exp(-19*time);
-        pose(shot.ax,shot.ay,draw,!shot.start);
+        pose(shot.ax,shot.ay,draw,!shot.start,shot.aim);
         if(q<1)return;
         if(!shot.start){
             shot.start=arrow.getLocalPosition().clone();
@@ -433,28 +561,31 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
         start(){reset();state="playing";if(pond)hook.enabled=true;else bow.enabled=arrow.enabled=true;audio.sfx("roundStart");},
         leave:reset,get state(){return state;},get charging(){return charging;},get power(){return power;},
         green:pond?[.81,1]:[.78,1],get powerLabel(){return pond?"Lower hook · release on a loop":"Draw · release in green";},
-        charge(){if(state==="playing"&&!delay&&!shot){charging=true;power=0;message="";}},
+        charge(){if(state==="playing"&&!delay&&!shot&&(!pond||timeLeft>0)){charging=true;power=0;message="";}},
         cancelCharge(){charging=false;power=0;},
         release(o,a){
             if(!charging)return;
             point(o,a);charging=false;
             if(pond){
                 catching=power>=.78?selected:null;
-                audio.sfx("pondSplash",{vel:catching?1:.45});
+                audio.sfx("pondSplash",{vel:catching?.7:.45});
                 if(catching){
+                    const big=BIG.includes(catching.value);
                     catching.out=true;catching.mark.enabled=true;
-                    hook.enabled=false;values.push(catching.value);delay=1.45;message="+"+catching.value;audio.sfx("duckQuack",{delay:.12,pitch:1/catching.size});
+                    hook.enabled=false;values.push(catching.value);delay=catchLen=big?1.8:1.1;revealAt=catchLen-.42;
+                    message=(big?"Gold duck! +":"+")+catching.value;
+                    audio.sfx("duckCatch");audio.sfx("duckQuack",{delay:.12,pitch:1/catching.size});
                 }else{message="Try again";audio.sfx("rimTock");}
             }else{
                 const distance=4.65-travel,f=distance/(a.z-o.z);
-                shot={age:0,draw:power,ax:(o.x-a.x)/8,ay:(a.y-o.y)/8,duration:.2+distance*.012,x:(o.x-a.x)*f+wind*distance/12,y:o.y+(a.y-o.y)*f-(1-power)*distance*.13};
+                shot={age:0,draw:power,ax:(o.x-a.x)/8,ay:(a.y-o.y)/8,aim:aimAt(o,a),duration:.2+distance*.012,x:(o.x-a.x)*f+wind*distance/12,y:o.y+(a.y-o.y)*f-(1-power)*distance*.13};
                 audio.sfx("bowLoose");
             }
             power=0;
         },
-        get hud(){return (pond?"Pond ":"Lane ")+(lane+1)+" · "+(pond?"Ducks "+values.length+"/3   "+values.join(" + "):"R"+(stage+1)+" "+stages[stage]+" · "+(stage===4?hits+"/3 hits":(5-used)+" left")+" · Wind "+(wind<0?"←":"→")+Math.round(Math.abs(wind)*10))+"   ·   "+total()+" pts   "+message;},
+        get hud(){return (pond?"Pond ":"Lane ")+(lane+1)+" · "+(pond?(timeLeft>59?"1:00":"0:"+String(Math.ceil(timeLeft)).padStart(2,"0"))+" · Ducks "+values.length:"R"+(stage+1)+" "+stages[stage]+" · "+(stage===4?hits+"/3 hits":(5-used)+" left")+" · Wind "+(wind<0?"←":"→")+Math.round(Math.abs(wind)*10))+"   ·   "+total()+" pts   "+message;},
         get result(){return total()+" pts · "+(fieldPrize(id,total())||"No prize")+" · "+ticketsFor(id,total())+" tickets";},
-        get stats(){return {score:total(),stats:Object.fromEntries((pond?["first","second","third"]:["still","swing","cross","retreat","pop"]).map((key,i)=>[key,values[i]])),extra:{prize:this.result}};},
+        get stats(){return {score:total(),stats:pond?{ducks:values.length,best:Math.max(0,...values)}:Object.fromEntries(["still","swing","cross","retreat","pop"].map((key,i)=>[key,values[i]])),extra:{prize:this.result}};},
         destroy(){root.destroy();app.assets.remove(asset);asset.unload();resources.forEach(r=>r.destroy());}
     };
 }
