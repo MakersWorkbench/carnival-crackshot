@@ -199,7 +199,7 @@ export function mountFields(app,world,group,solid,finish,fetchModel,audio,pond){
                 // The carrier lowers the disc through this slot between pop-ups.
                 box(root,dark,offset,.061,-5.55+s*.16,2.29,.004,.32);
                 box(root,twine,offset,.069,-5.55+s*.33,2.38,.021,.04);
-                box(root,gold,offset+s*1.16,.069,-5.55,.04,.021,.68);
+                box(root,gold,offset+s*1.16,.067,-5.55,.04,.017,.68);   // top 4 mm under the twine: their corner overlaps shared a top plane
                 const railX=offset+s*2.5;
                 box(root,steel,railX,5.02,-11.78,.11,.16,19.7);
                 box(root,gold,railX,4.93,-11.78,.14,.035,19.7);

@@ -171,7 +171,7 @@ export function dressBooth(app, root, spec, fetchModel) {
         m.update(); mats.push(m); return m;
     }
 
-    // ---- Vertical slat walls with a cap rail and skirting ----
+    // ---- Vertical slat walls with a cap rail and skirting (both stand 2.5 mm off the slats: their back faces render) ----
     for (const s of spec.slats ?? []) {
         const m = slatMat(s.set, s.tint), rail = mat("slat rail", s.rail ?? "#3b2a1c", { gloss: .5, metal: s.railMetal }), skirt = mat("skirting", s.skirt ?? "#1c1713", { gloss: .4 });
         for (const w of s.walls) {
@@ -180,13 +180,13 @@ export function dressBooth(app, root, spec, fetchModel) {
                 const x = w.x, d = Math.sign(x);   // the wall's face toward the booth centre
                 kit.quad(m, [[x, y0, w.z1], [x, y0, w.z0], [x, y1, w.z0], [x, y1, w.z1]], [[w.z1, y0], [w.z0, y0], [w.z0, y1], [w.z1, y1]]);
                 const zc = (w.z0 + w.z1) / 2, len = Math.abs(w.z1 - w.z0);
-                if (!s.noRail) kit.add(rail, "box", [x - d * .025, y1 + .03, zc], [.05, .07, len]);
-                if (!s.noSkirt) kit.add(skirt, "box", [x - d * .015, y0 + .07, zc], [.03, .14, len]);
+                if (!s.noRail) kit.add(rail, "box", [x - d * .0275, y1 + .03, zc], [.05, .07, len]);
+                if (!s.noSkirt) kit.add(skirt, "box", [x - d * .0175, y0 + .07, zc], [.03, .14, len]);
             } else {
                 const z = w.z, xc = (w.x0 + w.x1) / 2, len = Math.abs(w.x1 - w.x0);
                 kit.quad(m, [[w.x0, y0, z], [w.x1, y0, z], [w.x1, y1, z], [w.x0, y1, z]], [[w.x0, y0], [w.x1, y0], [w.x1, y1], [w.x0, y1]]);
-                if (!s.noRail) kit.add(rail, "box", [xc, y1 + .03, z + .025], [len, .07, .05]);
-                if (!s.noSkirt && w.skirt !== false) kit.add(skirt, "box", [xc, y0 + .07, z + .015], [len, .14, .03]);
+                if (!s.noRail) kit.add(rail, "box", [xc, y1 + .03, z + .0275], [len, .07, .05]);
+                if (!s.noSkirt && w.skirt !== false) kit.add(skirt, "box", [xc, y0 + .07, z + .0175], [len, .14, .03]);
             }
         }
     }
@@ -209,18 +209,21 @@ export function dressBooth(app, root, spec, fetchModel) {
         if (fill) { m.emissive.set(1, 1, 1); m.emissiveMap = tex.color; m.emissiveIntensity = fill; }
         m.update(); mats.push(m);
         kit.quad(m, [[c.x0, c.y, c.z1], [c.x1, c.y, c.z1], [c.x1, c.y, c.z0], [c.x0, c.y, c.z0]]);
-        const lip = mat("walnut lip", "#3a1f10", { gloss: .62 }), t = .012, h = .022, yl = c.y - h / 2 + .0006;
-        const xc = (c.x0 + c.x1) / 2, zc = (c.z0 + c.z1) / 2, w = Math.abs(c.x1 - c.x0), d = Math.abs(c.z1 - c.z0);
-        kit.add(lip, "box", [xc, yl, c.z1 - t / 2], [w, h, t]);
-        kit.add(lip, "box", [xc, yl, c.z0 + t / 2], [w, h, t]);
-        kit.add(lip, "box", [c.x0 + t / 2, yl, zc], [t, h, d]);
-        kit.add(lip, "box", [c.x1 - t / 2, yl, zc], [t, h, d]);
+        // The lip's top sits 3 mm under the walnut quad and the lip stands 3 mm proud of the quad and the
+        // booth's own bar on every side, so no face of it lies in the plane of the quad, bar top or bar edge.
+        const lip = mat("walnut lip", "#3a1f10", { gloss: .62 }), t = .012, h = .022, o = .003, yl = c.y - .003 - h / 2;
+        const xc = (c.x0 + c.x1) / 2, zc = (c.z0 + c.z1) / 2, w = Math.abs(c.x1 - c.x0) + 2 * o, d = Math.abs(c.z1 - c.z0) + 2 * o;
+        const sx = Math.sign(c.x1 - c.x0) || 1, sz = Math.sign(c.z1 - c.z0) || 1;
+        kit.add(lip, "box", [xc, yl, c.z1 + sz * (o - t / 2)], [w, h, t]);
+        kit.add(lip, "box", [xc, yl, c.z0 - sz * (o - t / 2)], [w, h, t]);
+        kit.add(lip, "box", [c.x0 - sx * (o - t / 2), yl, zc], [t, h, d - 2 * t]);
+        kit.add(lip, "box", [c.x1 + sx * (o - t / 2), yl, zc], [t, h, d - 2 * t]);
     }
 
     // ---- Modelled props (midway2-props.glb): game items on the counter, dressing sets on the floor ----
     const props = fetchModel ? midwayProps(app, fetchModel) : null;
     const placed = [...(spec.counter ? [{ node: "Props " + spec.counter.set,
-        pos: [(spec.counter.x0 + spec.counter.x1) / 2, spec.counter.y, (spec.counter.z0 + spec.counter.z1) / 2] }] : []), ...(spec.props ?? [])];
+        pos: [(spec.counter.x0 + spec.counter.x1) / 2, spec.counter.y + .001, (spec.counter.z0 + spec.counter.z1) / 2] }] : []), ...(spec.props ?? [])];
     if (props) for (const p of placed) props.node(p.node).then(n => {
         if (!n) return;
         if (!holder.parent) { n.destroy(); return; }
