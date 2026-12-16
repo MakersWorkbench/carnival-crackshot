@@ -45,7 +45,7 @@ import { paceFrames } from "./frame-pacer.js";
 import { mountTouchControls, touchText, touchRules, isIOS, lowPower } from "./touch-controls.js";
 import { mountGamepad, padText, padRules } from "./gamepad.js";
 import {
-    Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, SSAOTYPE_NONE,StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
+    Asset, CameraFrame, Color, CULLFACE_NONE, Entity, EnvLighting, Mat4, SHADERLANGUAGE_GLSL, SHADERLANGUAGE_WGSL, ShaderChunks, SHADOWUPDATE_THISFRAME, SSAOTYPE_COMBINE, SSAOTYPE_NONE,StandardMaterial, TEXTUREPROJECTION_EQUIRECT,
     Texture, TONEMAP_ACES2, Vec3, basisInitialize, meshoptInitialize
 } from "playcanvas";
 
@@ -386,6 +386,20 @@ export function mountBooth(app,controller) {
     }).map(([key,value])=>[key,finish(key,value)]));
     const camera=group(world,"Player camera");
     camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:200,clearColor:new Color(.25,.17,.24)});
+    // TAA keeps 50% of the reprojected history even on a whip turn, and that history has been
+    // resampled every frame, so turning fast smeared the whole view. Lean on the new frame
+    // sooner and harder in motion: 85% current from 24 px of movement a frame, while a still or
+    // slowly drifting view still gets the full accumulation. The TAA pass re-sets its chunk
+    // whenever it is rebuilt, so the map's set() applies the change every time.
+    const tuneTaa = code => code
+        .replace(/TAA_MOTION_BLEND(\s*:\s*f32)?\s*=\s*0\.5\s*;/, "TAA_MOTION_BLEND$1 = 0.85;")
+        .replace(/TAA_MOTION_PIXELS(\s*:\s*f32)?\s*=\s*32\.0\s*;/, "TAA_MOTION_PIXELS$1 = 24.0;");
+    for (const lang of [SHADERLANGUAGE_GLSL, SHADERLANGUAGE_WGSL]) {
+        const chunks = ShaderChunks.get(app.graphicsDevice, lang);
+        const set = chunks.set.bind(chunks);
+        chunks.set = (name, code) => set(name, name === "taaResolvePS" && typeof code === "string" ? tuneTaa(code) : code);
+        if (chunks.has("taaResolvePS")) chunks.set("taaResolvePS", chunks.get("taaResolvePS"));
+    }
     const optics = new CameraFrame(app, camera.camera);
     optics.rendering.toneMapping = TONEMAP_ACES2;
     optics.rendering.samples = 1;
