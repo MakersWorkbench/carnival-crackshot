@@ -36,7 +36,8 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         for(const node of model.find(e=>shellParts.test(e.name))){
             // The pub gets its own bulb-letter marquee in place of the stadium one.
             // and its walnut bartop with the dartboard inlays comes from the Blender pub model.
-            if(!grid&&/^(Too Tired marquee|Bartop unique)/.test(node.name))continue;
+            // The hardwood replaces the turf completely. Never layer the two floors.
+            if(/^(Too Tired marquee|Bartop unique|Stadium turf floor)/.test(node.name))continue;
             const copy=node.clone();
             root.addChild(copy);
             const mat=grid?(/Bartop|floor|counter body/.test(node.name)?floor:/pillars|edge|moulded/.test(node.name)?trim:body)

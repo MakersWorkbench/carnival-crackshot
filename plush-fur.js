@@ -218,20 +218,32 @@ export function installPlushFur(app) {
         return null;
     };
 
-    let cursor = 0, timer = 0, enabled = true;
+    let cursor = 0, timer = 0, enabled = true, warming = false;
+    // Frustum culling alone cannot warm distance-hidden shells. Include the
+    // final merged booths and draw their variants before walking is allowed.
+    app.on("crackshot:warmFur", on => {
+        warming = on;
+        if (on) scan();
+        for (const s of shells) s.visible = on && enabled && s.__owner.enabled;
+        if (!on) updateRange(shells.length);
+    });
     app.on("update", dt => {
+        if (warming) return;
         timer += dt;
         scanSlice();
+        updateRange(400);
+    });
+    function updateRange(limit) {
         const p = camPos();
         if (!p || !shells.length) return;
-        const n = Math.min(shells.length, 400);
+        const n = Math.min(shells.length, limit);
         for (let k = 0; k < n; k++) {
             cursor = (cursor + 1) % shells.length;
             const s = shells[cursor], b = s.aabb, c = b.center, e = b.halfExtents;
             const dx = Math.max(0, Math.abs(p.x - c.x) - e.x), dy = Math.max(0, Math.abs(p.y - c.y) - e.y), dz = Math.max(0, Math.abs(p.z - c.z) - e.z);
             s.visible = enabled && s.__owner.enabled && dx * dx + dy * dy + dz * dz < FUR_RANGE * FUR_RANGE;
         }
-    });
+    }
     scan();
 
     // Debug handle: __plushFur.legacy(true) brings back the old Blender fuzz for comparison.

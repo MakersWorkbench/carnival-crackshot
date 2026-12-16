@@ -211,9 +211,10 @@ export function dressPub(app, root, { flight, fetchModel }) {
         ctx.fillStyle = sheen; ctx.fillRect(0, 0, w, h);
     }, true);
     const floorMat = mat("hardwood floor", "#ffffff", { map: planks.tex, gloss: .55 });
-    const tile = 1.2, fy = .052;
-    kit.quad(floorMat, [[-W, fy, COUNTER_BACK], [W, fy, COUNTER_BACK], [W, fy, BACK], [-W, fy, BACK]],
-        [[-W/tile, COUNTER_BACK/tile], [W/tile, COUNTER_BACK/tile], [W/tile, BACK/tile], [-W/tile, BACK/tile]]);
+    // Cover the old stadium footprint under the bar and walls at the furniture's authored height.
+    const tile = 1.2, fy = .052, edge = 4.8, floorFront = 3.875, floorBack = -7.275;
+    const corners = [[-edge, floorFront], [edge, floorFront], [edge, floorBack], [-edge, floorBack]];
+    kit.quad(floorMat, corners.map(([x,z]) => [x, fy, z]), corners.map(([x,z]) => [x/tile, z/tile]));
 
     // ---- Walls: green tongue-and-groove wainscot, cream plaster, oak rails ----
     const boards = canvas("Pub wainscot", 512, 256, (ctx, w, h) => {

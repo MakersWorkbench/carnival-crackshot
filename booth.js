@@ -3,6 +3,7 @@ const mallardX=-5;
 import {mountDetails,signs,layDeck} from "./midway-details.js";
 import { FROG_X } from "./football-pass.mjs";
 import { mountPassage } from "./stadium-passage.js";
+import { installPassageCulling } from "./passage-visibility.mjs";
 import { trimMemory } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
@@ -1198,10 +1199,13 @@ export function mountBooth(app,controller) {
         showLoading("Lighting the bulbs");
         await nextFrame();
         camera.camera.frustumCulling=false;
+        app.fire("crackshot:warmFur",true);
         sun.light.shadowUpdateMode=SHADOWUPDATE_THISFRAME;
         for(let i=0;i<3;i++) await nextFrame();
+        app.fire("crackshot:warmFur",false);
         if(download.signal.aborted) return;
         camera.camera.frustumCulling=true;
+        installPassageCulling(world,camera);
         blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
         allReady=true;clearInterval(slowWatch);
         // Everything is merged and on the GPU: let go of the copies nothing reads again.

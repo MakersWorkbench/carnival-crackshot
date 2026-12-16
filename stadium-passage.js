@@ -1,5 +1,6 @@
 import { Color, Texture } from "playcanvas";
 import { brushes } from "./shop-paint.js";
+import { passageCenter, wallOffset } from "./passage-visibility.mjs";
 
 // Continuous scenic drops, painted in the same palette as the old ticket stock.
 // Apply the scenic paint palette at runtime, preserving the supplied mark and its alpha.
@@ -202,7 +203,7 @@ export function mountPassage(app,world,group,solid,finish){
         const cloth=finish(name,"#ffffff",.09);
         cloth.diffuseMap=cloth.emissiveMap=map;cloth.emissive.set(.42,.42,.42);cloth.update();
         resources.push(cloth,map);
-        const wall=-.3+side*2.24;
+        const wall=passageCenter+side*wallOffset;
         solid(root,name,"box",cloth,[wall,2.62,30.26],[22.58,5.24,.08]).setLocalEulerAngles(0,-side*90,0);
         for(const z of [19,41.52])solid(root,"Canvas upright","cylinder",iron,[wall,2.64,z],[.16,5.28,.16]);
         const endMap=new Texture(app.graphicsDevice,{name:"Games arrow",srgb:true,anisotropy:4});
