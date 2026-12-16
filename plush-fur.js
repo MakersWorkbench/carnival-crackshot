@@ -19,6 +19,29 @@ import {
 const FABRIC = /velour|velvet|plush|fleece|minky|\bfur\b|felt/i;
 // Parts of a plush that are not cloth, or cloth that is not a prize.
 const NOT_FUR = /fuzz$|hang tag|seam|eye|bead|cheek|lips|button|rope|wicker|cloud|plush star|(?<!plush )balloon|dartboard|curtain|bed felt|banner|pennant|lining|booth velvet|oxblood|charcoal felt|duckpin felt|kernel|comb|beak|horn|black$|trophy gold|barrel|axe head|axe handle|grip$|straw$|cherry$|log ends|bomb fin|string|#222226/i;
+// Plush is cloth: every plush material is made fully matte, fur or not (no gloss, no specular,
+// no sky reflection). Only hard bits stay as they were: button and bead eyes, and the booth's own
+// cloth (curtains, banners, table felt), which is not a prize.
+const NOT_PLUSH = /button|bead|curtain|bed felt|booth velvet|oxblood|charcoal felt|duckpin felt|banner|pennant|lining|dartboard/i;
+const PLUSH_PART = /\box (horn|hoof)$/i;   // the big Axe Marks plush oxen: horns and hooves are cloth too
+const isPlush = m => m && (FABRIC.test(m.name || "") || PLUSH_PART.test(m.name || "")) && !NOT_PLUSH.test(m.name || "");
+const matted = new WeakSet();
+export function matte(m) {
+    if (!m || matted.has(m)) return;
+    matted.add(m);
+    m.useMetalness = false;
+    m.metalnessMap = null;
+    m.specular = new Color(0, 0, 0);
+    m.specularMap = null;
+    m.specularityFactorMap = null;
+    m.specularVertexColor = false;
+    m.gloss = m.glossInvert ? 1 : 0;   // glTF materials store roughness here
+    m.glossMap = null;
+    m.enableGGXSpecular = false;
+    m.clearCoat = 0;
+    m.useSheen = false;
+    m.update();
+}
 export const FUR_RANGE = 11;
 const SHELLS = [{ offset: .0024, level: .3, tint: .86 }, { offset: .0048, level: .6, tint: 1.1 }];
 const TILE = .07; // metres covered by one repeat of the strand mask
@@ -104,7 +127,7 @@ export function installPlushFur(app) {
             m.alphaToCoverage = false;
             m.alphaTest = level;
             if (m.diffuse) m.diffuse = new Color(Math.min(1, base.diffuse.r * tint), Math.min(1, base.diffuse.g * tint), Math.min(1, base.diffuse.b * tint));
-            m.gloss = Math.min(m.gloss ?? .2, .2);
+            matted.delete(m); matte(m);
             const chunks = m.getShaderChunks(SHADERLANGUAGE_GLSL);
             chunks.set("litUserDeclarationVS", VS_DECL);
             chunks.set("litUserMainEndVS", VS_END);
@@ -140,6 +163,7 @@ export function installPlushFur(app) {
             seen.set(mi, mi.material);
             const name = mi.material?.name ?? "";
             if (/ fuzz$/.test(name)) { mi.visible = false; legacy.push(mi); continue; }
+            if (isPlush(mi.material)) matte(mi.material);
             if (!isFur(mi.material) || mi.skinInstance || mi.morphInstance || !mi.mesh) continue;
             for (const m of shellMats(mi.material)) {
                 const s = new MeshInstance(mi.mesh, m, mi.node);
@@ -193,7 +217,7 @@ export function installPlushFur(app) {
 
     // Debug handle: __plushFur.legacy(true) brings back the old Blender fuzz for comparison.
     window.__plushFur = {
-        shells, furMats, scan,
+        shells, furMats, scan, isPlush,
         legacy(on) { for (const mi of legacy) mi.visible = !!on; },
         fur(on) { enabled = !!on; for (const s of shells) s.visible = false; }
     };
