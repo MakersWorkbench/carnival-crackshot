@@ -63,8 +63,12 @@ try {
     const keepUv = root.listMaterials().some(m => m.getName().startsWith('Art ')) ? ['-kv'] : [];
     await io.write(png, document);
     // -tc: KTX2/ETC1S textures; -kn -km -ke: keep node, material and extras;
-    // -noq: no vertex quantization (unless GLTFPACK_QUANT is set: 14-bit positions, float UVs, 10-bit normals and colours, used for the ring booths); -c: meshopt compression.
-    execFileSync(gltfpack, ['-i', png, '-o', out, '-tc', '-tj', '16', '-kn', '-km', '-ke', ...keepUv, ...(process.env.GLTFPACK_QUANT ? ['-vp', '14', '-vtf', '-vn', '10', '-vc', '8'] : ['-noq']), '-c'],
+    // -noq: no vertex quantization (unless GLTFPACK_QUANT is set: 14-bit positions, float UVs, 10-bit normals and colours, used for the ring booths);
+    // GLTFPACK_QUANT=float keeps positions as floats with a 16-bit mantissa (about .06 mm at 5 m, so mm-thin poster and inlay layers keep their gaps;
+    // the integer grid spans the whole file and snaps them together) and quantizes only normals and colours; -c: meshopt compression.
+    const quant = process.env.GLTFPACK_QUANT === 'float' ? ['-vpf', '-vp', '16', '-vtf', '-vn', '10', '-vc', '8']
+        : process.env.GLTFPACK_QUANT ? ['-vp', '14', '-vtf', '-vn', '10', '-vc', '8'] : ['-noq'];
+    execFileSync(gltfpack, ['-i', png, '-o', out, '-tc', '-tj', '16', '-kn', '-km', '-ke', ...keepUv, ...quant, '-c'],
       { stdio: ['ignore', 'ignore', 'inherit'] });
     const before = statSync(file).size;
     // A served model can be held open (Windows refuses to replace it by rename); writing into it still works.
