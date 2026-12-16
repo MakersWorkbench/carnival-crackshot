@@ -7,7 +7,7 @@ export const DINER_TIERS=[
     {num:3,R:.16,y:2.3,z:-2.96,n:13},
     {num:5,R:.14,y:2.7,z:-3.04,n:14}
 ];
-export const BALL_R=.085,CENTRE=.3,EDGE=.5;
+export const BALL_R=.085,CENTRE=.5,EDGE=.85;   // a solid hit on the inner half always breaks; only a true glance just spins it
 // d is the hit's distance from the plate centre over the plate radius plus part of the ball's.
 export function plateHit(d,roll){
     if(d>=1)return "miss";

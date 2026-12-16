@@ -4,8 +4,8 @@ import {plateHit,platePoints,DINER_TIERS} from "../dine-dash.mjs";
 
 test("Dead centre always breaks, off centre sometimes, the side only spins",()=>{
     for(const r of [0,.5,.999])assert.equal(plateHit(.1,r),"centre");
-    assert.equal(plateHit(.35,.1),"break");assert.equal(plateHit(.45,.9),"spin");
-    for(const r of [0,.5,.999])assert.equal(plateHit(.7,r),"spin");
+    assert.equal(plateHit(.45,.9),"centre");assert.equal(plateHit(.6,.1),"break");assert.equal(plateHit(.8,.9),"spin");
+    for(const r of [0,.5,.999])assert.equal(plateHit(.9,r),"spin");
     assert.equal(plateHit(1.2,0),"miss");
 });
 test("A broken plate scores its number, double dead centre; spins score nothing",()=>{
