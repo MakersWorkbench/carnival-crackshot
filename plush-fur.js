@@ -186,10 +186,29 @@ export function installPlushFur(app) {
 
     // One part that cannot be dressed must not stop the scan for every part after it.
     const failed = new WeakSet();
+    const tryDress = rc => {
+        if (!rc || failed.has(rc)) return;
+        try { dress(rc); } catch (err) { failed.add(rc); console.warn("plush fur skipped", rc.entity.name, err); }
+    };
     function scan() {
-        for (const rc of app.root.findComponents("render")) {
-            if (failed.has(rc)) continue;
-            try { dress(rc); } catch (err) { failed.add(rc); console.warn("plush fur skipped", rc.entity.name, err); }
+        for (const rc of app.root.findComponents("render")) tryDress(rc);
+    }
+    // The midway holds ~24,000 entities: walking all of them in one frame cost ~9 ms, a hitch
+    // every 1.5 s. The rescan instead takes the render system's own list (no tree walk) and
+    // dresses SLICE components a frame, starting over at most every 1.5 s.
+    const SLICE = 250;
+    let queue = [], qi = 0;
+    function scanSlice() {
+        if (qi >= queue.length) {
+            if (timer < 1.5) return;
+            timer = 0;
+            queue = Object.values(app.systems.render.store);
+            qi = 0;
+        }
+        const end = Math.min(queue.length, qi + SLICE);
+        for (; qi < end; qi++) {
+            const e = queue[qi].entity;
+            if (e && !e._destroyed && e.root === app.root) tryDress(e.render);
         }
     }
 
@@ -202,7 +221,7 @@ export function installPlushFur(app) {
     let cursor = 0, timer = 0, enabled = true;
     app.on("update", dt => {
         timer += dt;
-        if (timer > 1.5) { timer = 0; scan(); }
+        scanSlice();
         const p = camPos();
         if (!p || !shells.length) return;
         const n = Math.min(shells.length, 400);

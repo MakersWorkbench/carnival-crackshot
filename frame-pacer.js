@@ -32,6 +32,9 @@ export function paceFrames(app, optics, { minScale = MIN_SCALE } = {}) {
     let scale = optics.rendering.renderTargetScale;
     let elapsed = 0, gpuSum = 0, gpuCount = 0, slowFrames = 0, frames = 0, quietSeconds = 0;
     let paused = false, settle = 0, slowRun = 0, fastRun = 0;
+    // Without a GPU timer a probe up is a guess; when it has to be undone soon after, wait
+    // twice as long before the next one (8 s up to 64 s), so the scale stops hunting.
+    let quietNeeded = 8, sinceProbe = Infinity;
 
     const apply = next => {
         next = Math.min(1, Math.max(minScale,Math.round(next / STEP) * STEP));
@@ -63,8 +66,15 @@ export function paceFrames(app, optics, { minScale = MIN_SCALE } = {}) {
             else if (fastRun >= FAST_SECONDS) apply(scale + STEP);
         } else if (frames) {
             // No GPU timer: lower while frames are late, probe up after 8 smooth seconds.
-            if (slowFrames / frames > 0.25) { if (++slowRun >= SLOW_SECONDS) apply(scale - STEP * 2); quietSeconds = 0; }
-            else { slowRun = 0; if (++quietSeconds >= 8) { apply(scale + STEP); quietSeconds = 0; } }
+            sinceProbe++;
+            if (slowFrames / frames > 0.25) {
+                if (++slowRun >= SLOW_SECONDS) {
+                    if (sinceProbe < 8) quietNeeded = Math.min(64, quietNeeded * 2);
+                    apply(scale - STEP * 2);
+                }
+                quietSeconds = 0;
+            }
+            else { slowRun = 0; if (++quietSeconds >= quietNeeded && scale < 1) { apply(scale + STEP); quietSeconds = 0; sinceProbe = 0; } }
         }
         elapsed = gpuSum = gpuCount = slowFrames = frames = 0;
     };
