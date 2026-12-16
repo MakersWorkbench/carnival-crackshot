@@ -311,9 +311,13 @@ export function dressBooth(app, root, spec, fetchModel) {
                 [black,"ball",[-.04,.12,.088],[.022,.022,.01]],[black,"ball",[.04,.12,.088],[.022,.022,.01]],[pal("leaf","#2f8b4a"),"sphere",[.04,.2,0],[.08,.04,.05]]], .2];
         },
         axe() {
-            const hdl = pal("axe handle", "#b07a45"), head = pal("axe head", "#b8bcc0", .4);
-            return [[[hdl,"box",[0,.17,0],[.06,.34,.05]],[head,"box",[.06,.3,0],[.14,.1,.05]],[head,"sphere",[.13,.3,0],[.05,.14,.05]],
-                [black,"ball",[.03,.31,.028],[.018,.018,.01]],[black,"ball",[.08,.31,.028],[.018,.018,.01]],[pal("grip","#b5322a"),"box",[0,.05,0],[.07,.08,.06]]], .36];
+            // A modern hatchet: hickory handle with a swell knob, black-coated head with a short poll and a flared
+            // bright bit, eyes on the cheek proud of the head. Named "hatchet ..." so plush-fur.js gives it fuzz.
+            const hdl = pal("hatchet handle", "#c08a52"), head = pal("hatchet head", "#2c2d30", .3), edge = pal("hatchet edge", "#dfe3e6", .5);
+            return [[[hdl,"box",[0,.17,0],[.055,.32,.048],[0,0,-6]],[hdl,"sphere",[-.004,.025,0],[.075,.06,.06]],
+                [head,"box",[.045,.325,0],[.12,.09,.058]],[head,"box",[-.035,.325,0],[.05,.07,.052]],
+                [edge,"sphere",[.115,.325,0],[.05,.15,.05]],
+                [black,"ball",[.03,.335,.033],[.016,.016,.01]],[black,"ball",[.07,.335,.033],[.016,.016,.01]]], .4];
         },
         burger() {
             const bun = pal("bun", "#d8923f"), patty = pal("patty", "#5a3420"), cheese = pal("cheese", "#f2c12e"), leaf = pal("lettuce", "#5fae3a");
@@ -438,6 +442,8 @@ const sides = (x, z0, z1, y1, y0) => [{ x: -x, z0, z1, y0, y1 }, { x, z0, z1, y0
 export const BOOTHS = {
     bombsaway: {
         name: "Bombs Away", seed: 41,
+        // posters for other midway games on the bare side walls (face x ±4.72), beside the visiting-game lithograph (left z .9–2.0, right z -1.4 to -.3), under the batten plush
+        posters: [-1, 1].flatMap(d => (d < 0 ? [["backroad", -.25], ["soccer", -1.3]] : [["axe", -1.95], ["duck", -3.0]]).map(([id, z]) => ({ id, pos: [d * 4.712, 2.1, z], yaw: -90 * d, w: .62, h: .84 }))),
         shelves: shelf(4.71, 1.9, 3.45, [["bear", "#7a5a32", "#c8302a"], ["bomb", "#6b7444"], ["star", "#ecd49a"], ["bear", "#5f6a3a", "#ecd49a"], ["bomb", "#8a8f62"], ["bear", "#c98b3c", "#3d4428"]], "#3d4428"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["bomb", "#6b7444"], ["bear", "#7a5a32", "#c8302a"], ["star", "#ecd49a"], ["bomb", "#8a8f62"], ["bear", "#5f6a3a", "#ecd49a"]], "#3d4428"),
         slats: [{ set: "painted", tint: "#7c8552", rail: "#b4974a", railMetal: .5, walls: sides(4.71, -7.0, 3.5, 1.28) }],
@@ -447,6 +453,8 @@ export const BOOTHS = {
     },
     backroad: {
         name: "Backroad Plinking", seed: 42,
+        // posters for other midway games on the bare side walls (face x ±4.72), beside the visiting-game lithograph (left z .9–2.0, right z -1.4 to -.3), raised above the road signs (tops y 2.54) and under the batten plush strings (y 3.33); the right pair stays in front of the target wheel at z -2.9
+        posters: [-1, 1].flatMap(d => (d < 0 ? [["bombs", -.25], ["frog", -1.3]] : [["milk", -1.8], ["pierce", -2.5]]).map(([id, z]) => ({ id, pos: [d * 4.712, 2.93, z], yaw: -90 * d, w: .5, h: .68 }))),
         shelves: shelf(4.715, .45, 2.0, [["bear", "#c98b3c", "#ff9b17"], ["star", "#ffcc1f"], ["bear", "#b5322a", "#ffcc1f"], ["bear", "#7a5a32", "#222226"], ["star", "#ff9b17"]], "#222226"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["star", "#ffcc1f"], ["bear", "#c98b3c", "#ff9b17"], ["bear", "#b5322a", "#ffcc1f"], ["star", "#ff9b17"], ["bear", "#7a5a32", "#222226"]], "#222226"),
         slats: [{ set: "timber", tint: "#a68d6c", rail: "#4a3a2a", walls: sides(4.715, -7.0, 3.5, 1.02) }],
@@ -456,6 +464,8 @@ export const BOOTHS = {
     },
     griddarts: {
         name: "Pick 'N' Pierce", seed: 43,
+        // posters for other midway games on the bare side walls (face x ±4.72), beside the visiting-game lithograph (left z .9–2.0, right z -1.4 to -.3), under the batten plush
+        posters: [-1, 1].flatMap(d => (d < 0 ? [["dine", -.25], ["skypop", -1.3]] : [["tired", -1.95], ["broadside", -3.0]]).map(([id, z]) => ({ id, pos: [d * 4.712, 2.1, z], yaw: -90 * d, w: .62, h: .84 }))),
         shelves: shelf(4.71, 1.9, 3.45, [["bear", "#2f7d4d", "#ef963b"], ["dart", "#c8412f"], ["bear", "#e9dcc0", "#2f7d4d"], ["star", "#e3b04b"], ["bear", "#c8412f", "#e9dcc0"], ["bear", "#7a4a28"]], "#142d29"),
         drops: drops(4.6, 4.45, [2.5, 1.0, -.5], 13, [["dart", "#2f7d4d"], ["bear", "#2f7d4d", "#ef963b"], ["dart", "#c8412f"], ["star", "#e3b04b"], ["bear", "#c8412f", "#e9dcc0"], ["dart", "#e3b04b"]], "#142d29"),
         slats: [{ set: "timber", tint: "#8f6a4c", rail: "#142d29", walls: sides(4.71, -7.0, 3.5, 1.2) }],
@@ -465,6 +475,8 @@ export const BOOTHS = {
     },
     dinedash: {
         name: "Dine & Dash", seed: 44,
+        // posters for other midway games on the diner's side panels (lacquer face x ±4.645, in front of the ±4.72 wall), beside the visiting-game lithograph, under the batten plush
+        posters: [-1, 1].flatMap(d => (d < 0 ? [["pierce", -.25], ["frog", -1.3]] : [["backroad", -1.95], ["duck", -3.0]]).map(([id, z]) => ({ id, pos: [d * 4.635, 2.1, z], yaw: -90 * d, w: .62, h: .84 }))),
         shelves: shelf(4.71, 1.9, 3.3, [["burger"], ["bear", "#b3262f", "#f2efe0"], ["shake"], ["bear", "#c9d0d4", "#b3262f"], ["star", "#e3b04b"]], "#2a2a2e"),
         drops: drops(4.6, 4.45, [2.3, .8, -.7], 13, [["burger"], ["shake"], ["bear", "#b3262f", "#f2efe0"], ["burger"], ["star", "#e3b04b"], ["shake"], ["bear", "#c9d0d4", "#b3262f"]], "#2a2a2e"),
         slats: [{ set: "painted", tint: "#b3262f", rail: "#c9d0d4", railMetal: .85, walls: sides(4.71, -7.0, 3.5, .95) }],
@@ -529,10 +541,13 @@ export const BOOTHS = {
     axemarks: {
         name: "Axe Marks The Spot", seed: 54, fill: .27,
         shelves: shelf(4.4, 1.4, 2.85, [["ox"], ["bear", "#7a4a28", "#b5322a"], ["log"], ["bear", "#2f5b2c", "#f0d9a6"], ["axe"]], "#3a1712"),
-        drops: drops(4.3, 4.85, [2.4, .7, -1.0], 13, [["axe"], ["log"], ["bear", "#7a4a28", "#b5322a"], ["ox"], ["axe"], ["bear", "#2f5b2c", "#f0d9a6"]], "#3a1712", 1.3),
+        drops: drops(4.3, 4.85, [2.4, .7, -1.0, -2.7, -4.4], 13, [["axe"], ["log"], ["bear", "#7a4a28", "#b5322a"], ["ox"], ["axe"], ["bear", "#2f5b2c", "#f0d9a6"]], "#3a1712", 1.3),
         slats: [{ set: "timber", tint: "#d2ad85", rail: "#3a1712", walls: [{ z: -7.195, x0: -4.72, x1: 4.72, y1: 3.15, skirt: false }] }],
         counter: { set: "axemarks", x0: -4.93, x1: 4.93, z0: 2.94, z1: 3.96, y: .853 },
-        props: [{ node: "Props axemarks floor", pos: [0, 0, 0] }],    // logging camp: lane logs, stumps, log piles, saws, firewood cords
+        props: [{ node: "Props axemarks floor", pos: [0, 0, 0] }],
+        // Upper row on both cabin walls, over the lantern hooks and under the battens; frame backs 4.8 cm proud of the logs (inner reach x 4.648).
+        posters: [-1, 1].flatMap(d => (d < 0 ? [["duck", -3.2], ["dine", -5.3]] : [["soccer", -3.2], ["pierce", -5.3]])
+            .map(([id, z]) => ({ id, pos: [d * 4.6, 2.72, z], yaw: -90 * d, w: .62, h: .84 }))),    // logging camp: lane logs, stumps, log piles, saws, firewood cords
         battens: [-1, 1].map(d => ({ x: d * 4.3, z0: -6.4, z1: 3.0, ys: [3.62, 4.25], wood: "#3a1712",
             lineup: [["ox"], ["log"], ["axe"], ["bear", "#7a4a28", "#b5322a"], ["log"], ["axe"], ["bear", "#2f5b2c", "#f0d9a6"]] })),
         bunting: [-2.0, 1.4].map(z => ({ a: [-4.4, 5.0, z], b: [4.4, 5.0, z], sag: .38, count: 24, colors: ["#b5322a", "#2f5b2c", "#f0d9a6"] }))

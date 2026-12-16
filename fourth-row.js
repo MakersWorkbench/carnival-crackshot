@@ -223,10 +223,10 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         if(!f)return;
         const p=f.piece;
         if(f.done){
-            if(!camp){
-                const u=Math.min(1,(f.age-f.duration)/.38);
-                p.setLocalPosition(f.x,.2+(f.y-.2)*(1-u),f.end+u*(f.saved?2:-.05));
-            }
+            const u=Math.min(1,(f.age-f.duration)/.38);
+            if(!camp)p.setLocalPosition(f.x,.2+(f.y-.2)*(1-u),f.end+u*(f.saved?2:-.05));
+            // A bad rotation strikes handle first and clatters down to the shavings at the foot of the round or wall.
+            else if(f.off)p.setLocalPosition(f.x,f.y+(.08-f.y)*u*u,f.wallZ+.35*u);
             if(f.age>=f.duration+.46){
                 // The kicked ball stays where it came to rest; the next kick is from the next mark.
                 flight=null;if(thrown===count)state="results";
@@ -242,11 +242,13 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         let points=0;
         if(camp){
             const g=goals[lane],dx=f.x-offsets[lane]-.51*Math.sin((clock-f.age+f.duration)*2.75+lane*1.7),r=Math.hypot(dx,f.y-1.92);
-            if(r<=.6){
+            f.wallZ=r<=.6?-6.56:-7.19;
+            if(f.off)p.setLocalEulerAngles(0,0,90);
+            else if(r<=.6){
                 points=Math.max(1,5-Math.floor(r/.12));
                 p.reparent(g);p.setLocalPosition(dx,f.y-1.92,.008+thrown*.006);
             }else p.setLocalPosition(f.x,f.y,-7.19);
-            message=points?"+"+points:f.off?"Off rotation · wall":"Back wall";
+            message=points?"+"+points:f.off?"Handle first · bounced off":"Back wall";
         }else{
             // The keeper's body in the carriage frame: trunk and legs, outstretched arms, head.
             const a=kd*42*Math.PI/180,dx=f.x-kx-kd,dy=f.y-1.33-.24*Math.abs(kd)-kl;
@@ -287,7 +289,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             power=0;
             if(!shot.power){message=camp?"Pull down to throw":"Push the mouse forward to kick";return;}
             const end=camp?-6.56:-5.85,ratio=(z-end-origin.z)/(aim.z-origin.z);
-            let sx=x-origin.x-(aim.x-origin.x)*ratio+(camp?shot.slope*.82:0);
+            let sx=x-origin.x-(aim.x-origin.x)*ratio+(camp?clamp(shot.slope,-1,1)*.35:0);   // axe: a sideways drift in the pull nudges it, no more
             let sy=origin.y+(aim.y-origin.y)*ratio;
             const dx=sx-offsets[lane],distance=Math.hypot(11.21,dx,sy-1.68);
             const spin=camp?360*distance/11.21+(shot.power-.555)*180:680;
@@ -309,7 +311,8 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
                 duration:camp?.62-.27*p:1.05-.55*p,
                 react:.13+.07*Math.random(),err:gauss()*.5,errY:gauss()*.35,
                 x:camp?offsets[lane]+clamp(dx,-1.14,1.14):clamp(sx,-4.5,4.5),
-                y:off?.75:clamp(camp?sy+(p-.56)*.6:sy,camp?.55:.15,camp?3:4.2),
+                // Every axe carries to the rounds at the height it was aimed; power only sets its turns (and so whether it sticks).
+                y:clamp(camp?sy+(p-.56)*.25:sy,camp?.55:.15,camp?3:4.2),
                 at(t){return {x:this.x0*(1-t)+this.x*t+this.bend*(t*t-t),y:y0*(1-t)+this.y*t+loft*t*(1-t),z:z0*(1-t)+this.end*t};}};
             audio.sfx("throw");
         },
