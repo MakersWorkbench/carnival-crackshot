@@ -257,7 +257,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
           kit.add(red,"sphere",[u,.978,front+.09],[.116,.116,.116]);
        }
        const depth=d;
-       box(black,0,cy,-.06,w,fh+.08,depth-.12);
+       box(black,0,cy,-.06,w-.012,fh+.08,depth-.12);   // 6 mm inside the velvet band and columns: their sides shared x = ±w/2
        for(const a of [-1,1])box(velvet,a*(w/2-.04),cy,front-.07,.08,fh,.16);
        box(velvet,0,.835,0,w,.17,d+.025);
        panel(bill,0,.836,front+.017,fw,.144);
@@ -268,8 +268,9 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
           for(const b of [-1,1])box(brass,u+b*.043,cy,front+.07,.013,fh,.014);
           box(brass,u,cy,-front,.08,fh,.08);
           {
-             const sx=a*(w/2+.003);
-             kit.quad(side,[[sx,.92,front*a*.9],[sx,.92,-front*a*.9],[sx,top,-front*a*.9],[sx,top,front*a*.9]]);
+             // The side art stops at the ink corner column, whose side face is 1 mm outside it.
+             const sx=a*(w/2+.003),zf=Math.min(front*.9,front-.075),zb=-front*.9,p=a>0?zf:zb,q=a>0?zb:zf;
+             kit.quad(side,[[sx,.92,p],[sx,.92,q],[sx,top,q],[sx,top,p]]);
           }
           for(let j=0;j<Math.floor(fh/.095);j++){
              const v=.96+j*.095;
