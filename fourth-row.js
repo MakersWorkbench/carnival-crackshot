@@ -7,6 +7,8 @@ import clubUrl from "./models/club.glb?url";
 import { SkiStroke } from "./ski-stroke.mjs";
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
+const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)*2;   // roughly unit spread
 export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     const x=camp?-39.9:-29.6,z=62.55, counterZ=z-4.65;
     const title=camp?"Axe Marks The Spot":"Soccer Punch",id=camp?"axemarks":"soccerpunch";
@@ -116,7 +118,9 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         for(const s of [-1,1]){
             box(root,crest,[s*4.21,2.23,-5.72],[.8,1.1,.03]);
             box(root,crest,[s*4.18,3.77,3.58],[.96,1.28,.04]);
-            for(let i=0;i<6;i++)box(root,crest,[s*4.49,2.98,2.7-i*1.41],[.71,.94,.025]).setLocalEulerAngles(0,-s*68,0);
+            // Flat on the side walls, the row above the poster row (midway-dress.js), clear of the visiting-game print, back face at x 4.62: 3.5 cm in
+            // front of the terrace trim and under the batten plush (lowest 3.0).
+            for(const zz of s<0?[-1.1,-3.7]:[.9,-3.7])box(root,crest,[s*4.6075,2.55,zz],[.62,.82,.025]).setLocalEulerAngles(0,-s*90,0);
         }
         box(keeper,metal,[0,.54,0],[.12,1,.1]);
         // The modelled keeper (midway2-props.glb "Soccer keeper model", built in the carriage's frame: flat cap,
@@ -158,7 +162,9 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     }
 
     const eye=new Vec3(),look=new Vec3(),stroke=new SkiStroke();
-    let lane=1,state="idle",clock=0,score=0,thrown=0,hits=0,message="",flight=null,charging=false,power=0,start=0;
+    let lane=1,state="idle",clock=0,score=0,thrown=0,hits=0,message="",flight=null,charging=false,power=0;
+    // Soccer keeper (2026-12-15): his place on the line, sideways speed, dive (carriage offset, m) and jump.
+    let kx=0,kv=0,kd=0,kl=0;
     let standX=x;   // where the camera is heading; soccer walks it from mark to mark between kicks
     function pick(px){
         lane=offsets.reduce((best,a,i)=>Math.abs(x-a-px)<Math.abs(x-offsets[best]-px)?i:best,0);
@@ -177,19 +183,43 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         });
     }
     reset();
+    // Before the kick he sets between the ball and the goal centre and bounces on his toes, eyes on the ball. After
+    // it he waits out a reaction delay, then reads where the ball will cross the line by running its flight so far
+    // straight on (so a bent kick fools his first read, and his read error shrinks as it comes), sprints across and
+    // dives to arrive with it. A hit corner beats him; a slow or central kick does not.
+    function keeperTick(dt,f,t){
+        let want,top=1.6,ball;
+        if(f&&!f.done){
+            ball=f.at(t);
+            const left=Math.max(0,f.duration-f.age),u=left/f.duration;
+            if(f.age>=f.react){
+                const px=f.x-f.bend*u*u+f.err*u,py=f.y+f.errY*u;
+                if(!f.dove&&left<=.3){f.dove=true;f.diveAt=f.age;f.diveTo=clamp((px-kx)*.62,-.83,.83);f.liftTo=clamp((py-1.8)*.5,0,.42);}
+                want=clamp(px-(f.dove?f.diveTo*1.2:0),-2.75,2.75);top=f.dove?1.2:3.4;
+            }else want=kx;
+            const g=f.dove?smooth((f.age-f.diveAt)/.26):0;
+            kd=f.dove?f.diveTo*g:kd;kl=f.dove?f.liftTo*g:kl;
+        }else{
+            if(!f){const r=Math.max(0,1-dt*4);kd*=r;kl*=r;}
+            ball=f?f.at(1):pieces[lane].getLocalPosition();
+            want=f?kx:state==="playing"?offsets[lane]*.22+.28*Math.sin(clock*1.7):.9*Math.sin(clock*.9);
+        }
+        kv=clamp(kv+clamp((want-kx)*9-kv,-dt*22,dt*22),-top,top);kx+=kv*dt;
+        const bounce=!f&&state==="playing"?.035*Math.abs(Math.sin(clock*5.2)):0;
+        keeper.setLocalPosition(kx,.04,-5.59);
+        keeper.setLocalEulerAngles(0,.7*Math.atan2(ball.x-kx,Math.max(2,ball.z+5.59))*180/Math.PI,0);
+        carriage.setLocalPosition(kd,1.29+.24*Math.abs(kd)+kl+bounce,0);
+        carriage.setLocalEulerAngles(0,0,-42*kd);
+    }
     function tick(dt){
         clock+=dt;
         goals.forEach((g,i)=>g.setLocalPosition(offsets[i]+.51*Math.sin(clock*2.75+i*1.7),1.92,-6.56));
         const f=flight;
         if(f)f.age+=dt;
         const t=f?Math.min(1,f.age/f.duration):0;
-        const k=2.31*Math.sin(clock*1.48+.43*Math.sin(clock*2.1));
-        const dive=f&&!camp?f.dive*clamp((t-.27)*1.55,0,1):0;
-        keeper.setLocalPosition(k,.04,-5.59);
-        carriage.setLocalPosition(dive,1.29+.24*Math.abs(dive),0);
-        carriage.setLocalEulerAngles(0,0,-42*dive);
+        if(!camp)keeperTick(dt,f,t);
         if(!camp)eye.x+=(standX-eye.x)*Math.min(1,dt*5);
-        if(charging)power=camp?stroke.power(performance.now()):1-Math.abs(1-(clock-start)*1.45%2);
+        if(charging)power=stroke.power(performance.now());
         if(!f)return;
         const p=f.piece;
         if(f.done){
@@ -204,8 +234,8 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             }
             return;
         }
-        const xx=offsets[lane]*(1-t)+f.x*t,yy=(camp?1.42:.2)*(1-t)+f.y*t+3*t*(1-t);
-        p.setLocalPosition(xx,yy,(camp?3.55:SPOT)*(1-t)+f.end*t);
+        const at=f.at(t);
+        p.setLocalPosition(at.x,at.y,at.z);
         p.setLocalEulerAngles(-t*f.spin,0,0);
         if(t<1)return;
         f.done=true;
@@ -218,12 +248,13 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             }else p.setLocalPosition(f.x,f.y,-7.19);
             message=points?"+"+points:f.off?"Off rotation · wall":"Back wall";
         }else{
-            const a=dive*42*Math.PI/180,dx=f.x-k-dive,dy=f.y-1.33-.24*Math.abs(dive);
+            // The keeper's body in the carriage frame: trunk and legs, outstretched arms, head.
+            const a=kd*42*Math.PI/180,dx=f.x-kx-kd,dy=f.y-1.33-.24*Math.abs(kd)-kl;
             const u=Math.abs(dx*Math.cos(a)-dy*Math.sin(a)),v=dx*Math.sin(a)+dy*Math.cos(a);
             f.saved=(u<.55&&v>-1.31&&v<.63)||(u<1.39&&Math.abs(v-.33)<.33)||(Math.hypot(u,v-.78)<.43);
             if(!f.saved&&Math.abs(f.x)<=3.53&&f.y>=.2&&f.y<=3.02)
                 points=Math.abs(f.x)<2.6?1:Math.abs(f.y-1.64)>.78?3:2;
-            message=points?"Goal +"+points:f.saved?"Saved":"Wide";
+            message=points?"Goal +"+points:f.saved?"Saved":f.y>3.02&&Math.abs(f.x)<=3.7?"Over the bar":"Wide";
             if(!points)f.saved=true;
         }
         score+=points;if(points)hits++;
@@ -237,33 +268,49 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     return {id,title,x,eye,look,counterZ,loaded,pick,tick,still,reach:4.96,fov:camp?27:48,
         get standX(){return eye.x;},get state(){return state;},
         leave:reset,start(){reset();if(!camp)toMark(0);state="playing";audio.sfx("roundStart");},
-        stroke:camp,lockStrokeAim:camp,green:[.32,.79],
+        // Both are strokes. Axe Marks pulls the mouse down; Soccer Punch pushes it forward (up the screen) to kick,
+        // and a sideways finish bends the ball.
+        stroke:true,lockStrokeAim:true,green:camp?[.32,.79]:[.45,.78],
         charge(y,time,mx){
             if(state!=="playing"||flight||Math.abs(eye.x-standX)>.06)return;
-            charging=true;start=clock;power=0;message="";
-            if(camp)stroke.begin(-y,time,mx);
+            charging=true;power=0;message="";
+            stroke.begin(camp?-y:y,time,mx);
         },
-        moveStroke(y,time,mx){if(charging)stroke.move(-y,time,mx);},
+        moveStroke(y,time,mx){if(charging)stroke.move(camp?-y:y,time,mx);},
         cancelCharge(){charging=false;power=0;},
         get charging(){return charging;},get power(){return power;},
-        get powerLabel(){return camp?"Aim · pull down into green · release":"Kick "+Math.min(count,thrown+1)+" of 3 · hold for power · release";},
+        get powerLabel(){return camp?"Aim · pull down into green · release":"Kick "+Math.min(count,thrown+1)+" of 3 · push forward into green · release";},
         release(origin,aim,ads,time){
             if(!charging)return;
             charging=false;
-            const shot=camp?stroke.release(time):{power,slope:0};
+            const shot=stroke.release(time);
             power=0;
-            if(camp&&!shot.power){message="Pull down to throw";return;}
+            if(!shot.power){message=camp?"Pull down to throw":"Push the mouse forward to kick";return;}
             const end=camp?-6.56:-5.85,ratio=(z-end-origin.z)/(aim.z-origin.z);
-            const sx=x-origin.x-(aim.x-origin.x)*ratio+shot.slope*.82;
-            const sy=origin.y+(aim.y-origin.y)*ratio;
+            let sx=x-origin.x-(aim.x-origin.x)*ratio+(camp?shot.slope*.82:0);
+            let sy=origin.y+(aim.y-origin.y)*ratio;
             const dx=sx-offsets[lane],distance=Math.hypot(11.21,dx,sy-1.68);
             const spin=camp?360*distance/11.21+(shot.power-.555)*180:680;
             const off=camp&&Math.abs(spin-360)>43;
             const piece=pieces[camp?thrown:lane];piece.enabled=true;thrown++;
-            flight={age:0,spin,off,piece,end,dive:clamp((sx-keeper.getLocalPosition().x)*.42,-.83,.83),
-                duration:camp?.62-.27*shot.power:.92-.46*shot.power,
+            // Soccer: a sideways finish to the push curls the ball that way, landing up to ~1.6 m off the aim. Past
+            // the green the kick loses its shape: it climbs (over the bar at full power) and sprays. Short of the
+            // green it is a slow roller the keeper walks across to.
+            let bend=0,p=shot.power;
+            if(!camp){
+                const curl=clamp(shot.slope,-1.4,1.4),over=clamp((p-.78)/.22,0,1);
+                sx+=curl*1.15+gauss()*(.12+.85*over);
+                sy+=(p-.62)*.9+over*(1.7+.3*gauss());
+                if(p<.45)sy=.2+(sy-.2)*p/.45;
+                bend=curl*1.6;
+            }
+            const x0=offsets[lane],y0=camp?1.42:.2,z0=camp?3.55:SPOT,loft=camp?3:.6+.5*(1-p);
+            flight={age:0,spin,off,piece,end,bend,x0,
+                duration:camp?.62-.27*p:1.05-.55*p,
+                react:.13+.07*Math.random(),err:gauss()*.5,errY:gauss()*.35,
                 x:camp?offsets[lane]+clamp(dx,-1.14,1.14):clamp(sx,-4.5,4.5),
-                y:off?.75:clamp(sy+(shot.power-.56)*(camp?.6:1.42),camp?.55:.15,camp?3:4)};
+                y:off?.75:clamp(camp?sy+(p-.56)*.6:sy,camp?.55:.15,camp?3:4.2),
+                at(t){return {x:this.x0*(1-t)+this.x*t+this.bend*(t*t-t),y:y0*(1-t)+this.y*t+loft*t*(1-t),z:z0*(1-t)+this.end*t};}};
             audio.sfx("throw");
         },
         get hud(){return score+" pts   ·   "+(count-thrown)+(camp?" axes":" kicks")+" left    "+message;},

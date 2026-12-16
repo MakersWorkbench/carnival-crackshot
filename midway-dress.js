@@ -499,8 +499,10 @@ export const BOOTHS = {
         slats: [{ set: "painted", tint: "#2a3f72", rail: "#f2f0e8", skirt: "#14203d",
             walls: [...sides(4.725, -7.1, 3.6, 2.3), { z: -7.195, x0: -4.72, x1: 4.72, y1: 3.6, skirt: false }] }],
         posters: [
-            { id: "axe", pos: [-4.69, 1.55, 1.6], yaw: 90, w: .62, h: .84 }, { id: "broadside", pos: [-4.69, 1.55, -2.9], yaw: 90, w: .62, h: .84 },
-            { id: "duck", pos: [4.69, 1.55, 1.6], yaw: -90, w: .62, h: .84 }, { id: "bombs", pos: [4.69, 1.55, -2.9], yaw: -90, w: .62, h: .84 }
+            // A lower row on each side wall, 3.5 cm in front of the club.glb terrace trim (inner face x 4.655); the
+            // flat MAFC crests (fourth-row.js) and the visiting-game lithograph (midway-details.js) take the row above.
+            ...[["axe", .2], ["broadside", -2.4], ["pierce", -5.0]].map(([id, z]) => ({ id, pos: [-4.62, 1.3, z], yaw: 90, w: .62, h: .84 })),
+            ...[["duck", .6], ["bombs", -2.4], ["backroad", -5.0]].map(([id, z]) => ({ id, pos: [4.62, 1.3, z], yaw: -90, w: .62, h: .84 }))
         ],
         battens: [-1, 1].map(d => ({ x: d * 4.6, z0: -6.6, z1: 3.0, ys: [3.5, 4.15], wood: "#14203d",
             lineup: [["ball"], ["bear", "#2a3f72", "#f2f0e8"], ["trophy"], ["bear", "#6fa8dc", "#2a3f72"], ["ball"], ["star", "#e3b04b"]] })),

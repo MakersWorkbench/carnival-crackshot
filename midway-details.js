@@ -167,12 +167,13 @@ export function mountDetails(app,world,group,solid,finish){
             }
             solid(board,"Hinge","cylinder",brass,[0,1.635,0],[.087,1.12,.087]).setLocalEulerAngles(0,0,90);
         }
+        // Axe Marks and Soccer Punch (club.glb terrace trim, inner face 4.655) hang theirs 8 cm off the boards.
         // Broadside's side walls are lined with portholes that would cover the visiting-game prints.
         if(name!=="BROADSIDE")for(const side of [-1,1]){
             const other=(i+(side<0?3:7))%games.length;
             const paper=paint(games[other][0]+" lithograph",512,768,c=>print(c,other,false),.53);
             const frame=group(shop,"Visiting game");
-            frame.setLocalPosition(side*(i===12?9.54:i===7?4.54:4.61),i===5?2.16:2.32,side<0?1.43:-.84);
+            frame.setLocalPosition(side*(i===12?9.54:i===7||i===8?4.54:4.61),i===5?2.16:2.32,side<0?1.43:-.84);
             frame.setLocalEulerAngles(0,-90*side,0);
             solid(frame,"Frame","box",oak,[0,0,0],[1.06,1.55,.065]);
             solid(frame,"Broadside print","plane",paper,[0,0,.039],[.98,1,1.47]).setLocalEulerAngles(90,0,0);
