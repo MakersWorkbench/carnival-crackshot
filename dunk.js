@@ -1,5 +1,6 @@
 import {Asset,Color,Vec3,VertexIterator} from "playcanvas";
 import url from "./models/dunk.glb?url";
+import {dressBooth,BOOTHS} from "./midway-dress.js";
 
 // Row one is baked into the same mesh as the avenue. Keep the ground,
 // perimeter and overhead strings anchored. The baked Corn Dogs bay retires.
@@ -41,10 +42,47 @@ export function shiftNorth(midway,dx){
 }
 
 const clamp=v=>Math.min(1,Math.max(0,v));
+// The thrown ball flies for real: gravity, 1 ms steps, and the bath's solid parts as simple shapes it
+// bounces off. The first thing it touches decides the throw, so a ball that clips the target's rim or
+// side, or the board behind it, never counts. Station-local metres (the station sits at the tank's axis).
+const G=9.8,R=.044,STEP=.001;
+function boxTest(lo,hi){
+    return q=>{
+        const cx=Math.min(Math.max(q.x,lo[0]),hi[0]),cy=Math.min(Math.max(q.y,lo[1]),hi[1]),cz=Math.min(Math.max(q.z,lo[2]),hi[2]);
+        const dx=q.x-cx,dy=q.y-cy,dz=q.z-cz,d=Math.hypot(dx,dy,dz);
+        return d<R?(d>1e-6?{d,n:[dx/d,dy/d,dz/d]}:{d:0,n:[0,0,1]}):null;
+    };
+}
+// a disc facing +z: centre (cx,cy), faces at z0<z1, radius r; reports how far from the centre it was touched
+function discTest(cx,cy,z0,z1,r){
+    return q=>{
+        const ux=q.x-cx,uy=q.y-cy,rad=Math.hypot(ux,uy),k=rad>r?r/rad:1;
+        const px=cx+ux*k,py=cy+uy*k,pz=Math.min(Math.max(q.z,z0),z1);
+        const dx=q.x-px,dy=q.y-py,dz=q.z-pz,d=Math.hypot(dx,dy,dz);
+        return d<R?{d,n:d>1e-6?[dx/d,dy/d,dz/d]:[0,0,1],off:Math.min(rad,r)}:null;
+    };
+}
+// an upright cylinder (the tank): axis (cx,cz), from y0 to y1
+function drumTest(cx,cz,y0,y1,r){
+    return q=>{
+        const ux=q.x-cx,uz=q.z-cz,rad=Math.hypot(ux,uz),k=rad>r?r/rad:1;
+        const px=cx+ux*k,pz=cz+uz*k,py=Math.min(Math.max(q.y,y0),y1);
+        const dx=q.x-px,dy=q.y-py,dz=q.z-pz,d=Math.hypot(dx,dy,dz);
+        return d<R?{d,n:d>1e-6?[dx/d,dy/d,dz/d]:[0,1,0]}:null;
+    };
+}
+function ballTest(c,r){
+    return q=>{
+        const dx=q.x-c.x,dy=q.y-c.y,dz=q.z-c.z,l=Math.hypot(dx,dy,dz);
+        return l<r+R?{d:l-r,n:l>1e-6?[dx/l,dy/l,dz/l]:[0,0,1]}:null;
+    };
+}
 const smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
 export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
     const x=31.5,root=group(world,"Dunk Unk"),lanes=[],eye=new Vec3(),look=new Vec3();
     root.setPosition(x,0,0);
+    // posters, prize shelves, battens and ceiling plush, bunting, the plush crew in the john boat (no midway props, so no fetch)
+    const dress=dressBooth(app,root,BOOTHS.dunk,null);
     const asset=new Asset("Dunk Unk","container");
     let lane=1,state="idle",hits=0,thrown=0,stroke=null,shot=null,feedback="",counter,house,ball;
     // Metres. The seat top is 2.337 high with 1.478 clear above it.
@@ -121,32 +159,84 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
     function release(origin,aim,ads,time){
         if(!stroke)return;
         const s=stroke;stroke=null;
+        // where the ball is sent: the locked aim on the target's face, pushed sideways by the stroke's drift
+        // (half the old pull, so a steady hand lands where it aims) and up or down by a wrong push
         const dz=origin.z-faceZ,scale=dz/(origin.z-aim.z);
         const error=s.power-ideal(),toss= Math.max(0,s.wobble-.024);
-        const end=new Vec3(origin.x+(aim.x-origin.x)*scale+dz*(s.dx*.97+Math.sign(s.dx||1)*toss),
-            origin.y+(aim.y-origin.y)*scale+error*dz*.15,faceZ);
-        const off=Math.hypot(end.x-(x+bay(lane)+1.02),end.y-centreY);
-        const hit=off<=.076 && Math.abs(error)<=band+1e-6 && s.wobble<.022;
+        const end=new Vec3(origin.x+(aim.x-origin.x)*scale+dz*(s.dx*.45+Math.sign(s.dx||1)*toss),
+            origin.y+(aim.y-origin.y)*scale+error*dz*.15,faceZ+R);
         const from=origin.clone();from.y-=.27;from.z-=.68;from.x+=.28;
-        shot={from,end,hit,off,error,t:0,flight:dz/(10+8*s.power)};
+        const run=Math.hypot(end.x-from.x,end.z-from.z),T=run/(14+8*s.power);
+        const v=new Vec3((end.x-from.x)/T,(end.y-from.y)/T+G*T/2,(end.z-from.z)/T);
+        shot={q:from.clone(),v,prims:solids(),error,wobble:s.wobble,t:0,impact:null,first:null,hit:false,off:1,sunk:0,rest:false,acc:0};
         lanes[lane].rack[2-thrown++].enabled=false;
         feedback="";audio.sfx("throw");ball.enabled=true;ball.setPosition(from);
+    }
+    // The solid parts of all three baths, in world metres, with how lively each bounce is.
+    function solids(){
+        const out=[];
+        lanes.forEach((l,i)=>{
+            const sx=x+bay(i)-.76,sz=tankZ,u=l.unk.getLocalPosition();
+            const box=(kind,e,lo,hi)=>out.push({kind,e,test:boxTest([sx+lo[0],lo[1],sz+lo[2]],[sx+hi[0],hi[1],sz+hi[2]])});
+            out.push({kind:i===lane?"plate":"post",e:.2,test:discTest(sx+1.78,centreY,sz+.097,sz+.146,.19)});
+            box("board",.18,[1.24,.13,-.25],[2.32,3.27,-.165]);
+            box("shelf",.2,[1.24,2.83,-.175],[2.32,2.89,.195]);
+            for(const px of [-1.1,1.1])box("post",.4,[px-.045,0,-.33],[px+.045,3.92,-.23]);
+            box("post",.4,[-1.14,3.84,-.33],[1.14,3.9,-.23]);
+            out.push({kind:"tank",e:.25,test:drumTest(sx,sz,0,2.07,1.18)});
+            out.push({kind:"unk",e:.25,test:ballTest(new Vec3(sx,u.y+.34,sz+u.z+.12),.3)});
+            out.push({kind:"unk",e:.25,test:ballTest(new Vec3(sx,u.y+.79,sz+u.z+.12),.24)});
+        });
+        // the deck, the back wall and the canvas sides
+        out.push({kind:"floor",e:.35,test:q=>q.y<.122+R?{d:q.y-.122,n:[0,1,0]}:null});
+        out.push({kind:"wall",e:.3,test:q=>q.z<-9.396+R?{d:q.z+9.396,n:[0,0,1]}:null});
+        out.push({kind:"wall",e:.3,test:q=>q.x<x-5.63+R?{d:q.x-x+5.63,n:[1,0,0]}:null});
+        out.push({kind:"wall",e:.3,test:q=>q.x>x+5.63-R?{d:x+5.63-q.x,n:[-1,0,0]}:null});
+        return out;
+    }
+    function fly(a){
+        const q=a.q,v=a.v;
+        if(a.sunk){   // in the bath: it slows at once and sinks out of sight
+            a.sunk+=STEP;v.mulScalar(.995);v.y=Math.max(v.y-G*STEP*.15,-.7);q.add(new Vec3().copy(v).mulScalar(STEP));
+            if(a.sunk>.6)a.rest=true;
+            return;
+        }
+        v.y-=G*STEP;q.x+=v.x*STEP;q.y+=v.y*STEP;q.z+=v.z*STEP;
+        for(const c of a.prims){
+            const h=c.test(q);if(!h)continue;
+            const [nx,ny,nz]=h.n;
+            if(!a.first){a.first={kind:c.kind,off:h.off??1,face:nz>.7};a.impact=a.t}
+            if(c.kind==="tank"&&ny>.7){a.sunk=STEP;a.splash=true;v.set(v.x*.15,Math.min(v.y,0)*.25,v.z*.15);return}
+            const pen=R-h.d;q.x+=nx*pen;q.y+=ny*pen;q.z+=nz*pen;
+            const vn=v.x*nx+v.y*ny+v.z*nz;
+            if(vn<0){
+                const tx=v.x-vn*nx,ty=v.y-vn*ny,tz=v.z-vn*nz,f=.8;
+                v.set(tx*f-c.e*vn*nx,ty*f-c.e*vn*ny,tz*f-c.e*vn*nz);
+                if(-vn>1.2)a.knocks=(a.knocks||0)+1;
+            }
+            if(c.kind==="floor"&&v.length()<.3){v.set(0,0,0);a.rest=true}
+        }
     }
     function tick(dt){
         if(!shot)return;
         const l=lanes[lane],a=shot;
-        a.t+=dt;
-        const t=a.t-a.flight;
-        if(t<0){
-            const u=a.t/a.flight,p=new Vec3().lerp(a.from,a.end,u);
-            p.y+=.95*u*(1-u);
-            ball.setPosition(p);ball.rotateLocal(720*dt,0,0);return;
+        a.t+=dt;a.acc+=Math.min(dt,.05);
+        while(a.acc>=STEP&&!a.rest){fly(a);a.acc-=STEP}
+        if(a.t>3.2&&!a.first){a.first={kind:"wall",off:1};a.impact=a.t}
+        if(ball.enabled){
+            ball.setPosition(a.q);ball.rotateLocal(40*a.v.length()*dt,0,0);
+            if(a.rest&&a.sunk)ball.enabled=false;
         }
+        if(!a.first)return;
+        const t=a.t-a.impact;
         if(!a.resolved){
-            a.resolved=true;ball.enabled=false;
-            audio.sfx(a.off<.2?"tinDuck":"bbMiss");
+            a.resolved=true;
+            const f=a.first,plate=f.kind==="plate";
+            a.off=plate?f.off:1;
+            a.hit=plate&&f.face&&f.off<=.076&&Math.abs(a.error)<=band+1e-6&&a.wobble<.022;
+            audio.sfx(a.splash&&f.kind==="tank"?"splashHit":plate?"tinDuck":"bbMiss");
             if(a.hit){hits++;feedback="Dunk!  +100";audio.sfx("comboPing",{streak:hits})}
-            else feedback=a.off>.19?"Miss":a.off>.076?"Hit the red centre":a.error < -band?"Too soft to trip":a.error>band?"Released too late":"Push straighter";
+            else feedback=!plate?"Miss":a.off>.076||!f.face?"Hit the red centre":a.error < -band?"Too soft to trip":a.error>band?"Released too late":"Push straighter";
         }
         if(a.hit){
             const drop=smooth((t-.09)/.48)*(1-smooth((t-1.35)/.56));
@@ -159,8 +249,8 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
             });
             view(hits-1+smooth((t-1.08)/.94));
         }else pose(l,0,0,a.off<.19?.43*Math.sin(Math.PI*clamp(t/.32)):0);
-        if(t>(a.hit?2.1:.68)){
-            pose(l);shot=null;
+        if(t>(a.hit?2.1:.9)&&(a.rest||a.t>2.6)){
+            pose(l);shot=null;ball.enabled=false;
             if(thrown===3)state="results";
         }
     }
@@ -176,7 +266,7 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
         get powerLabel(){return shot?feedback||"In flight":!stroke?"Hold LMB and push up":stroke.wobble>=.022?"Keep straight":Math.abs(stroke.power-ideal())<=band+1e-6?"Release!":stroke.power>ideal()?"Too hard":"Push up"},
         get hud(){return (3-thrown)+" balls left   ·   "+hits+(hits===1?" dunk":" dunks")+"   ·   "+(hits*5)+" ft back   ·   "+feedback},
         get stats(){return {score:100*hits,stats:{hits,thrown}}},get result(){return hits+" / 3 dunks"},
-        destroy(){root.destroy();app.assets.remove(asset);asset.unload();foam.destroy()}
+        destroy(){dress.destroy();root.destroy();app.assets.remove(asset);asset.unload();foam.destroy()}
     };
 }
 

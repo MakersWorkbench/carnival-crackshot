@@ -338,6 +338,34 @@ export function dressBooth(app, root, spec, fetchModel) {
                 [f,"box",[0,.31,0],[.12,.1,.008]],[f,"box",[0,.31,0],[.12,.1,.008],[0,90,0]],
                 [black,"ball",[-.012,.14,.022],[.01,.01,.006]],[black,"ball",[.012,.14,.022],[.01,.01,.006]]], .36];
         },
+        // Dunk Unk: Stitches the Baseball, Terry the Towel and Bubbles the Clown (prize-art.mjs dunk_*).
+        stitches() {
+            const b = pal("stitches", "#fff1d9"), seam = pal("seam red", "#cb2335", .3), parts = [[b,"sphere",[0,.16,0],[.3,.3,.29]],
+                [b,"sphere",[-.07,.02,.06],[.09,.05,.11]],[b,"sphere",[.07,.02,.06],[.09,.05,.11]],
+                [black,"ball",[-.042,.19,.137],[.024,.024,.012]],[black,"ball",[.042,.19,.137],[.024,.024,.012]],[pink,"ball",[0,.15,.145],[.05,.014,.01]]];
+            // two seams that bow in toward the face at the equator, stitched in short dashes
+            for (const s of [-1, 1]) for (let k = -4; k <= 4; k++) {
+                const el = k * .17, az = s * (1.05 - .45 * Math.cos(el * 1.6)), r = .152;
+                parts.push([seam,"box",[r * Math.cos(el) * Math.sin(az), .16 + r * Math.sin(el), r * Math.cos(el) * Math.cos(az)],[.034,.009,.012],[0,az * 57.3,0]]);
+            }
+            return [parts, .31];
+        },
+        towel(c) {
+            const t = pal(c ?? "#ff6576", c ?? "#ff6576"), band = pal("towel band", "#fff2d4");
+            return [[[t,"box",[0,.19,0],[.26,.34,.1]],[t,"cylinder",[0,.36,0],[.075,.27,.075],[0,0,90]],
+                [band,"box",[0,.055,0],[.27,.036,.11]],[band,"box",[0,.3,0],[.27,.036,.11]],
+                [t,"sphere",[-.15,.19,.01],[.06,.14,.06],[0,0,-14]],[t,"sphere",[.15,.19,.01],[.06,.14,.06],[0,0,14]],
+                [black,"ball",[-.045,.215,.052],[.026,.026,.012]],[black,"ball",[.045,.215,.052],[.026,.026,.012]],[pink,"ball",[0,.17,.053],[.06,.016,.01]]], .4];
+        },
+        clown() {
+            const red = pal("clown red", "#e63741"), face = pal("clown face", "#fff2dc"), hat = pal("clown hat", "#ffc640");
+            const parts = [[red,"sphere",[0,.1,0],[.24,.21,.19]],[face,"cylinder",[0,.2,0],[.22,.03,.2]],[face,"sphere",[0,.3,0],[.21,.21,.19]],
+                [red,"sphere",[-.11,.31,-.01],[.1,.11,.1]],[red,"sphere",[.11,.31,-.01],[.1,.11,.1]],
+                [red,"ball",[0,.29,.095],[.05,.05,.05]],[black,"ball",[-.042,.33,.088],[.022,.022,.012]],[black,"ball",[.042,.33,.088],[.022,.022,.012]],
+                [pal("clown lips", "#c8102e"),"box",[0,.255,.088],[.06,.014,.01]],[red,"ball",[0,.53,0],[.045,.045,.045]]];
+            for (let k = 0; k < 4; k++) parts.push([hat,"cylinder",[0,.405 + k * .032,0],[.15 - k * .035,.036,.15 - k * .035]]);
+            return [parts, .55];
+        },
         star(c) {
             c = pal(c, c); const parts = [];
             for (let i = 0; i < 5; i++) parts.push([c,"sphere",[Math.sin(i * 1.2566) * .07,.15 + Math.cos(i * 1.2566) * .07,0],[.06,.16,.05],[0,0,-i * 72]]);
@@ -398,6 +426,13 @@ export function dressBooth(app, root, spec, fetchModel) {
             prize(dr.lineup[(k + k0) % dr.lineup.length], [dr.x0 + (dr.x1 - dr.x0) * (k + .5) / dr.n, 0, dr.z], 0, dr.scale ?? 1, dr.y, LENS[(k + k0 * 3) % LENS.length]);
     }
 
+    // Plush sitting loose (on a bench, a boat seat), base at the given point.
+    for (const st of spec.sitters ?? []) {
+        const [parts] = KINDS[st.item[0]](...st.item.slice(1));
+        kit.place(st.pos, st.yaw ?? 0, st.scale ?? 1, () => { for (const p of parts) kit.add(...p); });
+        prizeCount++;
+    }
+
     // ---- Bunting ----
     for (const b of spec.bunting ?? []) {
         const flags = b.colors.map(hex => mat("pennant", hex, { gloss: .2 })), cord = mat("cord", "#efe6cf");
@@ -438,6 +473,7 @@ const front = set => ({ set, x0: -4.63, x1: 4.63, z0: 3.65, z1: 4.37, y: 1.113 }
 const drops = (x, y, zs, n, lineup, wood, scale = 1) => zs.map((z, i) => ({ x0: -x, x1: x, y, z, n, lineup, wood, scale, offset: i * 2 }));
 // Front prize shelves on both side walls (x = the wall face), three boards by default.
 const shelf = (x, z0, z1, lineup, wood, ys = [1.42, 1.84, 2.26]) => [{ x, z0, z1, ys, lineup, wood }];
+const DUNK = [["stitches"], ["towel", "#ff6576"], ["clown"], ["towel", "#23bccc"], ["stitches"], ["towel", "#ffc342"], ["clown"]];
 const sides = (x, z0, z1, y1, y0) => [{ x: -x, z0, z1, y0, y1 }, { x, z0, z1, y0, y1 }];
 export const BOOTHS = {
     bombsaway: {
@@ -537,6 +573,23 @@ export const BOOTHS = {
             { pos: [0, 3.3, -1.2], range: 5.5, intensity: 1.2, color: [1, .9, .74] },
             { pos: [-2.9, .98, -.5], range: 3.6, intensity: 2.1, color: [1, .88, .66] },   // the glass case
             { pos: [2.9, .98, -.5], range: 3.6, intensity: 2.1, color: [1, .88, .66] }]
+    },
+    // Dunk Unk (dunk.js; booth-local, root at world x 31.5): canvas side walls inner face x ±5.63 with red
+    // pilasters (inner face ±5.515, bulbs reaching ±5.417 at y .42, 2.45, 4.51) at z 1, -1.5, -4, -6.5, -9;
+    // counter z 2.92–3.76, pelmet z 3.5 from y 4.34 up, tanks z -7.3..-4.9, the john boat on the pond rug at x -3.3 z .6.
+    dunk: {
+        name: "Dunk Unk", seed: 55, fill: .2, frame: "#e8c25a",
+        // between the pilasters, frame backs 1.5 cm off the canvas, under the batten plush (lowest 2.79)
+        posters: [["frog", -1, -.25], ["duck", -1, -2.75], ["broadside", 1, -.25], ["skypop", 1, -2.75]]
+            .map(([id, d, z]) => ({ id, pos: [d * 5.615, 2.02, z], yaw: -90 * d, w: .78, h: 1.06 })),
+        shelves: shelf(5.63, 1.15, 2.75, DUNK, "#1d2c55"),
+        battens: [-1, 1].map(d => ({ x: d * 5.4, z0: -4.1, z1: .85, ys: [3.25, 3.88], wood: "#1d2c55", lineup: DUNK })),
+        drops: drops(4.9, 4.76, [2.3, .6, -1.0, -2.6], 13, DUNK, "#1d2c55", 1.15),
+        bunting: [{ a: [-5.5, 4.4, 3.2], b: [5.5, 4.4, 3.2], sag: .22, count: 28, colors: ["#e63741", "#fff2dc", "#1d2c55", "#ffc640"] }],
+        // on the john boat's thwarts (top y .442), between the shipped oars, faced toward the walk
+        sitters: [{ item: ["clown"], pos: [-4.1, .442, .891], yaw: 14, scale: .88 }, { item: ["towel", "#23bccc"], pos: [-3.206, .442, .566], yaw: -8, scale: .95 },
+            { item: ["stitches"], pos: [-2.473, .442, .299], yaw: 20, scale: 1.05 }],
+        lights: [{ pos: [-4.5, 3.4, 1.9], range: 4.2, intensity: 1.2 }, { pos: [4.5, 3.4, 1.9], range: 4.2, intensity: 1.2 }]
     },
     axemarks: {
         name: "Axe Marks The Spot", seed: 54, fill: .27,
