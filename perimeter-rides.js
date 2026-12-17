@@ -48,6 +48,12 @@ void main(){
         }
         p.xz=spin(.48*t)*p.xz;
         p.xy=spin(.24)*p.xy;
+    } else if(k==7.0){
+        p.xz=spin(.76*t)*p.xz;
+        p.xy=spin(.095*sin(.53*t))*p.xy;
+    } else if(k==8.0){
+        p.xy=spin(1.25*sin(.82*t))*p.xy;
+        p.z+=2.45;
     }
     vLight=aColor.rgb;
     if(aColor.a>0.) {
@@ -194,17 +200,80 @@ function sidewinder(g){
         for(let j=-1;j<=1;j++)g.lamp([j*.58,.76,.79],white,j/4,.15);
     }
 }
+// A scalloped canvas crown with paired chains and outward-flung chairs.
+function swings(g){
+    g.box([0,-7.5,0],1.4,15,1.4,blue);
+    for(let j=0;j<8;j++){
+        const a=j*TAU/8;
+        g.beam(xz(3,a,-15),[0,-5,0],.32,gold);
+        for(let k=0;k<15;k++)g.lamp(xz(1,a,-k*.79),white,k/5,.16);
+    }
+    g.pivot(7);
+    for(let j=0;j<32;j++){
+        const a=j*TAU/32,b=(j+1)*TAU/32;
+        const edge=t=>xz(6.7,t,.45);
+        g.quad(edge(a),edge(b),xz(.4,b,3.45),xz(.4,a,3.45),j%2?cream:red);
+        g.quad(edge(a),edge(b),xz(6.7,b,-.68),xz(6.7,a,-.68),j%2?blue:red);
+        g.beam(edge(a),xz(.4,a,3.45),.13,gold);
+        g.beam([0,0,0],edge(a),.16,blue);
+        for(let k=0;k<3;k++){
+            const t=a+(b-a)*k/3;
+            g.lamp(xz(6.8,t,-.38+.19*cos(32*t)),white,j/8,.16);
+        }
+        if(j%2)continue;
+        const seat=xz(9.8,a,-5.55);
+        for(const d of [-.38,.38]){
+            const side=xz(d,a+Math.PI/2);
+            g.beam(add(edge(a),side),add(seat,side),.075,cream);
+        }
+        g.box(seat,1,.42,1,j%4?gold:red);
+        g.box(add(seat,xz(.35,a,.45)),.72,.8,.72,blue);
+        g.lamp(add(seat,[0,-.23,0]),j%4?pink:cyan,j/8,.21);
+    }
+    g.box([0,4.1,0],.2,2.1,.2,cream);
+    g.quad([0,5,0],[2.6,4.6,0],[1.3,4.35,0],[0,4,0],red);
+}
+
+// Lit swinging ship behind the Hall of Fame. The hull and hangers swing
+// about the axle while the illuminated star and A-frame stay fixed.
+function clipper(g){
+    trestle(g,18,blue);
+    for(let j=0;j<12;j++){
+        const a=j*TAU/12;
+        g.beam([0,0,3],xy(j%2?1.35:2.1,a,3),.26,red);
+        g.lamp(xy(j%2?1.35:2.1,a,3.2),white,j/6,.28);
+    }
+    g.lamp([0,0,3.4],gold,0,.68);
+    g.pivot(8);
+    for(const s of [-1,1]){
+        g.beam([0,0,s*.95],[6,-12,s*.95],.29,gold);
+        g.beam([0,0,s*.95],[-6,-12,s*.95],.29,gold);
+        for(let k=1;k<=17;k++)g.lamp([s*k/3,-k*2/3,1.13],white,k/8,.15);
+    }
+    for(let j=-9;j<9;j++){
+        const y=-13.6+.04*j*j, next=-13.6+.04*(j+1)**2;
+        g.beam([j,y,0],[j+1,next,0],1.85,red,2.85);
+        g.beam([j,y+1,0],[j+1,next+1,0],.27,cream,3);
+        g.box([j,y+1.45,0],.25,1.05,2.5,blue);
+        for(const k of [0,.5])g.lamp([j+k,y+.04*k*(2*j+1),1.48],white,j/6,.24);
+    }
+    for(const s of [-1,1]){
+        g.beam([s*8,-10.6,0],[s*9,-7.4,0],.42,gold);
+        g.lamp([s*9,-7.4,0],pink,0,.48);
+    }
+}
+
 // Closed steel oval. The first crest is on the near rail facing Midway 1.
 function track(a){
     const hill=(x,w)=>Math.exp((cos(a-x)-1)*w);
-    return [20*cos(a),3+13.5*hill(1.87,4.8)+7.5*hill(.24,8)+5*hill(3.32,9)+2*hill(5,8),7*sin(a)];
+    return [26*cos(a),3+21*hill(1.87,3.6)+13*hill(.24,6)+10*hill(3.32,7)+3*hill(5,8),8*sin(a)];
 }
 function rails(g){
     const n=160;
     for(let i=0;i<n;i++){
         const a=i*TAU/n,b=(i+1)*TAU/n;
         const p=track(a),q=track(b);
-        const side=t=>unit([7*cos(t),0,20*sin(t)]);
+        const side=t=>unit([8*cos(t),0,26*sin(t)]);
         for(const s of [-1,1]){
             const u=add(p,mul(side(a),s*.65)),v=add(q,mul(side(b),s*.65));
             g.beam(u,v,.16,red);
@@ -248,7 +317,7 @@ function trainPath(){
     for(let i=1;i<=640;i++){
         const p=track(TAU*i/640),prev=samples[i-1];
         const ds=Math.hypot(...add(p,mul(prev.p,-1)));
-        const speed=i<190?3.45:Math.sqrt(12+17*Math.max(0,16.5-p[1]));
+        const speed=i<190?3.45:Math.sqrt(12+17*Math.max(0,24-p[1]));
         samples.push({p,d:prev.d+ds,t:prev.t+ds/speed});
     }
     function locate(key,value){
@@ -292,10 +361,12 @@ export function mountRides(app,world,group,camera){
         e.addComponent("render",{meshInstances:[mi],castShadows:false,receiveShadows:false});
         return e;
     }
-    place(root,"Firecracker",build(firecracker),-59,13,10,79,[12,14,5]);
-    place(root,"Moon Diver",build(moon),21,14,81,159,[13,15,3]);
-    place(root,"Sidewinder",build(sidewinder),-60,10,55,76,[11,11,11]);
-    const coaster=place(root,"Rattler",build(rails),24,0,-18,0);
+    place(root,"Firecracker",build(firecracker),-61,16.9,2,73,[12,14,5]).setLocalScale(1.3,1.3,1.3);
+    place(root,"Moon Diver",build(moon),21,17.5,79,159,[13,15,3]).setLocalScale(1.25,1.25,1.25);
+    place(root,"Sidewinder",build(sidewinder),-60,13,55,76,[11,11,11]).setLocalScale(1.3,1.3,1.3);
+    place(root,"Star Swings",build(swings),-59,15,23,0,[11,16,11]);
+    place(root,"Sky Clipper",build(clipper),57,18,10.75,-90,[17,18,5]);
+    const coaster=place(root,"Rattler",build(rails),20,0,-18,0);
     const car=build(trainCar),move=trainPath();
     for(let i=0;i<5;i++)cars.push(place(coaster,"Rattler car",car,0,0,0,0));
     let time=7;
