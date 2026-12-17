@@ -73,6 +73,7 @@ import counterPropsUrl from "./models/counter-props.glb?url";
 import { MeshoptDecoder } from "meshoptimizer";
 import layout from "./rail-layout.json" with { type: "json" };
 import controls from "./booth.html?raw";
+import { buildCredits } from "./credits.js";
 // Raised landings in front of Bottle Wrangler and Something's Fishy: the eye climbs the stairs.
 const platformHeight=(x,z)=>Math.max(ringPlatformHeight(x,z),fishPlatformHeight(x,z));
 // Walking footstep sounds, off for now (2026-12-07).
@@ -775,6 +776,8 @@ export function mountBooth(app,controller) {
     const cardKey=ui.getElementById("card-key"), keyInput=ui.getElementById("key-input"), keyNote=ui.getElementById("key-note");
     const keyHelp=keyNote.textContent, keyBoxAllowed=import.meta.env.VITE_RELEASE_PREVIEW!=="1";
     ui.getElementById("made-by-logo").src=new URL("./tmwb-stadium-carnival.png",import.meta.url).href;
+    const creditsContent=ui.getElementById("credits-content"), menuCredits=ui.getElementById("menu-credits");
+    buildCredits(creditsContent,new URL("./tmwb-stadium-carnival.png",import.meta.url).href);
     const gameMenu=ui.getElementById("game-menu"), menuToggle=ui.getElementById("menu-toggle");
     const menuOptions=ui.getElementById("menu-options"), menuSettings=ui.getElementById("menu-settings");
     const lockerOpen=ui.getElementById("locker-open"), settingsContent=ui.getElementById("settings-content");
@@ -1008,16 +1011,28 @@ export function mountBooth(app,controller) {
         if(document.pointerLockElement===canvas)document.exitPointerLock();
         menuSettings.focus();
     }
-    function showSettings() {
-        if(gameMenu.hidden||briefing)return;
+    // Settings and Credits share the menu card; both run as briefing "settings" so the same input guards apply.
+    function openMenuCard(title) {
+        if(gameMenu.hidden||briefing)return false;
         setMenuOpen(false);
         audio.unlock();audio.sfx("cardClick");
         cancelHeldInput();
         briefing="settings";
-        cardTitle.textContent="Settings";cardTagline.textContent="";cardFine.textContent="";
+        cardTitle.textContent=title;cardTagline.textContent="";cardFine.textContent="";
         cardOk.textContent="Done";cardOk.disabled=false;cardOk.classList.remove("loading");
         cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
         card.querySelector(".marquee").classList.remove("wide");card.querySelector(".marquee").classList.remove("welcome");
+        return true;
+    }
+    function showCredits() {
+        if(!openMenuCard("Credits"))return;
+        creditsContent.hidden=false;card.hidden=false;
+        creditsContent.scrollTop=0;
+        fitCard();
+        cardOk.focus({preventScroll:true});
+    }
+    function showSettings() {
+        if(!openMenuCard("Settings"))return;
         settingsContent.hidden=false;card.hidden=false;
         musicOn.checked=audio.musicOn;
         const paintKeys=lockerKeyRows(scores,{
@@ -1037,7 +1052,7 @@ export function mountBooth(app,controller) {
         cardOk.focus({preventScroll:true});
     }
     function closeSettings() {
-        briefing=null;card.hidden=settingsContent.hidden=true;
+        briefing=null;card.hidden=settingsContent.hidden=creditsContent.hidden=true;
         cardRules.hidden=false;settingsKeys.replaceChildren();activeKeyRows=null;
         audio.sfx("cardClick");
         gameMenu.hidden=false;menuToggle.focus({preventScroll:true});
@@ -1449,6 +1464,7 @@ export function mountBooth(app,controller) {
     }
     on(menuToggle,"click",toggleMenu);
     on(menuSettings,"click",showSettings);
+    on(menuCredits,"click",showCredits);
     on(window,"pointerdown",e=>{
         if(!menuOptions.hidden&&!e.composedPath().includes(gameMenu))setMenuOpen(false);
     });

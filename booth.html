@@ -13,13 +13,14 @@ button:focus-visible{outline:3px solid white}
 #leave{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
 #controls-strip{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 #controls-strip #prompt{margin:0}
-#locker-open,#menu-toggle,#menu-settings{background:#231817ed;border-color:#a7814e;font:700 14px system-ui,sans-serif;padding:7px 12px}
+#locker-open,#menu-toggle,#menu-settings,#menu-credits{background:#231817ed;border-color:#a7814e;font:700 14px system-ui,sans-serif;padding:7px 12px}
 #locker-open:hover,#game-menu button:hover{background:#78372b}
 #game-menu{position:absolute;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:6;text-align:right}
 #menu-toggle{display:inline-grid;place-content:center;gap:4px;width:44px;height:44px}
 #menu-toggle span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor}
-#menu-options{margin-top:6px}
-#menu-settings{min-height:44px}
+#menu-options{margin-top:6px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+#menu-options[hidden]{display:none}
+#menu-settings,#menu-credits{min-height:44px;min-width:110px}
 #reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 1.5px #2a1610,0 0 6px #ffcf82}
 /* Full-screen loading screen: a painted night midway (public/loader-bg.webp, with the
    tent-stripe wall behind it until it arrives) and a lit marquee title. It stays
@@ -161,6 +162,33 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 #settings-content{text-align:left;max-height:min(520px,max(110px,calc(100dvh - 195px)));overflow:auto;scrollbar-gutter:stable;margin-bottom:14px;padding:0 5px;font:600 14px/1.45 system-ui,sans-serif}
 .marquee:has(#settings-content:not([hidden])){width:min(560px,calc(100vw - 62px))}
 .bill:has(#settings-content:not([hidden])) :is(.kicker,.rule){display:none}
+/* Credits page (game menu): same card, wider, with the welcome card's "Made by" panel on top. */
+#credits-content{text-align:left;max-height:min(640px,max(140px,calc(100dvh - 195px)));overflow:auto;scrollbar-gutter:stable;margin-bottom:14px;padding:0 8px;font:500 15px/1.5 system-ui,sans-serif;color:#3b1d14}
+.marquee:has(#credits-content:not([hidden])){width:min(860px,calc(100vw - 62px))}
+.bill:has(#credits-content:not([hidden])) :is(.kicker,.rule){display:none}
+#credits-content .credits-top{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:20px;margin:4px 0 6px;padding:12px 18px;border-radius:10px;
+  background:#efdcb466;box-shadow:inset 0 0 0 1px #c9a465,inset 0 0 0 4px #fbf1da,inset 0 0 0 5px #c9a46588}
+#credits-content .credits-head{margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #b8893e;font:800 17px Georgia,serif;letter-spacing:.04em;color:#7a2a20}
+#credits-content .credits-list{display:grid;grid-template-columns:clamp(150px,38%,340px) 1fr;gap:6px 18px;margin:0}
+#credits-content dt{font-weight:800;color:#7a2a20}
+#credits-content dd{margin:0}
+#credits-content .credits-thanks{margin:0 0 10px;font:italic 16px/1.55 Georgia,serif}
+#credits-content .credits-supporters{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px}
+#credits-content .credits-supporters li{padding:5px 10px;border-radius:6px;background:#fffaf0;box-shadow:inset 0 0 0 1px #c9a46588;font-weight:700}
+#credits-content .credits-supporters a{color:#8e2a22;text-decoration:none;display:block}
+#credits-content .credits-supporters a:hover,#credits-content .credits-supporters a:focus-visible{text-decoration:underline;outline:none}
+#credits-content .credits-supporters small{display:block;font:500 12px system-ui,sans-serif;color:#7a5a44}
+#credits-content :focus-visible{outline:2px solid #7a2a20;outline-offset:2px}
+@media (min-width:1000px) and (min-aspect-ratio:4/3){
+  .marquee:has(#credits-content:not([hidden])){width:min(1080px,92vw)}
+  #credits-content{font-size:18px}
+  #credits-content .credits-head{font-size:21px}
+  #credits-content .credits-thanks{font-size:19px}
+  #credits-content .credits-supporters small{font-size:14px}
+  #credits-content .made-by img{width:220px}
+  #credits-content .ticket{font-size:17px;padding:9px 16px}
+}
+@media (max-width:520px){#credits-content .credits-top{grid-template-columns:1fr;justify-items:center}#credits-content .credit-links{width:100%}#credits-content .credits-list{grid-template-columns:1fr;gap:0 0}#credits-content dd{margin-bottom:8px}}
 #card-tagline:empty,#card-fine:empty{display:none}
 #settings-content fieldset{margin:0 0 10px;padding:0;border:0;min-width:0}
 #settings-content legend{width:100%;box-sizing:border-box;padding-bottom:4px;border-bottom:2px solid #b8893e;color:#7a2a20;font-weight:800}
@@ -277,7 +305,7 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <div id="game-menu" hidden>
   <button id="menu-toggle" aria-label="Game menu" aria-expanded="false" aria-controls="menu-options" title="Game menu · O"><span></span><span></span><span></span></button>
-  <div id="menu-options" hidden><button id="menu-settings">Settings</button></div>
+  <div id="menu-options" hidden><button id="menu-settings">Settings</button><button id="menu-credits">Credits</button></div>
 </div>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>
@@ -311,6 +339,7 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
       </fieldset>
       <fieldset><legend>Locker key</legend><ul id="settings-keys"></ul></fieldset>
     </div>
+    <div id="credits-content" hidden></div>
     <div id="card-actions"><button id="card-ok">OK · Let's play!</button><button id="card-close" hidden>Close</button></div>
     <p class="fine" id="card-fine"></p>
     <div id="card-credits" hidden>
