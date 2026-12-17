@@ -768,6 +768,9 @@ export function mountBooth(app,controller) {
     const cardRules=ui.getElementById("card-rules"), cardOk=ui.getElementById("card-ok"), cardFine=ui.getElementById("card-fine");
     const cardName=ui.getElementById("card-name"), handleInput=ui.getElementById("handle"), handleNote=ui.getElementById("handle-note");
     const cardTabs=ui.getElementById("card-tabs"), cardClose=ui.getElementById("card-close");
+    // The welcome card's credits (who made it, links to the channel and site) and the dev note under it.
+    const cardCredits=ui.getElementById("card-credits"), cardDev=ui.getElementById("card-dev");
+    ui.getElementById("made-by-logo").src=new URL("./tmwb-stadium-carnival.png",import.meta.url).href;
     const gameMenu=ui.getElementById("game-menu"), menuToggle=ui.getElementById("menu-toggle");
     const menuOptions=ui.getElementById("menu-options"), menuSettings=ui.getElementById("menu-settings");
     const lockerOpen=ui.getElementById("locker-open"), settingsContent=ui.getElementById("settings-content");
@@ -901,7 +904,7 @@ export function mountBooth(app,controller) {
     function showPanel(kind,{title,tagline,ok,fine,tabs,closable}) {
         briefing=kind;panel={tabs,tab:null};
         cardTitle.textContent=title;cardTagline.textContent=tagline;cardOk.textContent=ok;cardFine.textContent=touch.active?touchText(fine,currentVerb()):pad.active?padText(fine,pad.names):fine;
-        cardOk.disabled=false;cardName.hidden=true;cardClose.hidden=!closable;
+        cardOk.disabled=false;cardName.hidden=cardCredits.hidden=cardDev.hidden=true;cardClose.hidden=!closable;
         card.querySelector(".marquee").classList.toggle("wide",kind==="locker");
         cardTabs.hidden=tabs.length<2;
         cardTabs.replaceChildren(...tabs.map(t=>{const b=document.createElement("button");b.textContent=t.label;b.dataset.tab=t.id;b.setAttribute("role","tab");b.addEventListener("click",()=>selectTab(t.id));return b;}));
@@ -923,7 +926,7 @@ export function mountBooth(app,controller) {
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
         cardOk.classList.remove("loading");if(kind==="welcome"&&!allReady&&!loadFailed)showLoading();
-        cardName.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
+        cardName.hidden=cardCredits.hidden=cardDev.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
         card.querySelector(".marquee").classList.remove("wide");
         if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle||scores.suggestedHandle||"";
             if(import.meta.env.VITE_RELEASE_PREVIEW==="1"){const l=ui.querySelector?.('label[for="handle"]')||document.querySelector('label[for="handle"]');if(l)l.textContent="Your OpenGame name";handleInput.placeholder="Your OpenGame name";
@@ -1009,7 +1012,7 @@ export function mountBooth(app,controller) {
         briefing="settings";
         cardTitle.textContent="Settings";cardTagline.textContent="";cardFine.textContent="";
         cardOk.textContent="Done";cardOk.disabled=false;cardOk.classList.remove("loading");
-        cardName.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
+        cardName.hidden=cardCredits.hidden=cardDev.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
         card.querySelector(".marquee").classList.remove("wide");
         settingsContent.hidden=false;card.hidden=false;
         musicOn.checked=audio.musicOn;
@@ -1043,7 +1046,7 @@ export function mountBooth(app,controller) {
     function fitCard() {
         const frame=card.querySelector(".marquee");
         frame.style.zoom="";
-        const k=Math.min(1,(window.innerHeight-40)/frame.offsetHeight);
+        const k=Math.min(1,(window.innerHeight-40-(cardDev.hidden?0:cardDev.offsetHeight+16))/frame.offsetHeight);
         if(k<1) frame.style.zoom=String(Math.max(.5,k));
     }
     async function closeCard() {
@@ -1477,6 +1480,7 @@ export function mountBooth(app,controller) {
         if(prizeCounter.key(e)) return;
         if(toys.key(e,freeWalking())) return;
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
+        if(e.code==="Space" && freeWalking() && !toys.riding && !gameMenu.contains(ui.activeElement)) {e.preventDefault();if(!e.repeat)jumpQueued=true;}
         if(e.code==="KeyE" && !e.repeat) start();
         if(e.code==="Tab" && !e.repeat && !e.shiftKey && freeWalking() && !gameMenu.contains(ui.activeElement) && ui.activeElement!==lockerOpen) {
             e.preventDefault();showLocker();return;
@@ -1691,6 +1695,10 @@ export function mountBooth(app,controller) {
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
     let eyeLift=0;
+    // Space jumps while walking the midway: about half a metre up, a little over 0.4 s in the air. The jump
+    // carries the walking velocity it left the ground with; keys held in the air steer it, let go and it coasts.
+    const JUMP_SPEED=5, JUMP_GRAVITY=24;
+    let jumpY=0, jumpVy=0, jumpQueued=false, airVx=0, airVz=0;
     function collideWalker(p) {
         const hallApproach = Math.abs(p.z-hallZ)<hallW/2;
         // Inside the Big Top is judged before z is clamped, and 1.5 m past the 41.9 walk line (beyond the canvas wall at 41.08,
@@ -1799,16 +1807,27 @@ export function mountBooth(app,controller) {
                 toys.settle(player.x-bx,player.z-bz,dt);
             } else {
             const run=hurry ? 6.5 : push>.9 ? 8 : push ? 5.5 : 4;
-            const speed=dt*run/Math.max(1,Math.hypot(dx,dz));
-            player.x+=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*speed;
-            player.z+=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*speed;
-            collideWalker(player);
-            if(dx||dz)walkingTime+=dt*(run>4?12:9);
+            const pace=run/Math.max(1,Math.hypot(dx,dz));
+            let vx=(dx*Math.cos(panYaw)-dz*Math.sin(panYaw))*pace, vz=(dx*Math.sin(panYaw)+dz*Math.cos(panYaw))*pace;
+            if(jumpQueued&&jumpY===0&&jumpVy===0){jumpVy=JUMP_SPEED;airVx=vx;airVz=vz;}   // take off with the walking velocity
+            const airborne=jumpY>0||jumpVy>0;
+            if(airborne) {
+                if(dx||dz){const k=Math.min(1,dt*3);airVx+=(vx-airVx)*k;airVz+=(vz-airVz)*k;}
+                vx=airVx;vz=airVz;
             }
+            player.x+=vx*dt;player.z+=vz*dt;
+            collideWalker(player);
+            if((dx||dz)&&!airborne)walkingTime+=dt*(run>4?12:9);
+            }
+        }
+        jumpQueued=false;
+        if(jumpY>0||jumpVy>0) {
+            jumpVy-=JUMP_GRAVITY*dt;jumpY+=jumpVy*dt;
+            if(jumpY<=0||!freeWalking()){jumpY=0;jumpVy=0;}
         }
         eyeLift+=(platformHeight(player.x,player.z)-eyeLift)*Math.min(1,dt*9);
         toyRise+=((freeWalking()?toys.rise:0)-toyRise)*Math.min(1,dt*8);
-        camera.setPosition(player.x,player.y+eyeLift+toyRise,player.z);
+        camera.setPosition(player.x,player.y+eyeLift+toyRise+jumpY,player.z);
         if(critterSelected && (atCounter || approaching)) camera.lookAt(critterX,1.48,-8);
         else if(basketSelected && basket.eye && atCounter){camera.setPosition(basket.eye);camera.lookAt(basket.look);}
         else if(basketSelected && basket.viewZ && atCounter)camera.lookAt(basket.x,basket.viewY,basket.viewZ);
@@ -1825,7 +1844,7 @@ export function mountBooth(app,controller) {
         } else camera.lookAt(focusX,atCounter?2.14:2.72,atCounter&&!paperSelected?-3.15:0);
         if(!atCounter && !approaching) {
             const horizontal=Math.cos(panPitch);
-            camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+eyeLift+toyRise+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
+            camera.lookAt(player.x+Math.sin(panYaw)*horizontal,player.y+eyeLift+toyRise+jumpY+Math.sin(panPitch),player.z-Math.cos(panYaw)*horizontal);
         }
         chaseTime=(chaseTime+dt)%1.55;
         for(const [mat,phase] of bulbs) {

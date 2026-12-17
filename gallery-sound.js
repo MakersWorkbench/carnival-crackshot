@@ -125,12 +125,13 @@ export function gallerySound() {
 
     // ---- Midway music -----------------------------------------------------------------
     // One feed for every pole speaker: the tracks play one after another in a shuffled order,
-    // overlapping the end of one with the start of the next for a short crossfade. There are
-    // too many tracks to keep them all decoded, so only the playing one and the next one in
-    // the bag are held; the next is fetched while the current one plays.
-    const FADE = 1.2, KEEP = 3;
-    const buffers = {}, loading = {}, failed = new Set();
-    let tracksLoading = false, listener = null, appliedLevel = -1, bag = [], lastId = null, nextAt = 0, playTimer = null, queuing = false;
+    // the end of one overlapping the start of the next for a short crossfade. Each track streams
+    // from an <audio> element into the speaker bus, so no track is ever decoded whole (a whole
+    // decode froze the game for a few frames and left megabytes to collect). Two decks take
+    // turns: one plays while the other buffers the track after it.
+    const FADE = 1.2;
+    const failed = new Set(), decks = [];
+    let musicStarted = false, listener = null, appliedLevel = -1, bag = [], lastId = null, playTimer = null, live = null;
     function buildMusicBus() {
         musicLevel = context.createGain();
         musicLevel.gain.value = 0;
@@ -146,19 +147,6 @@ export function gallerySound() {
         appliedLevel = level;
         speakerBus.gain.setTargetAtTime(level, context.currentTime, .12);
     }
-    function loadTrack(id) {
-        if (buffers[id]) return Promise.resolve(buffers[id]);
-        if (!loading[id]) loading[id] = (async () => {
-            try {
-                const response = await fetch(new URL(`music/${id}.ogg`, document.baseURI).href);
-                if (!response.ok) throw new Error(response.status);
-                buffers[id] = await context.decodeAudioData(await response.arrayBuffer());
-            } catch (error) { failed.add(id); console.warn(`Music track ${id} did not load`, error); }
-            delete loading[id];
-            return buffers[id] || null;
-        })();
-        return loading[id];
-    }
     function upNext() {
         const ids = TRACK_IDS.filter(id => !failed.has(id));
         if (!ids.length) return null;
@@ -166,42 +154,53 @@ export function gallerySound() {
         if (!bag.length) bag = shuffleBag(ids, lastId);
         return bag[0];
     }
-    async function playNext() {
-        let id = upNext(), buffer = null;
-        while (id && !(buffer = await loadTrack(id))) id = upNext();
-        if (!buffer || !context || context.state === "closed") return;
-        bag.shift();
-        lastId = id;
-        const keep = new Set([id, upNext()]);
-        for (const old of Object.keys(buffers)) if (!keep.has(old) && Object.keys(buffers).length > KEEP) delete buffers[old];
-        const following = upNext();
-        if (following) loadTrack(following);
-        const start = Math.max(nextAt, context.currentTime + .05);
-        const source = context.createBufferSource(), gain = context.createGain();
-        source.buffer = buffer;
-        gain.gain.setValueAtTime(.0001, start);
-        gain.gain.linearRampToValueAtTime(1, start + FADE);
-        gain.gain.setValueAtTime(1, start + buffer.duration - FADE);
-        gain.gain.linearRampToValueAtTime(.0001, start + buffer.duration);
-        source.connect(gain); gain.connect(speakerBus);
-        source.onended = () => { source.disconnect(); gain.disconnect(); };
-        source.start(start);
-        nextAt = start + buffer.duration - FADE;
+    function makeDeck() {
+        const el = new Audio();
+        el.preload = "auto";
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        context.createMediaElementSource(el).connect(gain);
+        gain.connect(speakerBus);
+        const deck = { el, gain, id: null };
+        // A track that will not load is dropped from the shuffle and the deck cues another.
+        el.addEventListener("error", () => {
+            if (!deck.id) return;
+            failed.add(deck.id); console.warn(`Music track ${deck.id} did not load`);
+            deck.id = null; cue(deck);
+            if (live === deck) start(deck);
+        });
+        el.addEventListener("ended", () => { if (live === deck) crossfade(); });
+        return deck;
+    }
+    // Load the next track of the shuffle into an idle deck so it is buffered before its turn.
+    function cue(deck) {
+        const id = upNext();
+        deck.id = id;
+        if (!id) return;
+        bag.shift(); lastId = id;
+        deck.el.src = new URL(`music/${id}.ogg`, document.baseURI).href;
+        deck.el.load();
+    }
+    function start(deck) {
+        live = deck;
+        if (!deck.id) return;
+        const t = context.currentTime, g = deck.gain.gain;
+        g.cancelScheduledValues(t); g.setValueAtTime(.0001, t); g.linearRampToValueAtTime(1, t + FADE);
+        deck.el.currentTime = 0;
+        if (musicOn) deck.el.play().catch(() => {});
+    }
+    function crossfade() {
+        const old = live, next = decks.find(d => d !== old);
+        if (!next.id) cue(next);
+        start(next);
+        const t = context.currentTime, g = old.gain.gain;
+        g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.0001, t + FADE);
+        setTimeout(() => { if (live !== old) { old.el.pause(); cue(old); } }, FADE * 1000 + 150);
     }
     function pump() {
-        if (!context || context.state === "closed" || queuing) return;
-        if (context.currentTime > nextAt - 2) {
-            queuing = true;
-            playNext().finally(() => { queuing = false; });
-        }
-    }
-    async function loadTracks() {
-        await loadTrack(upNext());
-        if (!context || context.state === "closed") return;
-        nextAt = context.currentTime + .1;
-        playTimer = setInterval(pump, 500);
-        pump();
-        applyMix();
+        if (!live || !context || context.state === "closed") return;
+        const el = live.el;
+        if (!el.paused && Number.isFinite(el.duration) && el.duration - el.currentTime < FADE + .2) crossfade();
     }
     let duck = 1;
     function applyLevel(seconds = .6) {
@@ -212,14 +211,26 @@ export function gallerySound() {
     }
     function startMusic() {
         if (!context) return;
-        if (!tracksLoading) { tracksLoading = true; loadTracks(); }
+        if (!musicStarted) {
+            musicStarted = true;
+            decks.push(makeDeck(), makeDeck());
+            cue(decks[0]); cue(decks[1]);
+            start(decks[0]);
+            // This runs inside the player's click, so play the second deck once, silently, too:
+            // phone browsers then let it start later on its own for the crossfade.
+            const b = decks[1].el;
+            b.play().then(() => { if (live !== decks[1]) b.pause(); }).catch(() => {});
+            playTimer = setInterval(pump, 250);
+            applyMix();
+        } else if (live?.id && live.el.paused) live.el.play().catch(() => {});
         applyLevel(1.5);
     }
     function setMusicOn(enabled) {
         if (musicOn === enabled) return musicOn;
         musicOn = enabled;
         try { localStorage.setItem(musicKey, String(musicOn)); } catch { /* storage may be blocked */ }
-        if (musicOn) unlock(); else applyLevel(.3);
+        // Muted music stops streaming once it has faded out; turning it back on resumes the track.
+        if (musicOn) unlock(); else { applyLevel(.3); setTimeout(() => { if (!musicOn) for (const d of decks) d.el.pause(); }, 500); }
         return musicOn;
     }
     // Splash & Dash: a continuous water stream while spraying, and a steady soft whistle
@@ -309,6 +320,6 @@ export function gallerySound() {
             if (listener && listener.x === x && listener.z === z) return;
             listener = {x, z}; applyMix(); ambience?.listen(x,z);
         },
-        destroy(){ ambience?.destroy(); clearInterval(playTimer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
+        destroy(){ ambience?.destroy(); clearInterval(playTimer); for(const d of decks){d.id=null;d.el.pause();d.el.removeAttribute("src");} if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
     };
 }

@@ -237,9 +237,16 @@ export function dressBooth(app, root, spec, fetchModel) {
         const [title] = POSTERS[p.id], w = p.w ?? .52, h = p.h ?? .7;
         const tex = canvas("Poster " + title, 512, Math.round(512 * h / w), (c, cw, ch) => drawPoster(p.id, c, cw, ch));
         const m = mat("poster " + title, "#ffffff", { map: tex, gloss: .45, lit: .6 });
+        // A picture frame of four bars with the print set 12 mm into it: no board directly behind the print,
+        // so the nearest parallel surface is the wall 2 cm back. A print 3 mm proud of a solid board z-fought
+        // from mid-distance (the depth buffer cannot split 3 mm at 15-25 m with a 2.5 cm near plane).
         kit.place(p.pos, p.yaw, 1, () => {
-            kit.add(frame, "box", [0, 0, .012], [w + .08, h + .08, .024]);
-            kit.quad(m, [[-w/2, -h/2, .027], [w/2, -h/2, .027], [w/2, h/2, .027], [-w/2, h/2, .027]]);
+            for (const s of [-1, 1]) {
+                kit.add(frame, "box", [0, s * (h/2 + .02), .012], [w + .08, .04, .024]);
+                kit.add(frame, "box", [s * (w/2 + .02), 0, .012], [.04, h, .024]);
+            }
+            const x = w/2 + .005, y = h/2 + .005;
+            kit.quad(m, [[-x, -y, .012], [x, -y, .012], [x, y, .012], [-x, y, .012]]);
         });
     }
 

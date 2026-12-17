@@ -298,8 +298,12 @@ export function mountDetails(app,world,group,solid,finish){
             const frame=group(shop,"Visiting game");
             frame.setLocalPosition(side*(i===12?9.54:i===7||i===8?4.54:4.61),i===5?2.16:2.32,side<0?1.43:-.84);
             frame.setLocalEulerAngles(0,-90*side,0);
-            solid(frame,"Frame","box",oak,[0,0,0],[1.06,1.55,.065]);
-            solid(frame,"Broadside print","plane",paper,[0,0,.039],[.98,1,1.47]).setLocalEulerAngles(90,0,0);
+            // Four frame bars with the print set 12 mm into them: nothing directly behind the print to z-fight with.
+            for(const s of [-1,1]){
+                solid(frame,"Frame","box",oak,[0,s*.755,0],[1.06,.04,.065]);
+                solid(frame,"Frame","box",oak,[s*.51,0,0],[.04,1.47,.065]);
+            }
+            solid(frame,"Broadside print","plane",paper,[0,0,.02],[.99,1,1.48]).setLocalEulerAngles(90,0,0);
         }
     }
     return ()=>{root.destroy();resources.forEach(r=>r.destroy());};

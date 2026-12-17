@@ -338,8 +338,11 @@ export function dressPub(app, root, { flight, fetchModel }) {
         const art = canvas(name, 512, Math.round(512 * h / w), draw);
         const m = mat(name, "#ffffff", { map: art.tex, gloss: .5 });
         kit.place(pos, yaw, 1, () => {
-            kit.add(gilt ? C.brass : C.oak, "box", [0, 0, -.012], [w + .09, h + .09, .03]);
-            kit.quad(m, [[-w/2, -h/2, .006], [w/2, -h/2, .006], [w/2, h/2, .006], [-w/2, h/2, .006]]);
+            // Four frame bars with the print set into them, nothing directly behind it (a print 3 mm proud
+            // of a solid board z-fought from mid-distance).
+            const f = gilt ? C.brass : C.oak, x = w/2 + .005, y = h/2 + .005;
+            for (const s of [-1, 1]) { kit.add(f, "box", [0, s*(h/2 + .0225), -.012], [w + .09, .045, .03]); kit.add(f, "box", [s*(w/2 + .0225), 0, -.012], [.045, h, .03]); }
+            kit.quad(m, [[-x, -y, -.009], [x, -y, -.009], [x, y, -.009], [-x, y, -.009]]);
         });
     }
     function poster(title, tag, bg, fg, motif) {

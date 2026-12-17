@@ -21,7 +21,7 @@ import {
 } from "playcanvas";
 import {
     PRIZES, RULES, SPEC, collectTickets, createMachine, dropToken, gateAt, insertTicket, loadMachine, pusherAt,
-    refillStacks, returnRate, runMachine, saveMachine, blockersUp
+    refillStacks, refillGold, returnRate, runMachine, saveMachine, blockersUp
 } from "./coin-pusher-sim.mjs";
 import { inks, marquee, midwayPrint, payPanel, sidePrint } from "./pusher-trim.js";
 import primedBoards from "./coin-pusher-primed.json";
@@ -1000,7 +1000,8 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
     let viewSt = null;
     const worldOf = (st, x, y, z, outV) => st.root.getWorldTransform().transformPoint(tmp.set(x, y, z), outV);
     // The attendant restocks a board once nobody is watching: after the player leaves it (or loads the page),
-    // the first frame it is out of sight, a board down to fewer than 3 prize stacks is built back up to 5.
+    // the first frame it is out of sight, a board down to fewer than 3 prize stacks is built back up to 5,
+    // and one down to fewer than 4 gold coins has plain coins on the pile turned gold until it has 4.
     const toBoard = new Vec3();
     function restock(camera) {
         const cam = camera.getPosition(), fwd = camera.forward;
@@ -1010,7 +1011,8 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
             const dist = toBoard.length();
             if (dist < DETAIL_RANGE && toBoard.dot(fwd) > .25 * dist) continue;     // still in view
             st.restock = false;
-            if (refillStacks(st.m.board)) { st.stale = true; st.dirty = true; }
+            const built = refillStacks(st.m.board), gilded = refillGold(st.m.board);
+            if (built || gilded) { st.stale = true; st.dirty = true; }
         }
     }
     function view(camera) {

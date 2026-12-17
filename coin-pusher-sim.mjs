@@ -453,11 +453,40 @@ export function refillStacks(board, { min = 3, max = 5, random = Math.random } =
     return built;
 }
 
+// Where the attendant sets gold coins on a fresh board: spread over the pile, clear of the side slots.
+const GOLD_SPOTS = [[-.14,.13],[.13,.25],[.01,.18],[-.11,.26],[.15,.15],[-.03,.30]];
+
+/**
+ * The attendant's gold restock, run with refillStacks when the player has left the board and looked away (and on
+ * a fresh board, where settling can push the dropped gold coins off the edge): plain uncovered coins on the pile
+ * are turned gold, nearest each spot first, until `min` gold coins are in play. Moves no coin and uses no
+ * randomness. Returns how many it set.
+ */
+export function refillGold(board, { min = 4 } = {}) {
+    const {t, r} = board.spec, live = liveTokens(board);
+    const gold = live.filter(k => k.gold);
+    const near = (a, b) => Math.hypot(a.x - b.x, a.d - b.d);
+    const covered = k => live.some(b => b !== k && b.y > k.y + t * .5 && near(k, b) < 2 * r);
+    let set = 0;
+    for (const [x, d] of GOLD_SPOTS) {
+        if (gold.length >= min) break;
+        const spot = { x, d };
+        if (gold.some(g => near(g, spot) < 5 * r)) continue;
+        const k = live.filter(k => !k.gold && !k.prize && !k.star && !k.half && near(k, spot) < .06 && !covered(k))
+            .sort((a, b) => near(a, spot) - near(b, spot))[0];
+        if (!k) continue;
+        k.gold = true;
+        gold.push(k); set++;
+    }
+    return set;
+}
+
 /** A machine with a primed board: settled here from seed, or taken from `primed` (a saveBoard() of one). */
 export function createMachine({ spec = SPEC, rules = RULES, seed = 7, random = Math.random, primed = null } = {}) {
     const board = createBoard(spec);
     if (!primed || !loadBoard(board, primed)) prime(board, { seed });
     dressPile(board);
+    refillGold(board);
     stackPrizes(board);
     return { board, rules, random, wallWindow: board.time, wallNext: board.time + random() * 60, acc: 0, tokens: 0, pips: 0, tickets: 0,
         ticketsIn: 0, ticketsOut: 0, played: 0, spins: 0, jackpots: 0,

@@ -63,7 +63,7 @@ button:focus-visible{outline:3px solid white}
 #power .rest{position:absolute;top:0;bottom:0;right:0;background:#1d1210d9}
 #power .sweet{position:absolute;top:-2px;bottom:-2px;left:78%;width:3px;margin-left:-1.5px;background:#fff;box-shadow:0 0 4px #fff}
 /* How-to-play card: a lit marquee frame around a circus playbill. */
-#card{position:absolute;inset:0;z-index:11;display:grid;place-items:center;pointer-events:auto;background:radial-gradient(ellipse at center,#1a0c0a66 0,#0b0504c4 75%);animation:fade .25s ease-out}
+#card{position:absolute;inset:0;z-index:11;display:grid;place-items:center;align-content:center;pointer-events:auto;background:radial-gradient(ellipse at center,#1a0c0a66 0,#0b0504c4 75%);animation:fade .25s ease-out}
 .marquee{position:relative;width:min(560px,92vw);padding:20px;border-radius:22px;
   background:linear-gradient(#8e2a22,#5b1714);
   box-shadow:0 0 0 3px #d9a64e,0 0 0 7px #3b1310,0 0 0 9px #d9a64e,0 18px 50px #000c,0 0 70px #ff9b3a55}
@@ -193,6 +193,25 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
   background:linear-gradient(90deg,#e0533b,#c0402d var(--load,0%),#4a1d17 var(--load,0%)),#4a1d17;color:#ffeccb}
 #loader.carded .loader-sign,#loader.carded .loader-plaque{visibility:hidden}
 .fine{margin:10px 0 0;font:italic 12px Georgia,serif;color:#7a5a44}
+/* Welcome card only: who made it, with links to the channel and the site, and the dev note under the card. */
+/* One framed panel: the logo on the left, the three links stacked to the same width on the right. */
+#card-credits{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:20px;margin:14px 0 0;padding:12px 18px;border-radius:10px;
+  background:#efdcb466;box-shadow:inset 0 0 0 1px #c9a465,inset 0 0 0 4px #fbf1da,inset 0 0 0 5px #c9a46588}
+.made-by{display:flex;flex-direction:column;align-items:center;gap:5px;margin:0}
+.made-by span{font:700 10px Georgia,serif;letter-spacing:.28em;text-transform:uppercase;color:#8a5a3c}
+.made-by img{display:block;width:190px;height:auto}
+.credit-links{display:grid;gap:7px}
+.ticket{display:block;padding:6px 12px;border-radius:6px;text-align:center;font:700 13px/1.25 Georgia,serif;letter-spacing:.02em;text-decoration:none;white-space:nowrap;
+  color:#8e2a22;background:linear-gradient(#fff7e2,#f0dcae);box-shadow:0 2px 0 #9c7a45,0 0 0 1px #c9a465}
+.ticket.primary{color:#fff7e0;background:linear-gradient(#d84a35,#9e2a1f);text-shadow:0 1px 0 #4a120c;box-shadow:0 2px 0 #4a120c,0 0 0 1px #b8893e}
+.ticket:hover,.ticket:focus-visible{filter:brightness(1.08);outline:none}
+.ticket:focus-visible{box-shadow:0 2px 0 #4a120c,0 0 0 2px #b8893e,0 0 0 4px #ffe29a}
+.ticket:active{transform:translateY(1px);box-shadow:0 1px 0 #4a120c,0 0 0 1px #b8893e}
+@media (max-width:520px){#card-credits{grid-template-columns:1fr;justify-items:center}.credit-links{width:100%}}
+#card-dev{margin:16px auto 0;max-width:min(620px,92vw);text-align:center;font:italic 16px/1.5 Georgia,serif;color:#ffe7c4;
+  text-shadow:0 1px 2px #1a0806,0 0 10px #000}
+#card-dev a{color:#f6cc5c;font-weight:700;text-decoration:none;border-bottom:1px solid #f6cc5c88}
+#card-dev a:hover{color:#ffe29a}
 /* Walk-up prompt: a ticket that pops up over the booth you are standing at. */
 #walkup{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);text-align:center;padding:10px 26px 12px;border-radius:10px;
   background:linear-gradient(#8e2a22,#5b1714);color:#fff3d6;box-shadow:0 0 0 2px #d9a64e,0 0 0 5px #3b1310,0 0 0 7px #d9a64e,0 10px 28px #000a,0 0 40px #ff9b3a55;
@@ -251,7 +270,16 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
     </div>
     <div id="card-actions"><button id="card-ok">OK · Let's play!</button><button id="card-close" hidden>Close</button></div>
     <p class="fine" id="card-fine"></p>
+    <div id="card-credits" hidden>
+      <div class="made-by"><span>Made by</span><img id="made-by-logo" alt="The Makers Workbench" width="190" height="55"></div>
+      <div class="credit-links">
+        <a class="ticket primary" href="https://www.youtube.com/@Themakersworkbench?sub_confirmation=1" target="_blank" rel="noopener">Subscribe on YouTube</a>
+        <a class="ticket" href="https://www.youtube.com/@Themakersworkbench" target="_blank" rel="noopener">▶ Visit my YouTube</a>
+        <a class="ticket" href="https://themakersworkbench.com" target="_blank" rel="noopener">TheMakersWorkbench.com</a>
+      </div>
+    </div>
   </div></div>
+  <p id="card-dev" hidden>This Game Was Developed Agentically with Astra 6.2, Astra 6.3 and Opus 5.5<br>Live On Stream at <a href="https://www.youtube.com/@Themakersworkbench" target="_blank" rel="noopener">https://www.YouTube.com/@Themakersworkbench</a></p>
 </div>
 <div id="loader" role="status" aria-live="polite">
   <div class="loader-sign">

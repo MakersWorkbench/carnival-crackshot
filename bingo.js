@@ -170,8 +170,9 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         const m=finish("Bingo marquee "+name,"#fff6de");m.emissive.fromString("#ffd88e");m.emissiveIntensity=ei;m.gloss=.6;m.update();res.push(m);return m;
     }
     const collar=mat("#8c6a40",.15),letterLamp=bulb("letter lamps",2.6),chase=[0,1,2].map(i=>bulb("chase lamps "+i,2));
-    // Sign units (the plaque art is 1024 by 256 over 9.6 by 2.4 m) to booth space; the art's left is the booth's +x.
-    const sign=(u,v)=>[(.5-u/1024)*9.6,5.28+(.5-v/256)*2.4];
+    // Sign units (the plaque art is 1024 by 256 over 9.6 by 2.4 m) to booth space. The panel faces the player
+    // (booth +z), so the art's left is the booth's -x: art u runs with booth +x.
+    const sign=(u,v)=>[(u/1024-.5)*9.6,5.28+(.5-v/256)*2.4];
     outlinePoints(21).forEach(([u,v],i)=>{
         const [X,Y]=sign(u,v);
         cyl(collar,X,Y,4.012,.12,.014,.12).setLocalEulerAngles(90,0,0);
@@ -196,7 +197,7 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         for(let z=4.011;z<4+depth-.005;z+=.011)panel(gilt,cx,cy,z,cw*s,ch*s);
         panel(face.m,cx,cy,4+depth,cw*s,ch*s);
         for(const [px,py] of lampSpots(alpha,cw,ch,s,lampR,spacing)){
-            const X=cx+(cw/2-px)*s,Y=cy+(ch/2-py)*s;
+            const X=cx+(px-cw/2)*s,Y=cy+(ch/2-py)*s;
             cyl(collar,X,Y,4+depth+.006,lampR*3,.008,lampR*3).setLocalEulerAngles(90,0,0);
             orb(letterLamp,X,Y,4+depth+lampR*.7,lampR*2.3,lampR*2.3,lampR*1.9);
         }
@@ -302,8 +303,9 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
     for(const [side,z,id] of [[1,-1.45,"broadside"],[1,.2,"soccer"],[-1,-1.45,"axe"],[-1,.2,"duck"]]){
         const w=.62,h=.84,g=group(fixed,"Poster "+id);
         g.setLocalPosition(side*4.655,1.72,z);g.setLocalEulerAngles(0,-90*side,0);
-        part(g,"box",frameWood,0,0,0,w+.08,h+.08,.024);
-        part(g,"plane",print(512,Math.round(512*h/w),c=>drawPoster(id,c,512,Math.round(512*h/w))).m,0,0,.016,w,1,h).setLocalEulerAngles(90,0,0);
+        // Four frame bars with the print set into them: nothing directly behind the print to z-fight with.
+        for(const s of [-1,1]){part(g,"box",frameWood,0,s*(h/2+.02),0,w+.08,.04,.024);part(g,"box",frameWood,s*(w/2+.02),0,0,.04,h,.024);}
+        part(g,"plane",print(512,Math.round(512*h/w),c=>drawPoster(id,c,512,Math.round(512*h/w))).m,0,0,0,w+.01,1,h+.01).setLocalEulerAngles(90,0,0);
     }
     for(const side of [-1,1]){
         const [a,b]=side>0?[3.22,4.62]:[-4.62,-3.22];
