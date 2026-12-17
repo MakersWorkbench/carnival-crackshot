@@ -270,10 +270,6 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
             }
             if(!remaining&&shots.every(s=>s.kept||s.rested)){
                 state="results";
-                const prize=ringPrize(id,score,hits);
-                if(prize&&prize.tickets>=10){sfx("winBig",{delay:.5});sfx("ticketPrint",{delay:1.3});sfx("plush",{delay:2});}
-                else if(prize){sfx("winSmall",{delay:.5});sfx("ticketPrint",{delay:1.2});sfx("plush",{delay:1.9});}
-                else sfx("lose",{delay:.5});
             }
         },
         get state(){return state;},get charging(){return charge;},get power(){return power;},

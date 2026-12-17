@@ -251,7 +251,7 @@ export function mountSkiSlopes(app, world, group, solid, finish, fetchModel, aud
                 timer -= dt;
                 if (timer <= 0) {
                     if (!shot.points) { phase = "ready"; shot = null; aimU = hand.u; }
-                    else if (rolled >= BALLS) { state = "results"; phase = "done"; audio.sfx(sportsPrize("ski", score) ? "winSmall" : "lose"); }
+                    else if (rolled >= BALLS) { state = "results"; phase = "done"; }
                     else nextBall();
                 }
             }

@@ -224,6 +224,10 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     }
     function tick(dt){
         clock+=dt;
+        if(camp && state==="playing"){
+            const phase=clock*2.75+lane*1.7;
+            if(Math.cos(phase)*Math.cos(phase-dt*2.75)<=0)audio.sfx("railStop",{vel:.6});
+        }
         goals.forEach((g,i)=>g.setLocalPosition(offsets[i]+.51*Math.sin(clock*2.75+i*1.7),1.92,-6.56));
         const f=flight;
         if(f)f.age+=dt;

@@ -123,7 +123,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
     }
     const timeLeft=()=>Math.max(0,(deadline-performance.now())/1000);
     const tickets=()=>ticketsFor(id,score);
-    function finishGrid(){if(!timeLeft())audio.sfx("buzzer");state="results";charging=false;power=0;audio.sfx(tickets()?"winSmall":"lose");}
+    function finishGrid(){if(!timeLeft())audio.sfx("buzzer");state="results";charging=false;power=0;}
     const values=[];
     const flightColor=color("Dart flights",grid?"#de8c4a":"#ffbd38");
     const pins=Array.from({length:dartLimit},(_,i)=>{
@@ -230,7 +230,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
                 carriers[lane].setLocalPosition(stations[lane],0,boardZ+offset);
                 for(const pin of pins)if(pin.enabled){const p=pin.getLocalPosition();pin.setLocalPosition(p.x,p.y,boardZ+.13+offset);}
                 if(returnTime>=5){
-                    if(round===roundCount){state="results";audio.sfx(tickets()?"winSmall":"lose");}
+                    if(round===roundCount){state="results";}
                     else{
                         round++;boardZ=firstZ-distanceStep*(round-1);look.z=STADIUM.z+boardZ+.026;
                         pins.forEach(pin=>pin.enabled=false);values.length=0;message="";returnTime=0;

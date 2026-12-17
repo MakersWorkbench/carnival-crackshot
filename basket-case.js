@@ -44,7 +44,7 @@ export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
     const RELOAD=.85, MIN_WINDUP=.18, MAX_IN_FLIGHT=2;
     let state="idle",remaining=60,charging=false,power=0,windup=0,reload=0,kept=0,thrown=0,streak=0,run=0,rimOuts=0,awardAge=0;
     const prizeKey=()=>{const p=basketPrize(kept);return p?["corn","sheep","chick"][BASKET_PRIZES.indexOf(p)]:null;};
-    function showAward(key){for(const [k,e] of Object.entries(awards))e.enabled=k===key;awardAge=0;if(key)sfx("plush",{delay:.5});}
+    function showAward(key){for(const [k,e] of Object.entries(awards))e.enabled=k===key;awardAge=0;}
     function clearBall(b){b.entity.destroy();physics.remove(b);}
     function leave(){lastSecond=-1;buzzed=false;for(const b of [...physics.balls])clearBall(b);state="idle";charging=false;power=0;windup=0;reload=0;clock.show(60);showAward(null);}
     const inFlight=()=>physics.balls.filter(b=>!b.outcome).length;
@@ -83,9 +83,6 @@ export function mountBasket(app,world,group,solid,finish,fetchModel,audio){
             }
             if(!remaining&&physics.balls.every(b=>b.outcome)){
                 state="results";showAward(prizeKey());
-                if(kept>=6){sfx("winBig",{delay:.4});sfx("ticketPrint",{delay:1.2});}
-                else if(kept>=3){sfx("winSmall",{delay:.4});sfx("ticketPrint",{delay:1.1});}
-                else sfx("lose",{delay:.4});
             }
         },
         get charging(){return charging;},get power(){return power;},get state(){return state;},

@@ -172,7 +172,7 @@ export function mountDerby(app,world,group,solid,fetchModel=url=>Promise.resolve
             lanes.forEach((lane,i)=>{lane.distance=Math.min(1,lane.distance+speeds[i]*duration);
                 lane.racer.setLocalPosition(-3.9+7.4*lane.distance,4.05-i*.42,-4.11);
                 if(lane.distance-stepAt[i]>=.03){stepAt[i]=lane.distance;sfx("lobsterClatter",{vel:i===playerLane?.9:.4,pitch:1+i*.04,force:true});}});
-            if(winner>=0){state="results";if(!finished){finished=true;sfx("finishBell");sfx(winner===playerLane?"winSmall":"lose",{delay:.7});}if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
+            if(winner>=0){state="results";if(!finished){finished=true;sfx("finishBell");}if(winner===playerLane){prizes++;prize.setLocalPosition(laneX(playerLane),1.29,1.98);prize.enabled=true;}stop();}
         },
         destroy(){destroyed=true;stop();asset.off();app.assets.remove(asset);asset.unload();lanes.forEach(lane=>lane.water.destroy());}
     };

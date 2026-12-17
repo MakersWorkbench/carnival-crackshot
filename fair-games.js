@@ -179,7 +179,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
             if(kind==="centre"||kind==="break"){p.plate.enabled=false;p.spin=null;burst={x:p.px,y:p.y,z:p.z,t:0};score+=pts;hits++;}
             else if(kind==="spin")p.spin={t:0,dir:f.dx<p.px?-1:1};
             feedback=kind==="cup"?"Secret coffee bonus! +"+pts:kind==="centre"?"Dead centre! +"+pts:kind==="break"?"Smashed! +"+pts:kind==="spin"?(f.power<=MEDIUM?"Too soft · plate spun":"Glancing hit · plate spun"):"Miss";
-            audio.sfx(pts?"plateBreak":kind==="spin"?"chinaSpin":"ballFloor");ball.enabled=false;flight=null;if(thrown===THROWS)state="results";
+            audio.sfx(pts?"plateBreak":kind==="spin"?"chinaSpin":"ballFloor",{cup:kind==="cup"});ball.enabled=false;flight=null;if(thrown===THROWS)state="results";
         },
         get hud(){return score+(score===1?" point · ":" points · ")+(THROWS-thrown)+(thrown===THROWS-1?" ball left":" balls left")+(feedback?" · "+feedback:"");},
         get result(){const a=awardFor("dinedash",{score,stats:{}});return score+(score===1?" point · ":" points · ")+(a?a.name+" · "+a.tickets+" tickets":"No prize");},

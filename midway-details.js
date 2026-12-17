@@ -1,6 +1,9 @@
 import {Texture,Color} from "playcanvas";
 import {brushes} from "./shop-paint.js";
 import {FROG_X,PUB_X} from "./football-pass.mjs";
+import {badge as walkupBadge} from "./walkup-art.js";
+import {entrances} from "./walkup-layout.mjs";
+import {MIDWAY_TWO_SPEAKERS} from "./midway-music.mjs";
 
 // The same painted badge identifies the shop from the avenue, on the A-board and on other booths' posters.
 const games=[
@@ -18,9 +21,89 @@ const games=[
     ["LUCKY DUCKS",32.2,"#146056","FLYNN FARMS POND"],
     ["ON POINT",16.75,"#742137","TUCK’S TARGET RANGE"]
 ];
+// Original Blender easels, in world coordinates after the north row moved.
+const easels=[
+    ["critter",-45.2,5.3,-23,"CRITTER CRACK SHOT","HIT THE BULLSEYE"],
+    ["darts",-25.14,4.97,-22,"SKY POP","POP THE BALLOONS"],
+    ["derby",-20.86,4.97,22,"SPLASH & DASH","RACE THE LOBSTERS"],
+    ["mallard",-8.85,5.16,0,"MALLARD LAKE","SHOOT THE DUCKS"],
+    ["paper",3.04,4.97,-23,"PAPER PUNCH","SHOOT OUT THE STAR"],
+    ["beaver",-36.75,16.35,157,"BEAT-A-BEAVER","SWING THE MALLET"],
+    ["peg",-34.1,16.5,185,"PUT A RING ON IT","RING THE PEG"],
+    ["fish",-12.05,16.1,155,"SOMETHING’S FISHY","LAND IN A BOWL"],
+    ["hoops",-10.45,16.45,210,"HOOPIN’","SINK A BASKET"],
+    ["ski",9.85,16.45,150,"SKI SLOPES","ROLL FOR POINTS"],
+    ["basket",21.55,16.5,157,"BASKET CASE","TOSS A SOFTBALL"],
+    ["bottle",26.7,14.4,204,"BOTTLE WRANGLER","RING A BOTTLE"],
+    ["frogbog",FROG_X-4.02,43.21,18],
+    ["football",26.75,43.57,20]
+];
 const hasBoard=i=>i!==4&&i!==6;
 const boardX=i=>games[i][1]+(i===12?8.95:i>=7?4.02:-4.02);
 export const signs=games.flatMap((_,i)=>hasBoard(i)?[[boardX(i),i>=7?56.72:43.32,.57]]:[]);
+signs.push(...MIDWAY_TWO_SPEAKERS.map(({x,z})=>[x,z,.4]));
+signs.push(...easels.map(([,x,z])=>[x,z,.62]));
+
+// Some Blender exports batch the relief lettering and props into the same
+// draw as the whole booth. Remove only triangles inside the old easel before
+// the new frames are batched. Shared game pieces and floor panels stay intact.
+export function retireEasels(world){
+    // Only edit the original static exports. Never touch a shared gameplay mesh.
+    const batch=/^(Basket Case|Beaver|bottle rings|Critter|Fishy|Frog Bog|Hoopin|Lobster Derby|Paper Punch|peg rings|Ski Slopes|Too Tired) static /;
+    const seen=new Set();
+    for(const render of world.findComponents("render")){
+        if(!render.enabled || !render.entity.enabled)continue;
+        const {name,parent}=render.entity;
+        if(!batch.test(name) && name!=="Gallery and boardwalk surfaces" && parent?.name!=="Board bottle glass")continue;
+        for(const mi of render.meshInstances){
+            const mesh=mi.mesh, p=mesh?.primitive[0];
+            if(!p?.indexed||mi.instancingData||seen.has(mesh)||!mesh.vertexBuffer?.storage?.byteLength)continue;
+            const {center:c,halfExtents:h}=mi.aabb;
+            if(c.y-h.y>1.72||c.y+h.y<.05)continue;
+            const near=easels.filter(([,x,z])=>Math.abs(x-c.x)<h.x+.7&&Math.abs(z-c.z)<h.z+.7);
+            if(!near.length)continue;
+            if(near.some(([,x,z])=>Math.hypot(Math.abs(x-c.x)+h.x,Math.abs(z-c.z)+h.z)<.72&&c.y+h.y<1.72)){
+                mi.visible=false;
+                continue;
+            }
+            if(mesh.vertexBuffer.numVertices<6)continue;
+            const positions=new Float32Array(mesh.vertexBuffer.numVertices*3);
+            mesh.getPositions(positions);
+            const m=mi.node.getWorldTransform().data;
+            const inside=new Uint8Array(mesh.vertexBuffer.numVertices);
+            let any=false;
+            for(let i=0;i<positions.length;i+=3){
+                const a=positions[i],b=positions[i+1],d=positions[i+2];
+                const y=m[1]*a+m[5]*b+m[9]*d+m[13];
+                if(y<-.025||y>1.72)continue;
+                const x=m[0]*a+m[4]*b+m[8]*d+m[12],z=m[2]*a+m[6]*b+m[10]*d+m[14];
+                for(const [,bx,bz] of near){
+                    if((x-bx)**2+(z-bz)**2<.72**2){
+                        inside[i/3]=y>.04?2:1;
+                        any=true;
+                        break;
+                    }
+                }
+            }
+            if(!any)continue;
+            const indices=new Uint32Array(mesh.indexBuffer[0].numIndices);
+            mesh.getIndices(indices);
+            const base=p.baseVertex||0;
+            let write=p.base;
+            for(let i=p.base;i<p.base+p.count;i+=3){
+                const a=inside[indices[i]+base],b=inside[indices[i+1]+base],d=inside[indices[i+2]+base];
+                if(a&&b&&d&&a+b+d>3)continue;
+                indices[write++]=indices[i];
+                indices[write++]=indices[i+1];
+                indices[write++]=indices[i+2];
+            }
+            if(write===p.base+p.count)continue;
+            p.count=write-p.base;
+            mesh.indexBuffer[0].writeData(indices,indices.length);
+            seen.add(mesh);
+        }
+    }
+}
 
 function badge(c,i){
     const {patch,oval}=brushes(c,43);
@@ -108,8 +191,8 @@ function badge(c,i){
     c.restore();
 }
 
-function print(c,i,board){
-    const [title,,color,call]=games[i],{wear,patch}=brushes(c,52+i);
+function print(c,i,board,custom){
+    const [title,,color,call]=custom??games[i],{wear,patch}=brushes(c,52+i);
     c.fillStyle="#ffdf96";c.fillRect(0,0,512,768);
     c.fillStyle=color;c.fillRect(14,14,484,740);
     for(let j=0;j<36;j++){
@@ -123,7 +206,15 @@ function print(c,i,board){
     }
     text(board?"★  STEP RIGHT UP  ★":"★  ALSO ON MIDWAY 2  ★",84,35);
     text(title,176,86,"#fff5d5");
-    c.save();c.translate(256,373);c.scale(.69,.69);badge(c,i);c.restore();
+    c.save();c.translate(256,373);c.scale(.69,.69);
+    if(custom){
+        for(const [r,fill] of [[248,"#191f27"],[233,"#ffbd42"],[213,"#191f27"],[197,color]]){
+            c.fillStyle=fill;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fill();
+        }
+        c.scale(1.9,1.9);
+        walkupBadge(custom[1],c,"#fff0bc",color);
+    }else badge(c,i);
+    c.restore();
     c.fillStyle="#f6cd76";c.fillRect(0,568,512,88);text(call,628,51,"#302423");
     text(board?"PLAY  •  WIN  •  COLLECT":"CARNIVAL CRACKSHOT",714,32);
     wear(512,768);
@@ -140,6 +231,42 @@ export function mountDetails(app,world,group,solid,finish){
         if(cutout){m.opacityMap=tex;m.opacityMapChannel="a";m.alphaTest=.48;}
         m.update();resources.push(m,tex);return m;
     }
+    function makeBoard(shop,x,z,yaw,art){
+        const board=group(shop,"A-frame");
+        board.setLocalPosition(x,0,z);
+        board.setLocalEulerAngles(0,yaw,0);
+        for(const s of [-1,1]){
+            const leaf=group(board,"Hinged frame");
+            leaf.setLocalPosition(0,.82,s*.166);leaf.setLocalEulerAngles(-s*11,0,0);
+            for(const side of [-1,1])solid(leaf,"Leg","box",oak,[side*.492,0,0],[.082,1.68,.085]);
+            solid(leaf,"Panel","box",oak,[0,.073,0],[.93,1.4,.068]);
+            solid(leaf,"Showcard","plane",art,[0,.073,s*.038],[.89,1,1.33]).setLocalEulerAngles(90,s>0?0:180,0);
+            for(const y of [-.62,.765])solid(leaf,"Trim","box",brass,[0,y,s*.043],[.96,.036,.029]);
+        }
+        solid(board,"Hinge","cylinder",brass,[0,1.635,0],[.087,1.12,.087]).setLocalEulerAngles(0,0,90);
+    }
+    for(const [id,x,z,yaw,title,call] of easels){
+        const i=id==="frogbog"?4:6;
+        const color=entrances[id]?.colors[0]??(id==="fish"?"#145372":"#982b21");
+        const custom=title?[title,id,color,call]:null;
+        const art=paint(id+" sandwich board",512,768,c=>print(c,i,true,custom),.61);
+        makeBoard(root,x,z,yaw,art);
+    }
+    for(const {x,z} of MIDWAY_TWO_SPEAKERS){
+        const pole=group(root,"Midway 2 broadcast pole");
+        pole.setLocalPosition(x,0,z);
+        solid(pole,"Standard","cylinder",oak,[0,2.35,0],[.11,4.7,.11]);
+        solid(pole,"Footing","cylinder",brass,[0,.21,0],[.29,.42,.29]);
+        solid(pole,"Finial","sphere",brass,[0,4.74,0],[.2,.24,.2]);
+        for(const side of [-1,1]){
+            const horn=group(pole,"Public address horn");
+            horn.setLocalPosition(0,4.23,0);
+            horn.setLocalEulerAngles(17,side*90,0);
+            solid(horn,"Bell","cone",brass,[0,0,.33],[.54,.64,.54]).setLocalEulerAngles(-90,0,0);
+            solid(horn,"Grille","cylinder",oak,[0,0,.656],[.47,.022,.47]).setLocalEulerAngles(90,0,0);
+            solid(horn,"Driver","sphere",brass,[0,0,.673],[.15,.15,.09]);
+        }
+    }
     for(const [i,[name,x]] of games.entries()){
         const far=i>=7,shop=group(root,name+" signs");
         shop.setLocalPosition(x,0,far?62.55:37.52);
@@ -154,18 +281,8 @@ export function mountDetails(app,world,group,solid,finish){
             wash.addComponent("light",{type:"omni",color:new Color(1,.79,.57),intensity:1.72,range:5.5});
         }
         if(hasBoard(i)){
-            const board=group(shop,"A-frame");
-            board.setLocalPosition(i===12?-8.95:-4.02,0,far?5.83:5.8);board.setLocalEulerAngles(0,18,0);
             const art=paint(name+" sandwich board",512,768,c=>print(c,i,true),.61);
-            for(const s of [-1,1]){
-                const leaf=group(board,"Hinged frame");
-                leaf.setLocalPosition(0,.82,s*.166);leaf.setLocalEulerAngles(-s*11,0,0);
-                for(const side of [-1,1])solid(leaf,"Leg","box",oak,[side*.492,0,0],[.082,1.68,.085]);
-                solid(leaf,"Panel","box",oak,[0,.073,0],[.93,1.4,.068]);
-                solid(leaf,"Showcard","plane",art,[0,.073,s*.038],[.89,1,1.33]).setLocalEulerAngles(90,s>0?0:180,0);
-                for(const y of [-.62,.765])solid(leaf,"Trim","box",brass,[0,y,s*.043],[.96,.036,.029]);
-            }
-            solid(board,"Hinge","cylinder",brass,[0,1.635,0],[.087,1.12,.087]).setLocalEulerAngles(0,0,90);
+            makeBoard(shop,i===12?-8.95:-4.02,far?5.83:5.8,18,art);
         }
         // Axe Marks and Soccer Punch (club.glb terrace trim, inner face 4.655) hang theirs 8 cm off the boards.
         // Broadside's side walls are lined with portholes that would cover the visiting-game prints.

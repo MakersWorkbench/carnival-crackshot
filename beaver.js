@@ -318,7 +318,6 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     // ---------------------------------------------------------------- round
     const prize = () => awardFor("beaver", { score: hits * 10, stats: {} })?.name || "";
     function result() {
-        const tickets = ticketsFor("beaver", hits * 10), p = prize();
         return hits + (hits === 1 ? " beaver bonked" : " beavers bonked") + " · " + tickets + " tickets" + (p ? " · " + p : "");
     }
     function finish(now) {
@@ -328,9 +327,6 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         for (const hole of holes) if (hole.phase === "rising") duck(hole, now);
         const tickets = ticketsFor("beaver", hits * 10);
         audio?.sfx("buzzer");
-        if (tickets >= 10) { audio?.sfx("winBig", {delay:.6}); audio?.sfx("ticketPrint", {delay:1.4}); audio?.sfx("plush", {delay:2.1}); }
-        else if (tickets) { audio?.sfx("winSmall", {delay:.6}); audio?.sfx("ticketPrint", {delay:1.3}); audio?.sfx("plush", {delay:2}); }
-        else audio?.sfx("lose", {delay:.6});
     }
 
     return {

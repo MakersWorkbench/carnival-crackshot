@@ -117,6 +117,7 @@ function rigDrums(ctx) {
         if (k < 0 || spun || !afford(k)) return null;
         const w = W[k];
         spun = true; w.omega = speed; w.plan = null; w.settle = 0; w.pulling = 1;
+        ctx.sound("spoolMotor", {delay:.12,pitch:0.88});
         ctx.sound("leverPull", {vel: .8}); ctx.sound("roundStart", {delay: .2, vel: .7});
         ped("SPINNING!", "DRUM " + (k + 1) + " · TOP PRIZE " + TOP[k], "spin");
         return {choice: k};
@@ -207,7 +208,7 @@ function rigDrums(ctx) {
         },
         result(out) { slot = out.slot; won = out.tickets; land(W[out.lane ?? k], slot); },
         done: () => k >= 0 && !!W[k].plan && W[k].plan.t >= W[k].plan.T && W[k].settle > .6,
-        celebrate(n) { show = {t: 0, n, count: 0}; const top = TOP[k] ?? 25; if (n >= top * .4) { topSpin = n >= top ? 900 : 540; ctx.sound(n >= top ? "winBig" : "winSmall", {delay: .1}); } },
+        celebrate(n) { show = {t: 0, n, count: 0}; const top = TOP[k] ?? 25; if (n >= top * .4) { topSpin = n >= top ? 900 : 540; } },
         leave() { spun = false; drag = null; for (const w of W) if (!w.plan) w.omega = 0; ped("INSERT " + STAKE, "TICKETS · PRESS PLAY", "idle"); },
         update(dt, time, active) {
             for (let i = 0; i < 4; i++) {

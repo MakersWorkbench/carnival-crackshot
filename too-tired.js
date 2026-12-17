@@ -122,6 +122,8 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
             const startTime=time;time+=dt;
             rigs.forEach((rig,i)=>{
                 const s=swing(time,i);
+                if(state==="playing" && i===lane && Math.cos(s.phase)*Math.cos(s.phase-dt*Math.sqrt(9.81/S.length))<=0)
+                    audio.sfx("ropeCreak",{vel:.86,pitch:.82});
                 rig.pivot.setLocalEulerAngles(0,0,s.angle*180/Math.PI);
                 rig.tire.setLocalEulerAngles(0,s.yaw*180/Math.PI,0);   // the twist about its own rope
             });
@@ -138,7 +140,7 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
                 }
                 if(!was&&b.outcome){
                     if(b.outcome==="pass"){hits++;message="Complete!";audio.sfx("scorePop");}
-                    else {message=b.outcome==="rim"?"Off the tire":"Incomplete";audio.sfx(b.outcome==="rim"?"ballBounce":"ballFloor",{vel:.4});}
+                    else {message=b.outcome==="rim"?"Off the tire":"Incomplete";audio.sfx(b.outcome==="rim"?"tireHit":"ballFloor",{vel:.4});}
                 }
                 b.entity.setLocalPosition(b.x,b.y,b.z);
                 b.entity.setLocalEulerAngles(-Math.atan2(b.vy,Math.hypot(b.vx,b.vz))*180/Math.PI,Math.atan2(b.vx,b.vz)*180/Math.PI,b.age*840);
@@ -146,8 +148,7 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
             }
             shots=shots.filter(b=>b.entity.enabled);
             if(!left&&shots.every(b=>b.outcome)){
-                state="results";audio.sfx(hits>=20?"winBig":hits>=17?"winSmall":"lose");
-                if(hits>=17)audio.sfx("ticketPrint",{delay:.6});
+                state="results";
             }
         },
         get state(){return state;},get charging(){return charging;},get power(){return power;},

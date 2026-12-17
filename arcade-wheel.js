@@ -110,6 +110,7 @@ function rigWheel(ctx) {
     function spin(speed) {
         if (k < 0 || spun) return null;
         spun = true; omega = speed; plan = null; settle = 0;
+        ctx.sound("spoolMotor", {delay:.12,pitch:0.65});
         ctx.sound("leverPull", {vel: .6}); ctx.sound("roundStart", {delay: .15});
         ped("GOOD LUCK!", NAMES[k].toUpperCase() + " PAYS " + PAYS[k], "spin");
         return {choice: k};

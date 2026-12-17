@@ -206,10 +206,15 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
             const h=c.test(q);if(!h)continue;
             const [nx,ny,nz]=h.n;
             if(!a.first){a.first={kind:c.kind,off:h.off??1,face:nz>.7};a.impact=a.t}
-            if(c.kind==="tank"&&ny>.7){a.sunk=STEP;a.splash=true;v.set(v.x*.15,Math.min(v.y,0)*.25,v.z*.15);return}
+            if(c.kind==="tank"&&ny>.7){a.sunk=STEP;audio.sfx("splashHit");v.set(v.x*.15,Math.min(v.y,0)*.25,v.z*.15);return}
             const pen=R-h.d;q.x+=nx*pen;q.y+=ny*pen;q.z+=nz*pen;
             const vn=v.x*nx+v.y*ny+v.z*nz;
             if(vn<0){
+                if(c.kind!=="plate" && vn<-.75 && a.t>=(a.nextHit??0)){
+                    const sound=c.kind==="tank"?"tankKnock":c.kind==="floor"||c.kind==="unk"?"ballBounce":"ballWood";
+                    audio.sfx(sound,{vel:Math.min(1,-vn/8)});
+                    a.nextHit=a.t+.075;
+                }
                 const tx=v.x-vn*nx,ty=v.y-vn*ny,tz=v.z-vn*nz,f=.8;
                 v.set(tx*f-c.e*vn*nx,ty*f-c.e*vn*ny,tz*f-c.e*vn*nz);
                 if(-vn>1.2)a.knocks=(a.knocks||0)+1;
@@ -234,8 +239,8 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
             const f=a.first,plate=f.kind==="plate";
             a.off=plate?f.off:1;
             a.hit=plate&&f.face&&f.off<=.076&&Math.abs(a.error)<=band+1e-6&&a.wobble<.022;
-            audio.sfx(a.splash&&f.kind==="tank"?"splashHit":plate?"tinDuck":"bbMiss");
-            if(a.hit){hits++;feedback="Dunk!  +100";audio.sfx("comboPing",{streak:hits})}
+            if(plate)audio.sfx("tinDuck");
+            if(a.hit){audio.sfx("seatLatch");hits++;feedback="Dunk!  +100";audio.sfx("comboPing",{streak:hits})}
             else feedback=!plate?"Miss":a.off>.076||!f.face?"Hit the red centre":a.error < -band?"Too soft to trip":a.error>band?"Released too late":"Push straighter";
         }
         if(a.hit){
@@ -258,7 +263,7 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
         get fov(){return 42},get counterZ(){return line},get standX(){return x+bay(lane)},
         pick(px){lane=Math.max(0,Math.min(2,Math.round((px-x)/3.68)+1));view(0)},
         stationName(px){return "Dunk Unk · "+(px<x-1.84?"Left":px>x+1.84?"Right":"Centre")},
-        start(){reset();state="playing"},leave(){reset();state="idle"},
+        start(){reset();state="playing";audio.sfx("roundStart");},leave(){reset();state="idle"},
         charge(y,t,cx){if(state==="playing"&&!shot&&!stroke)stroke={y,t,x:cx,power:0,wobble:0,dx:0,dy:0}},
         cancelCharge(){stroke=null},moveStroke,release,tick,
         get state(){return state},get charging(){return !!stroke},get power(){return stroke?.power||0},

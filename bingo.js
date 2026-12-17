@@ -420,7 +420,17 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
                 b.y-=h*1.8;
                 if(b.y<.99){resolve(drop.n);drop=null;break}
             }else if(b){
+                const landed=b.landed, vx=b.vx, vz=b.vz;
                 const n=step(b,g.holes,angle,h);
+                if(b.landed){
+                    if(!landed)audio.sfx("ballWood",{pitch:1.5,vel:.55});
+                    else if(Math.hypot(b.vx-vx,b.vz-vz)>.55)audio.sfx("rimTock",{pitch:1.1});
+                    if(!n && b.t>=(b.nextRoll??0)){
+                        const speed=Math.hypot(b.vx-settings.spin*b.z,b.vz+settings.spin*b.x);
+                        if(speed>.12)audio.sfx("bingoRoll",{vel:Math.min(1,speed/3)});
+                        b.nextRoll=b.t+.28;
+                    }
+                }
                 if(n){drop=g.holes.find(h=>h.n===n);audio.sfx("bingoPocket");}
 
             }

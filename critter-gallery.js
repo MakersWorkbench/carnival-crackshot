@@ -105,10 +105,12 @@ export function mountCritters(app, world, group, fetchModel, audio, solid, finis
         t.up=true; t.hit=false; t.amount=0; t.born=time; t.last=time;
         t.until=time+.27+upTime(t.value); t.span=t.until+.28-time;
         t.node.setLocalEulerAngles(0,0,0);
+        audio.sfx(t.kind==="fish"?"pondLapping":"popSpring",{vel:.55});
         if (t.kind==="fish") leap(t,time); else pose(t,0);
         t.node.enabled=true;
     }
     function start() {
+        audio.sfx("roundStart");
         state="playing"; attract(); targets.forEach(t=>t.node.enabled=false);
         shots=0; tally=[0,0,0,0]; bulls=0; mode=0; lastHit=""; state="playing";
         const time=performance.now()/1000;

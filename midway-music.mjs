@@ -15,6 +15,7 @@ export const SPEAKER_LEVEL = .6; // full level, before the master music level; i
 export const END_SPEAKER = { x: -33, z: 10.75 };
 export const END_SPEAKER_LEVEL = .42;
 export const END_SPEAKER_FAR = 26;
+export const MIDWAY_TWO_SPEAKERS = [{x:9,z:51}, {x:-33,z:51}];
 
 function falloff(x, z, at, far, level) {
     const d = Math.hypot(x - at.x, z - at.z);
@@ -23,12 +24,14 @@ function falloff(x, z, at, far, level) {
 }
 
 // How much of the music reaches a listener at (x, z), 0 to SPEAKER_LEVEL: loudest beside a
-// pole, fading smoothly and steadily with distance. Both speakers play the same feed in step,
+// pole, fading smoothly and steadily with distance. All four speakers play the same feed in step,
 // so their levels add as power (no jump where their reaches overlap), capped at full level.
 export function speakerGain(x, z) {
     const main = falloff(x, z, SPEAKER, SPEAKER_FAR, SPEAKER_LEVEL);
     const end = falloff(x, z, END_SPEAKER, END_SPEAKER_FAR, END_SPEAKER_LEVEL);
-    return Math.min(SPEAKER_LEVEL, Math.hypot(main, end));
+    const farMain = falloff(x, z, MIDWAY_TWO_SPEAKERS[0], SPEAKER_FAR, SPEAKER_LEVEL);
+    const farEnd = falloff(x, z, MIDWAY_TWO_SPEAKERS[1], END_SPEAKER_FAR, END_SPEAKER_LEVEL);
+    return Math.min(SPEAKER_LEVEL, Math.hypot(main, end, farMain, farEnd));
 }
 
 // A shuffled play order of every track. Each round plays all six once; the first of a new round

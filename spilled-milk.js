@@ -207,9 +207,6 @@ export function mountMilk(worldRoot, group, solid, finish, audio, app) {
                 const newBest=score>best;if(newBest){best=score;saveBest(best);}
                 summary={cleared,stacks,perfect,thrown,score,best,newBest,left:onStand,total:bottles.length,seconds:roundSeconds};
                 state="results";
-                if(perfect>0||stacks>=2){sfx("winBig",{delay:.9});sfx("ticketPrint",{delay:1.6});}
-                else if(cleared>=3){sfx("winSmall",{delay:.9});sfx("ticketPrint",{delay:1.5});}
-                else sfx("lose",{delay:.9});
                 result=cleared+(cleared===1?" bottle":" bottles")+" and "+stacks+(stacks===1?" stack":" stacks")+" in a minute";
             }
         }

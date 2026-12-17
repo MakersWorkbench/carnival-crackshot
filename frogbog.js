@@ -635,11 +635,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
         state = "results";
         phase = "done";
         aimRing.enabled = false;
-        const tickets = ticketsFor("frogbog", score);
         audio?.sfx("buzzer");
-        if (tickets >= 10) { audio?.sfx("winBig", {delay:.6}); audio?.sfx("ticketPrint", {delay:1.4}); audio?.sfx("plush", {delay:2.1}); }
-        else if (tickets) { audio?.sfx("winSmall", {delay:.6}); audio?.sfx("ticketPrint", {delay:1.3}); audio?.sfx("plush", {delay:2}); }
-        else audio?.sfx("lose", {delay:.6});
         if (!swing) restMallet();
     }
 

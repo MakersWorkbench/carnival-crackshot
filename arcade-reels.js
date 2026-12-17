@@ -144,6 +144,7 @@ function rigReels(ctx) {
         if (spun) return null;
         spun = true; out = null; show = null; pulling = 1;
         R.forEach((r, i) => { r.plan = null; r.settle = 0; r.stop = -1; r.kick = .08 * i; });
+        ctx.sound("spoolMotor", {delay:.12,pitch:1.3});
         ctx.sound("leverPull", {vel: .9}); ctx.sound("roundStart", {delay: .25, vel: .6});
         return {pull: 1};
     }

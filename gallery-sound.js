@@ -1,21 +1,25 @@
 // Original synthesized effects and the midway music. A user gesture opens the browser audio device.
 //
 // The music is a set of original loops composed in LoopCraft (public/music, sources in Assets/Music):
-// one feed in random order, heard from the pole speakers (centre and the Basket Case end).
+// one feed in random order, heard from the two pole speakers on each midway.
 // listen(x, z) sets the level from how far the player stands from them (see midway-music.mjs).
 
 import { TRACK_IDS, speakerGain, shuffleBag } from "./midway-music.mjs";
 import { boothSfx } from "./booth-sfx.js";
+import { startAmbience } from "./midway-ambience.js";
 
 export function gallerySound() {
-    let context, master, noise, musicLevel, speakerBus;
+    let context, master, effectsBus, noise, musicLevel, speakerBus;
     // Booth game effects (milk bottles, basket, rings). They only play once the first click has run the audio device.
-    const booth = boothSfx(() => context && context.state === "running" ? {context, master} : null);
+    const booth = boothSfx(() => context && context.state === "running" ? {context, master:effectsBus} : null);
     const musicKey = "carnival-crackshot.music.enabled.v1";
     const volumeKey = "carnival-crackshot.music.volume.v1";
-    let musicOn = true, musicVolume = 1;
+    const ambienceKey = "carnival-crackshot.ambience.volume.v1";
+    let musicOn = true, musicVolume = 1, ambience, ambienceVolume = .8;
     try {
         musicOn = localStorage.getItem(musicKey) !== "false";
+        const level = localStorage.getItem(ambienceKey);
+        if (level !== null && Number.isFinite(Number(level))) ambienceVolume = Math.max(0, Math.min(1, Number(level)));
         const saved = localStorage.getItem(volumeKey);
         if (saved !== null && Number.isFinite(Number(saved))) musicVolume = Math.max(0, Math.min(1, Number(saved)));
     } catch { /* storage may be blocked */ }
@@ -27,10 +31,16 @@ export function gallerySound() {
             master = context.createGain();
             master.gain.value = .34;
             master.connect(context.destination);
+            effectsBus = context.createGain();
+            effectsBus.gain.value = 1.2;
+            effectsBus.connect(master);
             noise = context.createBuffer(1, Math.ceil(context.sampleRate*.09), context.sampleRate);
             const samples = noise.getChannelData(0);
             for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1;
             buildMusicBus();
+            ambience = startAmbience(context, master);
+            ambience.volume(ambienceVolume * duck);
+            if (listener) ambience.listen(listener.x, listener.z);
         }
         if (context.state === "suspended") context.resume().catch(()=>{});
         if (musicOn) startMusic();
@@ -41,7 +51,7 @@ export function gallerySound() {
         gain.gain.exponentialRampToValueAtTime(level,time+.003);
         gain.gain.exponentialRampToValueAtTime(.0001,time+decay);
         source.connect(gain);
-        gain.connect(master);
+        gain.connect(effectsBus);
         return gain;
     }
     function tone(time, hz, endHz, level, decay) {
@@ -213,7 +223,7 @@ export function gallerySound() {
         const gurgle = context.createOscillator(); gurgle.frequency.value = 5.3;
         const gurgleDepth = context.createGain(); gurgleDepth.gain.value = 320;
         gurgle.connect(gurgleDepth); gurgleDepth.connect(band.frequency);
-        source.connect(band); band.connect(low); low.connect(stream); stream.connect(master);
+        source.connect(band); band.connect(low); low.connect(stream); stream.connect(effectsBus);
         source.start(t); gurgle.start(t);
 
         const tone = context.createOscillator(); tone.type = "triangle"; tone.frequency.value = 523;
@@ -226,7 +236,7 @@ export function gallerySound() {
         const humLevel = context.createGain(); humLevel.gain.value = 1;
         trem.connect(tremDepth); tremDepth.connect(humLevel.gain);
         tone.connect(soften); fifth.connect(fifthLevel); fifthLevel.connect(soften);
-        soften.connect(humLevel); humLevel.connect(hum); hum.connect(master);
+        soften.connect(humLevel); humLevel.connect(hum); hum.connect(effectsBus);
         tone.start(t); fifth.start(t); trem.start(t);
         waterNodes = {stream, hum, tone, fifth, spraying:false, onTarget:false, all:[source,gurgle,tone,fifth,trem]};
     }
@@ -255,7 +265,13 @@ export function gallerySound() {
         // Lower the music while a round is in play so shots and pings stay clear.
         musicDuck(playing) {
             const next = playing ? .55 : 1;
-            if (next !== duck) { duck = next; applyLevel(); }
+            if (next !== duck) { duck = next; applyLevel(); ambience?.volume(ambienceVolume * duck); }
+        },
+        get ambienceVolume() { return ambienceVolume; },
+        setAmbienceVolume(value) {
+            ambienceVolume = Math.max(0, Math.min(1, value));
+            ambience?.volume(ambienceVolume * duck);
+            try { localStorage.setItem(ambienceKey,String(ambienceVolume)); } catch {}
         },
         setMusicOn,
         toggleMusic: () => setMusicOn(!musicOn),
@@ -269,8 +285,8 @@ export function gallerySound() {
         // Where the player stands on the midway: sets how loud each booth and the pole speakers are.
         listen(x, z) {
             if (listener && listener.x === x && listener.z === z) return;
-            listener = {x, z}; applyMix();
+            listener = {x, z}; applyMix(); ambience?.listen(x,z);
         },
-        destroy(){ clearInterval(playTimer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
+        destroy(){ ambience?.destroy(); clearInterval(playTimer); if(waterNodes) for(const n of waterNodes.all) try{n.stop();}catch{} if(context) context.close().catch(()=>{}); }
     };
 }

@@ -4,7 +4,7 @@ import {shownGames} from "./stats.mjs";
 import {entrances,stairs} from "./walkup-layout.mjs";
 
 // Single-colour woven badges. Work in the runner's 216-pixel medallion.
-function badge(id,c,thread,ink){
+export function badge(id,c,thread,ink){
     const {oval,patch}=brushes(c,0);
     const dot=(x,y,r,color=thread)=>oval(color,x,y,r,r);
     const stroke=(points,width=8,color=thread)=>{
@@ -18,6 +18,14 @@ function badge(id,c,thread,ink){
     const sides=fn=>{for(const sign of [-1,1]){c.save();c.scale(sign,1);fn();c.restore();}};
     c.save();c.lineCap="round";c.lineJoin="round";
     switch(id){
+        case "fish":
+            patch(thread,-30,0,-85,-48,-85,48);
+            oval(thread,13,0,64,44);dot(48,-9,8,ink);
+            arc(-26,0,51,-.9,.9,6,ink);break;
+        case "bottle":
+            patch(thread,-16,-76,16,-76,16,-42,31,-16,31,73,-31,73,-31,-16,-16,-42);
+            stroke([[-19,-76],[19,-76]],8);
+            oval(ink,0,21,26,20);stroke([[-14,21],[14,21]],5);break;
         case "mallard":
             oval(thread,-14,21,62,33);dot(33,-25,28);
             patch(thread,10,17,14,-32,51,-16,56,20);

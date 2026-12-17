@@ -29,7 +29,7 @@ export function swing(time, lane) {
     const wobble = .013 * sweep**6 * Math.sin(8*phase);
     const angle = AMPLITUDE*sweep + wobble;
     const yaw = YAW*Math.sin(1.53*phase + .9 + lane*.7)*(.8 + .2*Math.sin(.37*phase + lane));
-    return { x:LANES[lane]+STADIUM.length*Math.sin(angle), y:STADIUM.pivotY-STADIUM.length*Math.cos(angle), angle, yaw };
+    return { x:LANES[lane]+STADIUM.length*Math.sin(angle), y:STADIUM.pivotY-STADIUM.length*Math.cos(angle), angle, yaw, phase };
 }
 // A point in the tire's own frame: its axis is local Z, so the hole lies in local X/Y.
 export function tireFrame(px, py, pz, tire) {

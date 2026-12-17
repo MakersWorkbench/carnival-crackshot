@@ -456,7 +456,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             score+=points;message=(s.sink?"Sunk +":"Hit +")+points;
             audio.sfx("hullBreak");
             audio.sfx(s.sink?"goldBell":"scorePop",{delay:.09});
-            if(s.sink)audio.sfx("pondSplash",{delay:.24});
+            if(s.sink){audio.sfx("hullSink",{delay:.13});audio.sfx("pondSplash",{delay:.38});}
             projectile=null;break;
         }
         if(b.d>7||yy<0||Math.abs(xx)>4.72){projectile=null;if(!message){message="Miss";audio.sfx("splashHit",{vel:.45});}}

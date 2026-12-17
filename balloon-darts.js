@@ -116,6 +116,7 @@ export function mountDarts(app, world, group, solid, finish, audio) {
     let state="idle",deadline,popped,score,streak,bestStreak=0,found,blackPops,dull,feedback,wall,confettiLeft,charging=false,power=0;
     redraw();
     function start(){
+        audio.sfx("roundStart");
         state="playing";
         deadline=performance.now()+roundMilliseconds;
         popped=score=streak=bestStreak=found=blackPops=dull=0;confettiLeft=confettiPerRound;

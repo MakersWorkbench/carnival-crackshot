@@ -337,9 +337,55 @@ const SOUNDS = {
         v.partials(t+.012,620*o.p,BRASS,.043,.24);
     },
     hullBreak(v,t,o) {
-        v.thud(t,104*o.p,.29,.21);
-        v.hiss(t,{f:3700,f1:470,peak:.21,decay:.16});
-        for(let i=0;i<6;i++)v.wood(t+i*.021,rnd(210,830),.18/(1+i*.6),.082);
+        // Heavy shot through planking, then irregular splits and falling chips.
+        v.thud(t,157*o.p,.45,.31);
+        v.wood(t+.009,277*o.p,.25,.19);
+        v.hiss(t,{type:"highpass",f:1350,peak:.28,decay:.064});
+        for(const dt of [.026,.046,.095,.15,.237,.32]){
+            const level=.24*Math.exp(-dt*5);
+            v.hiss(t+dt,{f:rnd(2400,5500),f1:680,q:.65,peak:level,decay:.085});
+            v.wood(t+dt,rnd(360,1050),level,.105);
+        }
+    },
+    hullSink(v,t) {
+        v.roll(t,.85,.24,205,1.6,7);
+        v.wood(t+.14,126,.26,.38);
+        v.hiss(t+.18,{f:850,f1:145,peak:.26,decay:.8,attack:.09});
+    },
+    netSwish(v,t) {
+        v.hiss(t,{f:4600,f1:970,peak:.32,decay:.25,attack:.035});
+        v.hiss(t+.06,{f:1450,f1:4100,peak:.18,decay:.16});
+    },
+    seatLatch(v,t) {
+        v.brass(t,1060,.15,.13);
+        v.wood(t+.05,310,.2,.11);
+        v.thud(t+.16,118,.23,.17);
+    },
+    bagSlide(v,t) {
+        v.roll(t,.32,.18,1650,.75,19);
+        v.hiss(t,{f:3200,f1:820,peak:.13,decay:.33,attack:.04});
+    },
+    tireHit(v,t,o) {
+        v.thud(t,143*o.p,.33,.21);
+        v.osc(t,"triangle",540,172,.105,.12);
+        v.hiss(t,{f:920,peak:.23,decay:.06});
+    },
+    spoolMotor(v,t,o) {
+        v.osc(t,"triangle",69,182*o.p,.052,1.35,.16);
+        v.roll(t,1.24,.12,490*o.p,1.6,24);
+    },
+    bingoRoll(v,t,o) {
+        v.roll(t,.32,.105*o.vel,560*o.p,1.25,11+14*o.vel);
+    },
+    tankKnock(v,t,o) {
+        v.thud(t,157*o.p,.21*o.vel,.16);
+        v.partials(t,322*o.p,BRASS,.12*o.vel,.34);
+    },
+    blockFall(v,t,o) {
+        for(let i=0;i<4;i++){
+            v.osc(t+i*.064,"square",440-i*72,270-i*58,.045,.11);
+            v.wood(t+i*.064,385-i*62,.085,.07);
+        }
     },
     bingoPocket(v,t,o) {
         v.wood(t,480*o.p,.15,.045);
@@ -353,10 +399,13 @@ const SOUNDS = {
     jackpotRun(v,t) {
         [523,659,784,1047,1319,1568].forEach((hz,i)=>v.bell(t+i*.065,hz,.085,.36));
     },
-    broadsideBoom(v,t) {
-        v.thud(t,123,.62,.57);
-        v.hiss(t,{f:2400,f1:110,peak:.55,decay:.48});
-        v.hiss(t+.065,{type:"lowpass",f:480,f1:75,peak:.46,decay:1.1});
+    broadsideBoom(v,t,o) {
+        v.hiss(t,{type:"highpass",f:950,peak:.37,decay:.075,attack:.001});
+        v.thud(t+.008,148*o.p,.62,.64);
+        v.hiss(t,{f:2400,f1:110,peak:.58,decay:.48});
+        v.hiss(t+.065,{type:"lowpass",f:540,f1:75,peak:.52,decay:1.1});
+        v.wood(t+.103,172,.18,.12);
+        v.hiss(t+.22,{f:720,f1:120,peak:.21,decay:.72});
     },
     // ---- Shared by every booth -------------------------------------------------------
     stepUp(v, t) { v.bell(t, 880, .2, .9); v.bell(t + .2, 659, .2, 1.3); },
@@ -520,8 +569,15 @@ const SOUNDS = {
         v.osc(t, "triangle", 420, 1100, .015, end - t, .15);
     },
     plateBreak(v,t,o) {
-        v.hiss(t,{f:3200,q:.8,peak:.32,decay:.07});
-        for(let i=0;i<7;i++)v.glass(t+i*.023, (960+i*347)*o.p,.16/(1+i*.22),.13+i*.016);
+        const pitch=o.p*(o.cup?1.48:1);
+        v.thud(t,255,.23,.12);
+        v.glass(t,810*pitch,.22,.24);
+        v.hiss(t,{f:3800,f1:1200,q:.65,peak:.43,decay:.17});
+        // Short fracture cluster followed by shards hitting the deck.
+        for(const dt of [.012,.026,.051,.079,.121,.29,.36,.39,.48,.55,.63]){
+            const hz=rnd(1150,3280)*pitch;
+            v.glass(t+dt+rnd(0,.009),hz,.19*Math.exp(-dt*2.7),rnd(.105,.27));
+        }
     },
     glassTink(v, t, o) { v.glass(t, rnd(1900, 2500) * o.p, .08 + .17 * o.vel, .14 + .1 * o.vel); v.hiss(t, {f: 2300, q: 1, peak: .04, decay: .03}); },
     glassTonk(v, t, o) { v.glass(t, rnd(1100, 1500) * o.p, .1 + .2 * o.vel, .2); v.thud(t, 260, .06 + .08 * o.vel, .05); },

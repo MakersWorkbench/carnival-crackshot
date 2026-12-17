@@ -245,12 +245,7 @@ export function mountFishbowl(app, world, group, fetchModel, audio) {
 
     function finish() {
         state = "results";
-        const tickets = ticketsFor("fish", toss.score);
-        if (tickets >= 10) {
-            sfx("winBig", {delay:.5}); sfx("ticketPrint", {delay:1.3}); sfx("plush", {delay:2});
-            if (award) { award.enabled = true; awardT = 0; }
-        } else if (tickets) { sfx("winSmall", {delay:.5}); sfx("ticketPrint", {delay:1.2}); }
-        else sfx("lose", {delay:.5});
+        if (award && ticketsFor("fish", toss.score) >= 10) { award.enabled = true; awardT = 0; }
     }
 
     return { id:"fish", x, title, loaded, leave, release,

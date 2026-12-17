@@ -15,7 +15,6 @@ import shellUrl from "./models/hoopin.glb?url";
 import courtUrl from "./models/hoopin-court.glb?url";
 import ballUrl from "./models/basketball.glb?url";
 import { SPORTS, SPORTS_Z, HOOPS as H, STEP, launch, stepBall, greenWindow, hoopAngle, sportsPrize, HOOP_ROUND } from "./sports-round.mjs";
-import { ticketsFor } from "./stats.mjs";
 import { mountFlipClock } from "./balloon-clock.js";
 import { batchStatic } from "./static-batch.js";
 
@@ -143,7 +142,8 @@ export function mountHoopin(app, world, group, solid, paint, fetchModel, audio) 
     function decided(s) {
         if (s.made) {
             hits++; score += 100;
-            audio.sfx("scorePop", {pitch: s.call === "Swish!" ? 1.15 : 1});
+            audio.sfx("netSwish");
+            audio.sfx("scorePop", {delay:.11, pitch: s.call === "Swish!" ? 1.15 : 1});
             if (s.call === "Swish!") audio.sfx("bonusPing");
             netKick[hoop] = 1;
         }
@@ -174,10 +174,6 @@ export function mountHoopin(app, world, group, solid, paint, fetchModel, audio) 
     const result = () => { const prize = sportsPrize("hoops", score); return hits + (hits === 1 ? " basket" : " baskets") + (prize ? " · " + prize : " · no prize this round"); };
     function finish() {
         state = "results"; phase = "done"; charging = false;
-        const tickets = ticketsFor("hoops", score);
-        if (tickets >= 10) { audio.sfx("winBig", {delay: .5}); audio.sfx("ticketPrint", {delay: 1.3}); audio.sfx("plush", {delay: 2}); }
-        else if (tickets) { audio.sfx("winSmall", {delay: .5}); audio.sfx("ticketPrint", {delay: 1.2}); }
-        else audio.sfx("lose", {delay: .5});
     }
     return {
         id: "hoops", title, x, loaded, stroke: true, noZoom: true, reach: 3.55, counterZ: SPORTS_Z + H.stand,

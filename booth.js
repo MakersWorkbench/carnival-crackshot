@@ -1,6 +1,6 @@
 import {mountDunk,shiftNorth} from "./dunk.js";
 const mallardX=-5;
-import {mountDetails,signs,layDeck} from "./midway-details.js";
+import {mountDetails,signs,layDeck,retireEasels} from "./midway-details.js";
 import { FROG_X } from "./football-pass.mjs";
 import { mountPassage } from "./stadium-passage.js";
 import { installPassageCulling } from "./passage-visibility.mjs";
@@ -15,6 +15,7 @@ import {mountTooTired} from "./too-tired.js";
 import {mountHoopin} from "./hoopin.js";
 import {mountSkiSlopes} from "./ski-slopes.js";
 import {mountCritters,critterX} from "./critter-gallery.js";
+import {roundSounds} from "./round-sounds.mjs";
 import {CRITTER_BULL_BONUS} from "./stats.mjs";
 import {mountFishbowl} from './fishbowl.js';
 import {mountRings,platformHeight as ringPlatformHeight} from "./ring-games.js";
@@ -1258,6 +1259,7 @@ export function mountBooth(app,controller) {
         await nextFrame();
         if(download.signal.aborted) return;
         for(const b of rings)b.still?.();
+        retireEasels(world);
         for(const name of ["Midway 2 sign shop","Stadium Walk • painted passage"]){
             const r=world.findByName(name);if(r)batchStatic(app,name+" static",[...r.children]);
         }
@@ -1341,6 +1343,13 @@ export function mountBooth(app,controller) {
     bindGain("dart-gain","carnival-crackshot.grid.pushSpeed",value=>2**value,gain=>{if(gridBooth)gridBooth.pushGain=gain;});
     const musicOn=ui.getElementById("music-on"), musicVolume=ui.getElementById("music-volume");
     const musicVolumeValue=ui.getElementById("music-volume-value");
+    const ambienceVolume=ui.getElementById("ambience-volume"), ambienceValue=ui.getElementById("ambience-value");
+    ambienceVolume.value=String(Math.round(audio.ambienceVolume*100));
+    ambienceValue.value=ambienceVolume.value+"%";
+    on(ambienceVolume,"input",()=>{
+        ambienceValue.value=ambienceVolume.value+"%";
+        audio.setAmbienceVolume(Number(ambienceVolume.value)/100);
+    });
     function toggleMusic() {
         musicOn.checked=audio.toggleMusic();
     }
@@ -1373,7 +1382,7 @@ export function mountBooth(app,controller) {
         trigger.cancel();held=0;roundLogged=resultShown=false;resultWait=0;
         scores.startRound(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");
         if(critterSelected) critters.start();else if(basketSelected) basket.start();else if(milkSelected) milk.start();else if(dartsSelected) darts.start();else if(derbySelected) derby.start();else if(paperSelected) paper.start();
-        else app.fire("crackshot:start");
+        else {audio.sfx("roundStart");app.fire("crackshot:start");}
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<(derbyX+mallardX)/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing||!menuOptions.hidden) return;
@@ -1673,8 +1682,8 @@ export function mountBooth(app,controller) {
     // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
     // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
     // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[-34.1,16.5,.74],[26.3,16.5,.74],[basketX+3.9,16.5,.68],[mallardX-3.85,5.16,.73],[stallX-3.86,4.97,.73],[derbyX-3.86,4.97,.73],[dartX+3.86,4.97,.73],[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],[FROG_X-4.02,43.21,.62],
-        [-36.75,16.35,.73],[-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver A-board and its two potted spruces
+    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],
+        [-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver potted spruces
     // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
     const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
     let eyeLift=0;
@@ -1709,6 +1718,7 @@ export function mountBooth(app,controller) {
                 const c=collectRound();
                 const sub=c && scores.submit(c.game,{score:c.score,stats:c.stats});
                 lastResult=sub ? {...c,...sub} : null;
+                if(c)roundSounds(audio.sfx,c);
                 sub?.synced.then(refreshHall);
             }
             if(!resultShown && !briefing) {
@@ -1722,7 +1732,7 @@ export function mountBooth(app,controller) {
         const focusX=critterSelected?critterX:basketSelected?(basket.standX??basket.x??basketX):milkSelected?milkX:dartsSelected?dartX:derbySelected?derbyX:paperSelected?stallX:atCounter||approaching?mallardX:Math.max(derbyX,Math.min(stallX,player.x-3.1));
         const aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);
         if(!playing) aiming=false;
-        audio.musicDuck(playing);
+        audio.musicDuck(playing||pavilion.active||pusher.active);
         // Footsteps: one step per stride walked, on the surface underfoot. Muted for now (2026-12-07,
         // user request); flip FOOTSTEPS to bring them back.
         if(FOOTSTEPS&&!briefing){

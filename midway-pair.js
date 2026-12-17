@@ -85,7 +85,7 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
         eye.set(x+offsets[lane],wheel?1.72:2.95,STADIUM.counterZ);look.set(eye.x,wheel?2.65:deckY,STADIUM.z+(wheel?-3.2:centerZ));}
     pick(x);
     function leave(){state="idle";score=hits=thrown=bulls=spin=angle=reloadEnd=0;ammo=MAG;charging=false;power=0;flight=null;message="";bags.forEach(b=>b.enabled=false);}
-    function reload(){if(state==="playing"&&ammo<MAG&&!reloadEnd)reloadEnd=performance.now()+1100;}
+    function reload(){if(state==="playing"&&ammo<MAG&&!reloadEnd){reloadEnd=performance.now()+1100;audio.sfx("reloadClicks");}}
     // Once every model and prop is in: one draw per material, leaving the turning wheels and the beanbags.
     const still=()=>{const moving=new Set([...wheels,...bags]);batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
         // Each wheel's arms merge under the wheel, and each spinning target's sign faces under the target.
@@ -133,7 +133,9 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
         tick(dt){
             if(state!=="playing")return;
             if(wheel){
+                const tooth=Math.floor(angle/12);
                 const now=performance.now();angle+=dt*26*1.15**bulls;spin+=dt*26*1.05**bulls;wheels[lane].setLocalEulerAngles(0,0,angle);
+                if(Math.floor(angle/12)!==tooth)audio.sfx("railRoll",{vel:.55,pitch:.8});
                 plates[lane].forEach((plate,j)=>plate.setLocalEulerAngles(0,(spin*(1.55+j*.08)+j*37)%360,0));
                 if(reloadEnd&&now>=reloadEnd){ammo=MAG;reloadEnd=0;}
                 if(now>=deadline)state="results";return;
@@ -145,7 +147,11 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
             if(!f.sliding){f.sx=f.dx*t;f.sz=releaseZ*(1-t)+f.dz*t;}
             const bag=bags[lane];
             if(t===1&&!f.sliding){audio.sfx("bagLand");f.sliding=true;}
+            const rim=f.rim;
             const points=f.sliding?slide(f,patterns[lane],Math.min(dt,f.age-flightTime)):null;
+            if(f.sliding && points===null && !f.scraped){audio.sfx("bagSlide",{delay:.04});f.scraped=true;}
+            if(f.rim!==rim)audio.sfx("rimTock",{pitch:.74});
+            if(points)audio.sfx("bagLand",{pitch:.65,delay:.13});
             const y=(1-t)*1.48+t*(deckY+.054-slope*(f.sliding?f.sz:f.dz))+Math.sin(t*Math.PI)*1.05;
             bag.setLocalPosition(offsets[lane]+f.sx,y,centerZ+(f.sliding?f.sz*run:releaseZ*(1-t)+f.dz*run*t));
             bag.setLocalEulerAngles(tilt*t,f.turn,0);
