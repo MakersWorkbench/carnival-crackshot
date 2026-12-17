@@ -21,9 +21,9 @@ const games=[
     ["LUCKY DUCKS",32.2,"#146056","FLYNN FARMS POND"],
     ["ON POINT",16.75,"#742137","TUCK’S TARGET RANGE"]
 ];
-// Original Blender easels, in world coordinates after the north row moved.
+// Painted boards and their walking collisions share these world positions.
 const easels=[
-    ["critter",-45.2,5.3,-23,"CRITTER CRACK SHOT","HIT THE BULLSEYE"],
+    ["critter",-37.4,5.3,23,"CRITTER CRACK SHOT","HIT THE BULLSEYE"],
     ["darts",-25.14,4.97,-22,"SKY POP","POP THE BALLOONS"],
     ["derby",-20.86,4.97,22,"SPLASH & DASH","RACE THE LOBSTERS"],
     ["mallard",-8.85,5.16,0,"MALLARD LAKE","SHOOT THE DUCKS"],
@@ -38,6 +38,8 @@ const easels=[
     ["frogbog",FROG_X-4.02,43.21,18],
     ["football",26.75,43.57,20]
 ];
+// The original Critter relief is still baked into the west side of the booth.
+const bakedEasels=easels.map(board=>board[0]==="critter"?["critter",-45.2,5.3]:board);
 const hasBoard=i=>i!==4&&i!==6;
 const boardX=i=>games[i][1]+(i===12?8.95:i>=7?4.02:-4.02);
 export const signs=games.flatMap((_,i)=>hasBoard(i)?[[boardX(i),i>=7?56.72:43.32,.57]]:[]);
@@ -60,7 +62,7 @@ export function retireEasels(world){
             if(!p?.indexed||mi.instancingData||seen.has(mesh)||!mesh.vertexBuffer?.storage?.byteLength)continue;
             const {center:c,halfExtents:h}=mi.aabb;
             if(c.y-h.y>1.72||c.y+h.y<.05)continue;
-            const near=easels.filter(([,x,z])=>Math.abs(x-c.x)<h.x+.7&&Math.abs(z-c.z)<h.z+.7);
+            const near=bakedEasels.filter(([,x,z])=>Math.abs(x-c.x)<h.x+.7&&Math.abs(z-c.z)<h.z+.7);
             if(!near.length)continue;
             if(near.some(([,x,z])=>Math.hypot(Math.abs(x-c.x)+h.x,Math.abs(z-c.z)+h.z)<.72&&c.y+h.y<1.72)){
                 mi.visible=false;
