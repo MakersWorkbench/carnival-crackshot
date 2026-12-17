@@ -7,6 +7,7 @@ import modelUrl from "./models/fishbowl.glb?url";
 import { ticketsFor } from "./stats.mjs";
 import { batchStatic } from "./static-batch.js";
 import { LAYOUT, aimPoint, createToss } from "./fish-toss.mjs";
+import { liveCanvas } from "./memory-trim.js";
 
 const ROUND = 60;
 const RELOAD = .75;        // a fresh ball in the hand
@@ -72,7 +73,7 @@ export function mountFishbowl(app, world, group, fetchModel, audio) {
     function makeTimer() {
         timerCanvas = document.createElement("canvas"); timerCanvas.width = 512; timerCanvas.height = 160;
         timerTex = new Texture(app.graphicsDevice, {name:"Fishy flip clock", width:512, height:160, format:PIXELFORMAT_RGBA8, mipmaps:false});
-        timerTex.setSource(timerCanvas);
+        timerTex.setSource(liveCanvas(timerCanvas));
         timerMat = new StandardMaterial();
         timerMat.diffuse = new Color(0, 0, 0); timerMat.emissive = new Color(1, 1, 1); timerMat.emissiveMap = timerTex;
         timerMat.emissiveIntensity = 1.1; timerMat.useLighting = false; timerMat.update();

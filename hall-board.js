@@ -4,6 +4,7 @@
 // Walk up and press E for the full tables.
 import { ADDRESS_CLAMP_TO_EDGE, Color, Texture, StandardMaterial } from "playcanvas";
 import { boardPanels } from "./scorecard.js";
+import { liveCanvas } from "./memory-trim.js";
 
 // The east arch's fence is at x 40.7; the board sits behind it, facing the avenue.
 export const hallFenceX = 40.7, hallX = 43.024, hallZ = 10.75, hallW = 6.4;
@@ -106,7 +107,7 @@ export function mountHallBoard(app, world, group, solid, finish) {
     // The status line ("… · page 2 of 3") sits in this strip, one small texture per page.
     const stripX = 40, stripY = 174, stripW = W - 80, stripH = 60;
     const texture = new Texture(app.graphicsDevice, { name: "Hall of Fame", mipmaps: true, srgb: true });
-    texture.setSource(canvas);
+    texture.setSource(liveCanvas(canvas));
     const faceMaterial = lit(texture);
     // A plane faces +Y; stood up (X 90) it reads from +Z, and turned a quarter about Y it faces -X, toward the avenue.
     const face = solid(root, "Hall of Fame face", "plane", faceMaterial, [-.065, hallY, 0], [hallW, 1, hallH]);
@@ -142,7 +143,7 @@ export function mountHallBoard(app, world, group, solid, finish) {
     const scratch = sized(W, H), sctx = scratch.getContext("2d");
     function canvasTexture(name, c) {
         const t = new Texture(app.graphicsDevice, { name, mipmaps: true, srgb: true, addressU: ADDRESS_CLAMP_TO_EDGE, addressV: ADDRESS_CLAMP_TO_EDGE });
-        t.setSource(c);
+        t.setSource(liveCanvas(c));
         return t;
     }
     function build() {

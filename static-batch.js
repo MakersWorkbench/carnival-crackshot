@@ -59,7 +59,7 @@ export function batchStatic(app, name, roots, keep = () => false) {
             nm.invertMat4(m).transpose();
             const d = m.data, flip = d[0] * (d[5] * d[10] - d[6] * d[9]) - d[4] * (d[1] * d[10] - d[2] * d[9]) + d[8] * (d[1] * d[6] - d[2] * d[5]) < 0;
             for (const {el, data} of streams) {
-                const n = el.numComponents, raw = [], k = NORM[el.dataType];
+                const n = el.numComponents, raw = new Float32Array(count * n), k = NORM[el.dataType];
                 mesh.getVertexStream(el.name, raw);
                 for (let i = 0; i < count; i++) {
                     const o = (vo + i) * n;
@@ -81,7 +81,8 @@ export function batchStatic(app, name, roots, keep = () => false) {
                 }
             }
             if (p.indexed) {
-                const all = [];
+                // Typed, not a plain array: a plain array costs 2-4x the memory and all of it is garbage.
+                const all = new Uint32Array(Math.max(mesh._geometryData?.indices ? mesh._geometryData.indexCount : 0, mesh.indexBuffer[0]?.numIndices || 0));
                 mesh.getIndices(all);
                 const base = p.base, bv = (p.baseVertex || 0) + vo;
                 for (let i = 0; i < p.count; i += 3) {

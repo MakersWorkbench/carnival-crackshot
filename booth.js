@@ -4,10 +4,10 @@ import {mountDetails,signs,layDeck,retireEasels} from "./midway-details.js";
 import { FROG_X } from "./football-pass.mjs";
 import { mountPassage } from "./stadium-passage.js";
 import { installPassageCulling } from "./passage-visibility.mjs";
-import { trimMemory } from "./memory-trim.js";
+import { trimMemory, releaseTextureSources } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
-import {mountRides} from "./perimeter-rides.js";
+import {mountRides,clearCoasterTrees} from "./perimeter-rides.js";
 import {mountTimers} from "./station-timers.js";
 import {mountBeaver} from "./beaver.js";
 import {mountFairGame} from "./fair-games.js";
@@ -331,7 +331,8 @@ function twilight(app, world) {
     material.emissiveMap=texture;
     material.cull=CULLFACE_NONE;
     material.update();
-    const dome=solid(world,"Twilight sky","sphere",material,[0,0,0],[210,210,210]);
+    // Radius 135: the tall rides behind Midway 2 reach ~110 m from the centre and were cut off by the old 105 m dome.
+    const dome=solid(world,"Twilight sky","sphere",material,[0,0,0],[270,270,270]);
     dome.render.castShadows=false;
     return () => { app.scene.envAtlas = previousAtlas; reflectionAtlas.destroy(); material.destroy(); texture.destroy(); };
 }
@@ -389,7 +390,7 @@ export function mountBooth(app,controller) {
         ink:"#291c22",coat:"#3a5f60",glove:"#ead6ad"
     }).map(([key,value])=>[key,finish(key,value)]));
     const camera=group(world,"Player camera");
-    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:200,clearColor:new Color(.25,.17,.24)});
+    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:240,clearColor:new Color(.25,.17,.24)});
     // TAA keeps 50% of the reprojected history even on a whip turn, and that history has been
     // resampled every frame, so turning fast smeared the whole view. Lean on the new frame
     // sooner and harder in motion: 85% current from 24 px of movement a frame, while a still or
@@ -1250,7 +1251,7 @@ export function mountBooth(app,controller) {
     const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
     builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded,pavilion.loaded]
-        .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();}));
+        .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();releaseTextureSources(app);}));
     showLoading();
     Promise.all(builds).then(async()=>{
         if(download.signal.aborted||loadFailed) return;
@@ -1300,7 +1301,7 @@ export function mountBooth(app,controller) {
         shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
-        clearGrove(midway);clearRange(midway);clearCarousel(midway);shiftNorth(midway,mallardX);
+        clearGrove(midway);clearRange(midway);clearCarousel(midway);shiftNorth(midway,mallardX);clearCoasterTrees(midway);
         const prop = midway.findByName("Handheld gallery BB gun");
         prop.reparent(gun);
         prop.setLocalPosition(0,-.058,0);
@@ -1473,7 +1474,7 @@ export function mountBooth(app,controller) {
         if(briefing==="settings"){
             if(e.code==="Escape"){e.preventDefault();closeSettings();}
             if(e.code==="Tab"){
-                const controls=[...card.querySelectorAll("button,input")].filter(element=>element.getClientRects().length&&!element.disabled);
+                const controls=[...card.querySelectorAll("button,input,a[href]")].filter(element=>element.getClientRects().length&&!element.disabled);
                 const index=controls.indexOf(ui.activeElement);
                 if(index===-1||(e.shiftKey?index===0:index===controls.length-1)){
                     e.preventDefault();

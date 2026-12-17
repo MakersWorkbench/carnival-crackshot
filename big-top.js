@@ -18,6 +18,7 @@ import {punchBoard} from "./arcade-punch.js";
 import {cyclone} from "./arcade-chase.js";
 import {luckyReels} from "./arcade-reels.js";
 import {paintMural} from "./big-top-mural.js";
+import { liveCanvas } from "./memory-trim.js";
 
 // Machines rebuilt as physical Blender models (arcade-host.js). The rest still use the painted cabinets below.
 const RIGS={pegdrop:pegboard,wheel:bigWheel,drums:fourStar,crane:clawCrane,horses:horseDerby,striker:highStriker,oracle:fortuneTeller,punch:punchBoard,chase:cyclone,reels:luckyReels};
@@ -320,7 +321,7 @@ export function mountTop(app,world,group,solid,finish,audio,scores,fetchModel){
  let arcadeNear=false;
  const ui=controls(audio,scores);
  const live=print("Live playfield",1200,780,()=>{});
- const tex=live.diffuseMap,ctx=tex.getSource().getContext("2d");
+ const tex=live.diffuseMap,ctx=liveCanvas(tex.getSource()).getContext("2d");
  ctx.scale(1.5,1.5);
  let closest,time=0,occupied=null,rig=null;
  function release(){

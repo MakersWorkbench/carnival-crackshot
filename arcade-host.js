@@ -19,6 +19,7 @@ import { Asset, BLEND_NORMAL, Color, CULLFACE_NONE, Entity, Mat4, StandardMateri
 import { MACHINES } from "./big-top.mjs";
 import { arcadeHud } from "./arcade-hud.js";
 import { batchStatic } from "./static-batch.js";
+import { liveCanvas } from "./memory-trim.js";
 
 const ease = u => u < .5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
 
@@ -54,7 +55,7 @@ export function mountArcade(app, parent, {fetchModel, audio, scores, rigs, place
     function canvasArt(name, w, h, lit = .75) {
         const c = document.createElement("canvas"); c.width = w; c.height = h;
         const t = keep(new Texture(device, {name, mipmaps: true, anisotropy: 4}));
-        t.setSource(c);
+        t.setSource(liveCanvas(c));
         const m = keep(new StandardMaterial());
         m.name = name; m.diffuseMap = t; m.emissiveMap = t; m.emissive.set(1, 1, 1); m.emissiveIntensity = lit; m.gloss = .5; m.update();
         return {g: c.getContext("2d"), w, h, material: m, upload: () => t.upload(), set lit(v) { if (m.emissiveIntensity !== v) { m.emissiveIntensity = v; m.update(); } }};

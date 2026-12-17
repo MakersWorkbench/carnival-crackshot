@@ -28,6 +28,7 @@ import primedBoards from "./coin-pusher-primed.json";
 import modelUrl from "./models/circus-pusher.glb?url";
 import { batchStatic } from "./static-batch.js";
 import { PUSHER } from "./wallet.mjs";
+import { liveCanvas } from "./memory-trim.js";
 
 // One machine in the middle of each midway's walkway (Midway 1 runs z 3.9..17.6; Midway 2's open walk lies
 // between the ring booths' counters and the fourth row's, z 47.1..53.2).
@@ -79,7 +80,7 @@ export function mountCoinPusher(app, world, group, solid, finish, audio, fetchMo
         const g = c.getContext("2d");
         draw(g, w, h);
         const t = new Texture(device, { name, mipmaps: true, srgb, anisotropy: 4 });
-        t.setSource(c);
+        t.setSource(liveCanvas(c));
         owned.textures.push(t);
         redraws.push(() => { g.clearRect(0, 0, w, h); draw(g, w, h); t.upload(); });
         return t;

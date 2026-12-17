@@ -4,6 +4,7 @@ import { shareTextures } from "./shared-textures.js";
 import { batchStatic } from "./static-batch.js";
 import { prints, drawPrint, shuffledPrints } from "./paper-prints.js";
 import boothUrl from "./models/paper-punch.glb?url";
+import { liveCanvas } from "./memory-trim.js";
 
 export const stallX = 6.9;
 export const targetY = 1.80;
@@ -53,7 +54,7 @@ export function mountPaperStall(app, world, gun, group, solid, fetchModel = url 
     const textures = [], materials = [];
     function hangSheet(parent, name, canvas, x) {
         const texture = new Texture(app.graphicsDevice, {name, mipmaps:true});
-        texture.setSource(canvas);
+        texture.setSource(liveCanvas(canvas));
         const mat = new StandardMaterial();
         mat.diffuseMap = mat.opacityMap = mat.emissiveMap = texture;
         mat.opacityMapChannel = "a";

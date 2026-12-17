@@ -7,6 +7,7 @@ import {diameter,width,height,pubPoints,gridCellAt,grid as cellValues,drawPub,dr
 import { SkiStroke } from "./ski-stroke.mjs";
 import { dressPub } from "./darts-pub.js";
 import { ticketsFor } from "./stats.mjs";
+import { liveCanvas } from "./memory-trim.js";
 
 const shellParts = /^(Striped stadium canopy|Side wall boards|Stadium rear wall|Stadium turf floor|Panelled counter body|Bartop unique|Bar moulded walnut edge|Turned entrance pillars|Too Tired marquee|Canopy edge bulbs)/;
 
@@ -52,7 +53,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
         const ctx=canvas.getContext("2d");
         ctx.save();draw(ctx);ctx.restore();
         const tex=new Texture(app.graphicsDevice,{name,srgb:true});
-        tex.setSource(canvas);textures.push(tex);
+        tex.setSource(liveCanvas(canvas));textures.push(tex);
         const mat=color(name,"#ffffff");
         mat.emissive.set(.82,.82,.82);mat.emissiveMap=tex;mat.diffuseMap=tex;mat.update();
         if(round){mat.opacityMap=tex;mat.opacityMapChannel="a";mat.alphaTest=.5;mat.update();}

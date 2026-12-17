@@ -10,6 +10,7 @@ import woodNormal from "./textures/midway2/counter-bingo_normal.webp?url";
 import slatColor from "./textures/midway2/painted-slat_color.webp?url";
 import slatRough from "./textures/midway2/painted-slat_rough.webp?url";
 import slatNormal from "./textures/midway2/painted-slat_normal.webp?url";
+import { liveCanvas } from "./memory-trim.js";
 
 // The attraction is baked into six shared surfaces. Collapse only its vertices below ground.
 export function clearCarousel(midway){
@@ -101,7 +102,7 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
         const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
         const c=canvas.getContext("2d"),t=new Texture(app.graphicsDevice,{width:w,height:h,mipmaps:true,anisotropy:8});
         const m=mat("#ffffff",.65);res.push(t);
-        draw?.(c);t.setSource(canvas);m.diffuseMap=m.emissiveMap=t;
+        draw?.(c);t.setSource(liveCanvas(canvas));m.diffuseMap=m.emissiveMap=t;
         if(alpha){m.opacityMap=t;m.opacityMapChannel="a";m.alphaTest=.45;}
         m.update();return {m,c,refresh(){t.upload();}};
     }

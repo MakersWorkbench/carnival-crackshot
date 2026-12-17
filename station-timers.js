@@ -1,5 +1,6 @@
 import {Texture} from "playcanvas";
 import {LANES,FROG_X} from "./football-pass.mjs";
+import { liveCanvas } from "./memory-trim.js";
 
 // Each clock costs one plane. Idle stations share a texture for each duration.
 // Only the selected lane flips. Both Mallard clocks mirror the same display.
@@ -28,7 +29,7 @@ export function mountTimers(app,world,group,solid,finish,games,controller){
                 if(old[i]!==now[i] && t<1)flap(t<.5?old[i]:now[i],t<.5,Math.abs(Math.cos(t*Math.PI)));
             });
         }
-        draw(n,n,1);tex.setSource(canvas);
+        draw(n,n,1);tex.setSource(liveCanvas(canvas));
         material.diffuseMap=material.emissiveMap=tex;material.emissive.set(.65,.65,.65);material.update();
         const f={material,tex,draw,n,t:1};faces.set(key,f);return f;
     }

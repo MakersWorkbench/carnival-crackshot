@@ -60,10 +60,36 @@ export function trimMemory(app) {
         t.setReleaseSourceAfterUpload();
     }
 
+    // 4. Painted canvases nothing redraws. The picture is on the GPU already; the canvas is a
+    //    second full copy. Emptying it frees that copy and leaves the texture as drawn. Canvases
+    //    the game repaints are registered with liveCanvas() where they are made and stay.
+    //    Should an unregistered one ever be uploaded again, its upload is skipped, so the
+    //    texture keeps the picture it has rather than going blank.
+    let canvases = 0;
+    for (const t of device.textures) {
+        const c = t._levels?.[0];
+        if (!(c instanceof HTMLCanvasElement) || live.has(c) || t._needsUpload || t._needsMipmapsUpload || !c.width) continue;
+        canvases += c.width * c.height * 4;
+        c.width = c.height = 0;
+        t.upload = skipped;
+    }
+
     // The CPU copies are gone, so the engine cannot restore the GPU ones: start over instead.
     device.on("devicelost", () => location.reload());
-    return {meshes, freedMB: freed / 1048576, droppedMB: dropped / 1048576, texturesMB: pixels / 1048576};
+    return {meshes, freedMB: freed / 1048576, droppedMB: dropped / 1048576, texturesMB: pixels / 1048576, canvasesMB: canvases / 1048576};
 }
+
+// Texture sources freed while the booths are still loading, so their decoded pixels do not
+// all pile up until the end. Only typed arrays and ImageBitmaps are ever released; canvases
+// are left alone. Safe to call any number of times.
+export function releaseTextureSources(app) {
+    for (const t of app.graphicsDevice.textures) if (!t.releaseSourceAfterUpload && t._levels?.some?.(l => ArrayBuffer.isView(l) || (typeof ImageBitmap !== "undefined" && l instanceof ImageBitmap))) t.setReleaseSourceAfterUpload();
+}
+
+// Canvases the game paints again after loading (scoreboards, timers, damage, live screens).
+const live = new WeakSet();
+export function liveCanvas(c) { if (c) live.add(c); return c; }
+function skipped() { console.warn("Skipped re-upload of a freed canvas:", this.name); }
 
 // A zero-length stand-in, so the engine's destroy() and vram bookkeeping still find a byteLength.
 const EMPTY = new ArrayBuffer(0);

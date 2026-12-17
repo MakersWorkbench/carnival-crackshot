@@ -5,6 +5,7 @@ import {dressBooth,BOOTHS} from "./midway-dress.js";
 import duckUrl from "./models/duckpin.glb?url";
 import seaUrl from "./models/broadside.glb?url";
 import {card,rack,advance,HEAD} from "./duckpin.mjs";
+import { liveCanvas } from "./memory-trim.js";
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
@@ -90,7 +91,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             const canvas=document.createElement("canvas");canvas.width=SCAR_PX[0];canvas.height=SCAR_PX[1];
             const tex=new Texture(app.graphicsDevice,{name:"Shot damage",width:SCAR_PX[0],height:SCAR_PX[1],format:PIXELFORMAT_SRGBA8,
                 mipmaps:true,addressU:ADDRESS_CLAMP_TO_EDGE,addressV:ADDRESS_CLAMP_TO_EDGE});
-            tex.setSource(canvas);
+            tex.setSource(liveCanvas(canvas));
             const m=new StandardMaterial();m.name="Shot damage";
             m.diffuseMap=m.emissiveMap=m.opacityMap=tex;m.opacityMapChannel="a";
             m.emissive.set(1,1,1);m.emissiveIntensity=.3;m.gloss=.15;

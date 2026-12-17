@@ -4,6 +4,7 @@ import { batchStatic } from "./static-batch.js";
 import {Asset, BLEND_NONE, Color, Entity, PIXELFORMAT_RGBA8, Quat, StandardMaterial, Texture, Vec3} from "playcanvas";
 import pegUrl from "./models/peg-rings.glb?url";
 import bottleUrl from "./models/bottle-rings.glb?url";
+import { liveCanvas } from "./memory-trim.js";
 
 // Lip of a glass bottle standing on the turntable. Rings drop over this open mouth.
 const lipHeight=layout.deckHeight+layout.bottleHeight;
@@ -71,7 +72,7 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
     function makeTimer(){
         timerCanvas=document.createElement("canvas");timerCanvas.width=512;timerCanvas.height=160;
         timerTex=new Texture(app.graphicsDevice,{name:"Flip clock",width:512,height:160,format:PIXELFORMAT_RGBA8,mipmaps:false});
-        timerTex.setSource(timerCanvas);
+        timerTex.setSource(liveCanvas(timerCanvas));
         const mat=new StandardMaterial();mat.diffuse=new Color(0,0,0);mat.emissive=new Color(1,1,1);mat.emissiveMap=timerTex;mat.emissiveIntensity=1.1;mat.useLighting=false;mat.update();
         const face=new Entity("Flip clock face");face.addComponent("render",{type:"plane",material:mat});
         face.setLocalPosition(0,3.26,layout.peg.wallZ+.268);face.setLocalEulerAngles(90,0,0);face.setLocalScale(1.42,1,.44);
