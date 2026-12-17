@@ -26,12 +26,42 @@ const when = at => {
     return s < 90 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(at).toLocaleDateString();
 };
 
+// Both Settings and Profile use the same key. Reveal it only for the current visit to the card.
+export function lockerKeyRows(scores, { repaint, onSwitch = () => {} }) {
+    let shown = false, notice = "";
+    return () => {
+        const key = scores.lockerKey;
+        if (!key) return [row("Locker keys work on carnivalcrackshot.xyz", "", { dim: true })];
+        return [
+            row("Use your Locker key to bring your account, tickets, and prizes to another browser. Keep it private.", ""),
+            shown ? row("", "", { key, keyLabel: "Your Locker key" })
+                : row("", "", { button: { text: "Show my Locker key", onClick: () => { shown = true; repaint(); } } }),
+            row("Have a key from another device?", "", {
+                form: {
+                    label: "Locker key from another device", placeholder: "XXXXX-XXXXX-…", button: "Use key",
+                    async onSubmit(text) {
+                        const result = await scores.useLockerKey(text);
+                        if (!result.ok) return result.error;
+                        shown = false;
+                        notice = "Welcome back, " + result.handle + "!";
+                        onSwitch();
+                        repaint();
+                        return "";
+                    }
+                }
+            }),
+            ...(notice ? [row(notice, "", { status: true })] : [])
+        ];
+    };
+}
+
 /**
  * The Locker's tabs for showPanel. `scores` is the scoreboard (scoreboard.js or og-scoreboard.js),
  * `repaint()` redraws the open tab, `sfx(name)` plays a card sound.
  */
 export function lockerTabs(scores, { repaint, sfx = () => { } }) {
-    let note = null, confirm = null, keyShown = false, loading = null, pickStuffie = null, pickPrize = null;
+    let note = null, confirm = null, loading = null, pickStuffie = null, pickPrize = null;
+    const keyRows = lockerKeyRows(scores, { repaint, onSwitch: () => { note = null; } });
     const fullName = s => s.color ? s.name + ", " + s.color : s.name;
     // The wallet as last sent by the server; fetched once each time the Locker opens.
     const refresh = () => loading ||= scores.refreshAccount().then(r => { if (!r.ok) note = r.error; return r; }).finally(() => { loading = null; });
@@ -146,24 +176,7 @@ export function lockerTabs(scores, { repaint, sfx = () => { } }) {
         const lbs = Object.entries(scores.records()).map(([game, record]) => boardCounts(game, record, board));
         rows.push(row("Times on a leaderboard", n(lbs.reduce((a, b) => a + b.on, 0)), { note: "every game, each time you got onto its top 10" }),
             row("Times at #1", n(lbs.reduce((a, b) => a + b.one, 0)), { note: "taking the top spot again after being bumped counts again" }));
-        rows.push(head("Locker key"));
-        const key = scores.lockerKey;
-        if (!key) rows.push(row("Locker keys work on carnivalcrackshot.xyz", "", { dim: true }));
-        else {
-            rows.push(row("Your key moves this locker to another device. Keep it private: anyone with it can trade your tickets.", ""));
-            rows.push(keyShown ? row(key, "", { tag: "WRITE IT DOWN" })
-                : row("Hidden", "", { button: { text: "Show my Locker key", onClick: () => { keyShown = true; repaint(); } } }));
-            rows.push(row("Have a key from another device?", "", {
-                form: {
-                    placeholder: "XXXXX-XXXXX-…", button: "Use key", onSubmit: async text => {
-                        const r = await scores.useLockerKey(text);
-                        if (!r.ok) return r.error;
-                        note = null; keyShown = false; repaint();
-                        return "Welcome back, " + r.handle + "!";
-                    }
-                }
-            }));
-        }
+        rows.push(head("Locker key"), ...keyRows());
         return notice(rows);
     }
 

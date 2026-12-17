@@ -35,7 +35,7 @@ import { createScoreboard as createOgScoreboard } from "./og-scoreboard.js";
 const createScoreboard=import.meta.env.VITE_RELEASE_PREVIEW==="1"?createOgScoreboard:createLocalScoreboard;
 import { roundRows, leaderboardRows, recordRows, hallRows } from "./scorecard.js";
 import { BOOTHS, STUFFIE_BY_ID, prizeRules } from "./prizes.mjs";
-import { lockerTabs } from "./locker.js";
+import { lockerKeyRows, lockerTabs } from "./locker.js";
 import { mountHallBoard, hallFenceX, hallZ, hallW } from "./hall-board.js";
 import {mountTop,clearGrove} from "./big-top.js";
 import { mountCoinPusher } from "./coin-pusher.js";
@@ -763,12 +763,17 @@ export function mountBooth(app,controller) {
     const cardRules=ui.getElementById("card-rules"), cardOk=ui.getElementById("card-ok"), cardFine=ui.getElementById("card-fine");
     const cardName=ui.getElementById("card-name"), handleInput=ui.getElementById("handle"), handleNote=ui.getElementById("handle-note");
     const cardTabs=ui.getElementById("card-tabs"), cardClose=ui.getElementById("card-close");
+    const gameMenu=ui.getElementById("game-menu"), menuToggle=ui.getElementById("menu-toggle");
+    const menuOptions=ui.getElementById("menu-options"), menuSettings=ui.getElementById("menu-settings");
+    const lockerOpen=ui.getElementById("locker-open"), settingsContent=ui.getElementById("settings-content");
+    const settingsKeys=ui.getElementById("settings-keys");
+    let activeKeyRows=null;
     const scores=createScoreboard();
     // How-to-play cards. The welcome card opens the midway; each booth's card starts its round on OK.
     const briefings={
         welcome:{title:"Carnival Crackshot",tagline:"Games of skill on the midway. Win yourself a prize!",ok:"OK · Open the midway",
             rules:[["Mouse","Look around. Click the midway to grab the mouse, Esc to let go"],["W A S D","Walk where you look. Hold Shift to hurry"],
-                   ["E","Play the booth you are nearest"],["Tab","Your Prize Locker: stuffies, prizes, records, tickets and profile"],["M","Music on or off"]],
+                   ["E","Play the booth you are nearest"],["Tab","Open your Prize Locker"],["O","Game menu and settings"],["M","Music on or off"]],
             fine:import.meta.env.VITE_RELEASE_PREVIEW==="1"?"Your OpenGame name goes on the leaderboards. Each booth explains its own game when you step up.":"Your handle goes on the leaderboards. Each booth explains its own game when you step up."},
         mallard:{title:"Mallard Lake",tagline:"Knock the tin ducks off their rails before the bell.",ok:"OK · Let's play!",
             rules:[["LMB","Fire the BB gun at a passing duck"],["RMB","Hold to aim down the sights"],["R","Reload: six BBs a load, 24 in all"],
@@ -818,11 +823,18 @@ export function mountBooth(app,controller) {
     // The shared card: how-to-play cards, the end-of-round card (with tabs) and the Hall of Fame all use it.
     let panel=null, roundLogged=false, resultShown=false, resultWait=0, lastResult=null;
     function setNote(text,bad=false){handleNote.textContent=text;handleNote.className=bad?"bad":"";}
-    function paintRows(rows) {
-        cardRules.className="stats";
-        cardRules.replaceChildren(...rows.map(r=>{
+    function paintRows(rows, target=cardRules) {
+        if(target===cardRules)cardRules.className="stats";
+        target.replaceChildren(...rows.map(r=>{
             const li=document.createElement("li");
             if(r.type==="head"){li.className="head";li.textContent=r.text;return li;}
+            if(r.key){
+                const key=document.createElement("input");
+                key.className="locker-key";key.readOnly=true;key.value=r.key;key.size=24;
+                key.setAttribute("aria-label",r.keyLabel);
+                key.addEventListener("focus",()=>key.select());
+                li.append(key);return li;
+            }
             // The Locker's picture grid (locker.js): a shelf of tiles per group, silhouettes for the ones not won.
             if(r.type==="shelves"){li.className="shelves";
                 // The name over the tile under the pointer (or keyboard focus), won or not. One label per grid, kept
@@ -850,6 +862,7 @@ export function mountBooth(app,controller) {
             if(r.pick)li.classList.add("pick");
             if(r.img){const im=document.createElement("img");im.className="thumb"+(r.locked?" locked":"");im.src=r.img;im.alt="";li.append(im);}
             const label=document.createElement("span");label.className="label";label.textContent=r.label;
+            if(r.status)label.setAttribute("role","status");
             if(r.note){const note=document.createElement("span");note.className="note";note.textContent=r.note;label.append(note);}
             li.append(label);
             if(r.value){const value=document.createElement("span");value.className="value";value.textContent=r.value;li.append(value);}
@@ -858,7 +871,15 @@ export function mountBooth(app,controller) {
                 b.addEventListener("click",()=>{audio.sfx("cardClick");r.button.onClick();});li.append(b);}
             if(r.form){li.classList.add("form");const f=document.createElement("form"),i=document.createElement("input"),b=document.createElement("button"),out=document.createElement("span");
                 i.placeholder=r.form.placeholder||"";i.autocomplete="off";i.spellcheck=false;b.className="row-btn";b.textContent=r.form.button;out.className="note";
-                f.addEventListener("submit",async e=>{e.preventDefault();b.disabled=true;out.textContent="…";try{out.textContent=await r.form.onSubmit(i.value)||"";}finally{b.disabled=false;}});
+                i.setAttribute("aria-label",r.form.label||r.label);out.setAttribute("role","status");
+                f.addEventListener("submit",async e=>{
+                    e.preventDefault();
+                    if(b.disabled)return;
+                    b.disabled=true;out.textContent="…";
+                    try{out.textContent=await r.form.onSubmit(i.value)||"";}
+                    catch(error){console.error(error);out.textContent="The request failed. Try again.";}
+                    finally{b.disabled=false;}
+                });
                 f.append(i,b,out);li.append(f);}
             return li;
         }));
@@ -961,11 +982,53 @@ export function mountBooth(app,controller) {
         if(panel && panel.tab===id){paintRows(rows);cardRules.scrollTop=top;fitCard();}
     }
     function showLocker() {
-        if(briefing||atCounter||approaching||!ready) return;
+        if(!freeWalking()) return;
         audio.unlock();audio.sfx("cardClick");
         showPanel("locker",{title:"Prize Locker",tagline:scores.handle?scores.handle+"'s locker":"Your locker",ok:"OK · Back to the midway",closable:false,
             fine:"Tickets and prizes are kept on the server and belong to this browser. Esc closes.",
             tabs:lockerTabs(scores,{repaint:()=>{if(briefing==="locker")repaintTab();},sfx:name=>audio.sfx(name)})});
+    }
+    function setMenuOpen(open) {
+        menuOptions.hidden=!open;
+        menuToggle.setAttribute("aria-expanded",String(open));
+        if(!open)return;
+        keys.clear();
+        if(document.pointerLockElement===canvas)document.exitPointerLock();
+        menuSettings.focus();
+    }
+    function showSettings() {
+        if(gameMenu.hidden||briefing)return;
+        setMenuOpen(false);
+        audio.unlock();audio.sfx("cardClick");
+        cancelHeldInput();
+        briefing="settings";
+        cardTitle.textContent="Settings";cardTagline.textContent="";cardFine.textContent="";
+        cardOk.textContent="Done";cardOk.disabled=false;cardOk.classList.remove("loading");
+        cardName.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
+        card.querySelector(".marquee").classList.remove("wide");
+        settingsContent.hidden=false;card.hidden=false;
+        musicOn.checked=audio.musicOn;
+        const paintKeys=lockerKeyRows(scores,{
+            repaint:()=>{
+                if(activeKeyRows!==paintKeys)return;
+                paintRows(paintKeys(),settingsKeys);
+                settingsKeys.querySelector(".locker-key,.row-btn")?.focus();
+            },
+            onSwitch:()=>refreshHall()
+        });
+        activeKeyRows=paintKeys;
+        paintRows(atCounter
+            ? [{type:"row",label:"Step away from the booth to use a Locker key."}]
+            : paintKeys(),settingsKeys);
+        settingsContent.scrollTop=0;
+        fitCard();
+        cardOk.focus({preventScroll:true});
+    }
+    function closeSettings() {
+        briefing=null;card.hidden=settingsContent.hidden=true;
+        cardRules.hidden=false;settingsKeys.replaceChildren();activeKeyRows=null;
+        audio.sfx("cardClick");
+        gameMenu.hidden=false;menuToggle.focus({preventScroll:true});
     }
     function showHall() {
         showPanel("hall",{title:"Hall of Fame",tagline:"The best shots on the midway",ok:"OK · Back to the midway",closable:false,fine:"Handle: "+scores.handle+". Esc closes.",
@@ -981,6 +1044,7 @@ export function mountBooth(app,controller) {
     async function closeCard() {
         if(loadFailed&&!allReady){location.reload();return;}
         const kind=briefing;if(!kind||cardOk.disabled)return;
+        if(kind==="settings"){closeSettings();return;}
         if(kind==="welcome") {
             cardOk.disabled=true;setNote("Checking your handle…");
             const signedIn=await scores.signIn(handleInput.value.trim());
@@ -1002,7 +1066,7 @@ export function mountBooth(app,controller) {
     // Free look: the mouse turns the view (pointer lock) while walking the midway.
     let looking=false;
     function lockLook() {
-        if(atCounter||approaching||briefing||pavilion.active||pusher.active||prizeCounter.active||touch.active||pad.active||!canvas.requestPointerLock) return;
+        if(atCounter||approaching||briefing||!menuOptions.hidden||pavilion.active||pusher.active||prizeCounter.active||touch.active||pad.active||!canvas.requestPointerLock) return;
         // Ask for raw mouse input first (Chromium): it skips the OS pointer warp that can
         // hand back one huge movement on a fast flick. Fall back to a plain lock elsewhere.
         const plain=()=>{try {const p=canvas.requestPointerLock();p?.catch?.(()=>{});} catch {}};
@@ -1057,15 +1121,15 @@ export function mountBooth(app,controller) {
         },
         confirm:()=>{if(briefing)closeCard();},
         zoom:on=>{if(isPlaying()||!on)touchButtons(on?held|2:held&~2);},
-        reload:()=>{if(atWheel())backroad.reload();else if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
-        mode:()=>{if((critterSelected||paperSelected||atWheel())&&isPlaying()){const gun=selectedGun();gun.setMode((gun.mode+1)%3);trigger.cancel();}else if(!isPlaying())showLocker();},
+        reload:()=>{if(briefing||!menuOptions.hidden)return;if(atWheel())backroad.reload();else if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
+        mode:()=>{if(briefing||!menuOptions.hidden)return;if((critterSelected||paperSelected||atWheel())&&isPlaying()){const gun=selectedGun();gun.setMode((gun.mode+1)%3);trigger.cancel();}else if(!isPlaying())showLocker();},
         back:()=>stepAway(),
         tab:dir=>{
             if(!panel||panel.tabs.length<2) return;
             const i=Math.max(0,panel.tabs.findIndex(t=>t.id===panel.tab)), n=panel.tabs.length;
             selectTab(panel.tabs[(i+dir+n)%n].id);
         },
-        music:()=>audio.toggleMusic(),
+        music:toggleMusic,
         hurry:()=>{padHurry=true;},
         dpad:d=>{const m={left:"gun",right:"board",down:"walk"}[d];if(m&&freeWalking())toys.select(m);},
         change:active=>{
@@ -1080,7 +1144,7 @@ export function mountBooth(app,controller) {
         zoom:on=>{if(isPlaying())touchButtons(on?held|2:held&~2);else touch.setZoom(false);},
         reload:()=>{if(atWheel())backroad.reload();else if(isPlaying()&&!paperSelected&&!critterSelected)app.fire("crackshot:reload");},
         mode:i=>{if((critterSelected||paperSelected||atWheel())&&isPlaying()){selectedGun().setMode(i);trigger.cancel();}},
-        music:()=>audio.toggleMusic(),
+        music:toggleMusic,
         bag:()=>showLocker(),
         change:active=>{
             host.classList.toggle("touch",active);touchFiring=false;
@@ -1102,6 +1166,7 @@ export function mountBooth(app,controller) {
     function steerTouch(dt,playing) {
         // Touch sticks and controller sticks add up; only touch has a drag and a ZOOM toggle.
         const [dx,dy]=touch.active?touch.takeDrag():[0,0];
+        if(briefing==="settings"||!menuOptions.hidden)return;
         const m={x:(touch.active?touch.move.x:0)+(pad.active?pad.move.x:0),y:(touch.active?touch.move.y:0)+(pad.active?pad.move.y:0)};
         const s={x:(touch.active?touch.look.x:0)+(pad.active?pad.look.x:0),y:(touch.active?touch.look.y:0)+(pad.active?pad.look.y:0)};
         if(!playing && touch.active && touch.zoom) {touch.setZoom(false);touchButtons(held&~2);}
@@ -1244,33 +1309,48 @@ export function mountBooth(app,controller) {
     });
     model.once("error",()=>loadingFailed("midway.glb"));
     let critterSelected=false, basketSelected=false, milkSelected=false, dartsSelected=false, paperSelected=false, derbySelected=false;
-    const adsOption=ui.getElementById("ads-option"),adsGun=ui.getElementById("ads-gun");
+    const adsGun=ui.getElementById("ads-gun");
     const adsPreference="carnival-crackshot.paper.showGunInAds";
     try {adsGun.checked=localStorage.getItem(adsPreference)!=="false";} catch {}
     on(adsGun,"change",()=>{
         try {localStorage.setItem(adsPreference,String(adsGun.checked));} catch {}
     });
-    // Ski Slopes push speed: mice differ in DPI and pointer speed, so the same hand push reads at
-    // different screen speeds. The slider scales the read speed from 0.5x to 2x (2^value).
-    const pushOption=ui.getElementById("push-option"),pushGain=ui.getElementById("push-gain"),pushGainValue=ui.getElementById("push-gain-value");
-    const pushPreference="carnival-crackshot.ski.pushSpeed";
-    const applyPushGain=()=>{
-        const g=2**(+pushGain.value||0);pushGainValue.textContent=g.toFixed(2)+"×";
-        const ski=rings.find(r=>r.id==="ski");if(ski)ski.pushGain=g;
-    };
-    try {const v=localStorage.getItem(pushPreference);if(v!==null&&Number.isFinite(+v))pushGain.value=v;} catch {}
-    on(pushGain,"input",()=>{applyPushGain();try {localStorage.setItem(pushPreference,pushGain.value);} catch {}});
-    applyPushGain();
-    const dartOption=ui.getElementById("dart-gain-option"),dartGain=ui.getElementById("dart-gain");
-    const gridBooth=prizeDarts.find(b=>b.id==="griddarts");
-    const dartPref="carnival-crackshot.grid.pushSpeed";
-    function setDartGain(){
-        const g=2**Number(dartGain.value);if(gridBooth)gridBooth.pushGain=g;
-        ui.getElementById("dart-gain-value").textContent=g.toFixed(2)+"×";
+    let lookGain=1;
+    function bindGain(id,key,scale,apply) {
+        const slider=ui.getElementById(id),output=ui.getElementById(id+"-value");
+        try {
+            const saved=localStorage.getItem(key);
+            if(saved!==null&&Number.isFinite(Number(saved)))slider.value=saved;
+        } catch {}
+        const update=()=>{
+            const gain=scale(Number(slider.value));
+            output.value=gain.toFixed(2)+"×";
+            slider.setAttribute("aria-valuetext",output.value);
+            apply(gain);
+        };
+        on(slider,"input",()=>{
+            update();
+            try {localStorage.setItem(key,slider.value);} catch {}
+        });
+        update();
     }
-    try{const saved=localStorage.getItem(dartPref);if(saved!==null)dartGain.value=saved;}catch{}
-    setDartGain();
-    on(dartGain,"input",()=>{setDartGain();try{localStorage.setItem(dartPref,dartGain.value);}catch{}});
+    const ski=rings.find(b=>b.id==="ski");
+    const gridBooth=prizeDarts.find(b=>b.id==="griddarts");
+    bindGain("look-gain","carnival-crackshot.mouse.lookGain",value=>value,gain=>{lookGain=gain;});
+    bindGain("push-gain","carnival-crackshot.ski.pushSpeed",value=>2**value,gain=>{if(ski)ski.pushGain=gain;});
+    bindGain("dart-gain","carnival-crackshot.grid.pushSpeed",value=>2**value,gain=>{if(gridBooth)gridBooth.pushGain=gain;});
+    const musicOn=ui.getElementById("music-on"), musicVolume=ui.getElementById("music-volume");
+    const musicVolumeValue=ui.getElementById("music-volume-value");
+    function toggleMusic() {
+        musicOn.checked=audio.toggleMusic();
+    }
+    musicVolume.value=String(Math.round(audio.musicVolume*100));
+    musicVolumeValue.value=musicVolume.value+"%";
+    on(musicOn,"change",()=>audio.setMusicOn(musicOn.checked));
+    on(musicVolume,"input",()=>{
+        musicVolumeValue.value=musicVolume.value+"%";
+        audio.setMusicVolume(Number(musicVolume.value)/100);
+    });
     const trigger=new PaperTrigger((x,y)=>critterSelected||atWheel()?fireCritter(x,y):firePaper(x,y),
         (...points)=>critterSelected||atWheel()?null:paperSweep(...points));
     // Critter Crack Shot holds the north row's west end, so anything north of the avenue's middle and west of
@@ -1286,7 +1366,8 @@ export function mountBooth(app,controller) {
     function refreshHall(){hallAt=performance.now();scores.fetchBoard(true).then(board=>hall.update(board,scores.online));}
     const nearestMilk=()=>player.x>(stallX+milkX)/2;
     const nearestPaper=()=>!nearestMilk() && player.x>(stallX+mallardX)/2;
-    const freeWalking=()=>ready&&!atCounter&&!approaching&&!briefing&&!pavilion.active && !pusher.active&&!prizeCounter.active;
+    const menuAvailable=()=>ready&&!approaching&&!briefing&&!pavilion.active&&!pusher.active&&!prizeCounter.active;
+    const freeWalking=()=>menuAvailable()&&!atCounter&&menuOptions.hidden;
     const isPlaying=()=>atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
     function beginRound() {
         trigger.cancel();held=0;roundLogged=resultShown=false;resultWait=0;
@@ -1295,7 +1376,7 @@ export function mountBooth(app,controller) {
         else app.fire("crackshot:start");
     }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<(derbyX+mallardX)/2 && player.x>=(dartX+derbyX)/2) {
-        if(briefing) return;
+        if(briefing||!menuOptions.hidden) return;
         if(pavilion.active)return;
         if(ready && !atCounter && !approaching && pavilion.near(player)){audio.unlock();keys.clear();pavilion.enter();return;}
         if(ready && !atCounter && !approaching && pusher.near(player)) {audio.unlock();pusher.enter();return;}
@@ -1318,6 +1399,7 @@ export function mountBooth(app,controller) {
         beginRound();
     }
     function stepAway() {
+        if(briefing==="settings"){closeSettings();return;}
         strokeAim=null;
         if(briefing && briefing!=="welcome") {briefing=null;card.hidden=true;}
         if (!atCounter && !approaching) return;
@@ -1337,23 +1419,58 @@ export function mountBooth(app,controller) {
         player.copy(entryPosition);
     }
     on(leave,"click",stepAway);
+    on(lockerOpen,"click",showLocker);
+    function toggleMenu() {
+        if(!menuAvailable())return;
+        audio.sfx("cardClick");
+        if(!menuOptions.hidden){setMenuOpen(false);menuToggle.focus();return;}
+        cancelHeldInput();
+        setMenuOpen(true);
+    }
+    on(menuToggle,"click",toggleMenu);
+    on(menuSettings,"click",showSettings);
+    on(window,"pointerdown",e=>{
+        if(!menuOptions.hidden&&!e.composedPath().includes(gameMenu))setMenuOpen(false);
+    });
+    on(card,"click",e=>{if(briefing==="settings"&&e.target===card)closeSettings();});
     on(cardOk,"click",closeCard);
     on(cardClose,"click",dismissResult);
     on(handleInput,"keydown",e=>{if(e.key==="Enter"){e.preventDefault();closeCard();}});
     on(action,"click",()=>start());
     on(document,"pointerlockchange",()=>{looking=document.pointerLockElement===canvas;if(looking)dragging=false;});
     on(window,"keydown",e=>{
+        if(briefing==="settings"){
+            if(e.code==="Escape"){e.preventDefault();closeSettings();}
+            if(e.code==="Tab"){
+                const controls=[...card.querySelectorAll("button,input")].filter(element=>element.getClientRects().length&&!element.disabled);
+                const index=controls.indexOf(ui.activeElement);
+                if(index===-1||(e.shiftKey?index===0:index===controls.length-1)){
+                    e.preventDefault();
+                    controls[e.shiftKey?controls.length-1:0]?.focus();
+                }
+            }
+            return;
+        }
         if(briefing) {if(e.code==="Escape")stepAway();return;}
+        if(e.code==="KeyO"&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&menuAvailable()){
+            e.preventDefault();toggleMenu();return;
+        }
+        if(!menuOptions.hidden){
+            if(e.code==="Escape"){e.preventDefault();setMenuOpen(false);menuToggle.focus();}
+            return;
+        }
         if(pavilion.key(e)) return;
         if(pusher.key(e)) return;
         if(prizeCounter.key(e)) return;
         if(toys.key(e,freeWalking())) return;
         if(["KeyW","KeyA","KeyS","KeyD","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","ShiftLeft","ShiftRight"].includes(e.code)) {keys.add(e.code);e.preventDefault();}
         if(e.code==="KeyE" && !e.repeat) start();
-        if(e.code==="Tab" && !e.repeat) {e.preventDefault();showLocker();return;}
+        if(e.code==="Tab" && !e.repeat && !e.shiftKey && freeWalking() && !gameMenu.contains(ui.activeElement) && ui.activeElement!==lockerOpen) {
+            e.preventDefault();showLocker();return;
+        }
         if((critterSelected||paperSelected||atWheel()) && isPlaying() && ["Digit1","Digit2","Digit3"].includes(e.code)) {selectedGun().setMode(Number(e.code.slice(-1))-1);trigger.cancel();}
         if(atWheel()&&e.code==="KeyR")backroad.reload();else if(!critterSelected && !paperSelected && e.code==="KeyR") app.fire("crackshot:reload");
-        if(e.code==="KeyM" && !e.repeat) audio.toggleMusic();
+        if(e.code==="KeyM" && !e.repeat) toggleMusic();
         if(e.code==="Escape") stepAway();
     });
     on(window,"pointerdown",()=>audio.unlock());
@@ -1368,17 +1485,21 @@ export function mountBooth(app,controller) {
     const pull={active:false,x:0,y:0,dx:0,dy:0,game:null};
     function pullMove(e) {
         if(!pull.active) return;
-        if(document.pointerLockElement){pull.dx+=e.movementX||0;pull.dy+=e.movementY||0;}
-        else{pull.dx=e.clientX-pull.x;pull.dy=e.clientY-pull.y;}
-        const b=canvas.getBoundingClientRect();
-        pull.game.setPull(Math.max(0,pull.dy)/(b.height*.3));
-        pull.game.setSidePull?.(pull.dx/(b.height*.3));
+        const pullDistance=canvas.getBoundingClientRect().height*.3;
+        const samples=pull.game.setSidePull?e.getCoalescedEvents?.():null;
+        const locked=!!document.pointerLockElement;
+        for(const sample of samples?.length?samples:[e]){
+            if(locked){pull.dx+=sample.movementX||0;pull.dy+=sample.movementY||0;}
+            else{pull.dx=sample.clientX-pull.x;pull.dy=sample.clientY-pull.y;}
+            pull.game.setSidePull?.(pull.dx/pullDistance);
+        }
+        pull.game.setPull(Math.max(0,pull.dy)/pullDistance);
     }
     // A real finger on the page only reaches here when it lands on the card or a UI button; the
     // touch layer drives the game itself, through touchButtons().
     const realTouch=e=>e.isTrusted && e.pointerType!=="mouse" && touch.active;
     function buttons(e) {
-        if(realTouch(e)) return;
+        if(realTouch(e)||briefing==="settings"||!menuOptions.hidden) return;
         const now=e.buttons??0, pressed=now&~held;
         if((held&1) && !(now&1) && (milkSelected||basketSelected&&!atWheel())){
             if(!pull.active)aim(e);
@@ -1400,7 +1521,7 @@ export function mountBooth(app,controller) {
         if(pressed&1) primary(e);
     }
     function pointerMove(e) {
-        if(realTouch(e)) return;
+        if(realTouch(e)||briefing==="settings"||!menuOptions.hidden) return;
         if((critterSelected||paperSelected||atWheel()) && isPlaying()) {
             const bounds=canvas.getBoundingClientRect();
             const samples=e.getCoalescedEvents?.() ?? [];
@@ -1416,7 +1537,7 @@ export function mountBooth(app,controller) {
         if(pull.active) pullMove(e); else if(!strokeAim) aim(e);
         pusher.pointer(e);prizeCounter.pointer(e);
         if((looking||dragging) && !approaching && !atCounter && !briefing && !pavilion.active && !pusher.active && !prizeCounter.active) {
-            const k=looking?.0022:.003, d=lookDelta(e.movementX||0,e.movementY||0);
+            const k=(looking?.0022:.003)*lookGain, d=lookDelta(e.movementX||0,e.movementY||0);
             if(d){
                 panYaw=(panYaw+d[0]*k)%(2*Math.PI);
                 panPitch=Math.max(-1.2,Math.min(1.2,panPitch-d[1]*k));
@@ -1427,7 +1548,11 @@ export function mountBooth(app,controller) {
     on(window,"pointermove",e=>{if(pull.active&&e.target!==canvas)pullMove(e);});
     on(canvas,"contextmenu",e=>e.preventDefault());
     on(window,"pointerup",buttons);
-    on(window,"blur",()=>{aiming=false;held=0;pull.active=false;strokeAim=null;trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();});
+    function cancelHeldInput() {
+        aiming=false;held=0;pull.active=false;strokeAim=null;dragging=false;touchFiring=padFiring=false;
+        keys.clear();trigger.cancel();darts.cancelCharge();milk.cancelCharge();basket.cancelCharge();
+    }
+    on(window,"blur",cancelHeldInput);
     on(canvas,"pointerup",()=>dragging=false);
     on(canvas,"lostpointercapture",()=>dragging=false);
     on(canvas,"pointerdown",buttons);
@@ -1628,7 +1753,7 @@ export function mountBooth(app,controller) {
             const destination=new Vec3(focusX+(derbySelected ? -.73 : 0),1.72,critterSelected?5.05:basketSelected&&basket===barn?17.2:basket.counterZ??(basket.id?16.7:dartsSelected?6.5:4.3)), delta=destination.clone().sub(player);
             if(delta.length()<.08) {player.copy(destination);approaching=false;atCounter=true;showCard(critterSelected?"critter":basketSelected?(basket.id||"basket"):milkSelected?"milk":dartsSelected?"darts":derbySelected?"derby":paperSelected?"paper":"mallard");}
             else {player.add(delta.normalize().mulScalar(Math.min(dt*5.2,destination.distance(player))));walkingTime+=dt*9;}
-        } else if(!playing && !atCounter && ready && !briefing && !pavilion.active && !pusher.active && !prizeCounter.active) {
+        } else if(!playing && freeWalking()) {
             // Walk where you look: W/S along the facing, A/D strafe, anywhere on the lot.
             // The touch move stick adds in: a part push walks slowly, pushed to the rim it hurries.
             // On touch: a push within 15° of straight goes straight, half a push already walks at
@@ -1722,9 +1847,6 @@ export function mountBooth(app,controller) {
             duck.pivot.setLocalEulerAngles(-88*fall,0,0);
         }
         const clearAds=paperSelected && !adsGun.checked;
-        adsOption.hidden=!ready || pavilion.active || pusher.active || ((atCounter || approaching) && !paperSelected);
-        dartOption.hidden=!(ready && atCounter && basketSelected && basket===gridBooth);
-        pushOption.hidden=!(ready && atCounter && basketSelected && basket.id==="ski");
         gun.enabled=playing && (!basketSelected||atWheel()) && !milkSelected && !dartsSelected && !derbySelected && !(clearAds && ads>.82);
         const gunScale=paperSelected ? .75-.675*ads : .75;
         gun.setLocalScale(gunScale,gunScale,gunScale);
@@ -1765,6 +1887,9 @@ export function mountBooth(app,controller) {
             set(powerLabel,pitcher.powerLabel??(basketSelected?(pitcher.charging?"Release to lob":"Hold LMB for power"):!pitcher.charging?"Hold LMB · drag back for power · release":p<.5?"Weak…":p<=.8?(p>=.72?"Perfect · let go!":"Good"):"Too hard!"));
         }
         message.hidden=playing||!!briefing||pavilion.active||pusher.active||prizeCounter.active;
+        gameMenu.hidden=!menuAvailable();
+        if(gameMenu.hidden&&!menuOptions.hidden)setMenuOpen(false);
+        lockerOpen.hidden=!freeWalking();
         reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing||pavilion.active||pusher.active||prizeCounter.active;
         leave.hidden=!atCounter && !approaching;
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.

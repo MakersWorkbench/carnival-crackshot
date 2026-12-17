@@ -11,11 +11,14 @@ export function gallerySound() {
     let context, master, noise, musicLevel, speakerBus;
     // Booth game effects (milk bottles, basket, rings). They only play once the first click has run the audio device.
     const booth = boothSfx(() => context && context.state === "running" ? {context, master} : null);
-    // The music always starts with the first click or key of a visit (browsers allow no sound
-    // before one). M mutes it for this visit only: a remembered "off" left players in silence
-    // on every later visit, with M seeming to turn the music on.
-    let musicOn = true;
-    try { localStorage.removeItem("carnival-crackshot.music"); } catch { /* storage may be blocked */ }
+    const musicKey = "carnival-crackshot.music.enabled.v1";
+    const volumeKey = "carnival-crackshot.music.volume.v1";
+    let musicOn = true, musicVolume = 1;
+    try {
+        musicOn = localStorage.getItem(musicKey) !== "false";
+        const saved = localStorage.getItem(volumeKey);
+        if (saved !== null && Number.isFinite(Number(saved))) musicVolume = Math.max(0, Math.min(1, Number(saved)));
+    } catch { /* storage may be blocked */ }
     function unlock() {
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (!Audio) return;
@@ -171,16 +174,22 @@ export function gallerySound() {
     let duck = 1;
     function applyLevel(seconds = .6) {
         if (!musicLevel) return;
-        const target = musicOn ? .85 * duck : 0;
+        const target = musicOn ? .85 * musicVolume * duck : 0;
         musicLevel.gain.cancelScheduledValues(context.currentTime);
-        musicLevel.gain.setTargetAtTime(Math.max(target, .0001), context.currentTime, seconds/3);
+        musicLevel.gain.setTargetAtTime(target, context.currentTime, seconds/3);
     }
     function startMusic() {
         if (!context) return;
         if (!tracksLoading) { tracksLoading = true; loadTracks(); }
         applyLevel(1.5);
     }
-    function stopMusic() { applyLevel(.3); }
+    function setMusicOn(enabled) {
+        if (musicOn === enabled) return musicOn;
+        musicOn = enabled;
+        try { localStorage.setItem(musicKey, String(musicOn)); } catch { /* storage may be blocked */ }
+        if (musicOn) unlock(); else applyLevel(.3);
+        return musicOn;
+    }
     // Splash & Dash: a continuous water stream while spraying, and a steady soft whistle
     // only while the stream is going through the target's centre hole. The whistle's
     // pitch climbs a fifth as the player's lobster moves up the track.
@@ -248,12 +257,15 @@ export function gallerySound() {
             const next = playing ? .55 : 1;
             if (next !== duck) { duck = next; applyLevel(); }
         },
-        toggleMusic() {
-            musicOn = !musicOn;
-            if (musicOn) { unlock(); startMusic(); } else stopMusic();
-            return musicOn;
-        },
+        setMusicOn,
+        toggleMusic: () => setMusicOn(!musicOn),
         get musicOn() { return musicOn; },
+        get musicVolume() { return musicVolume; },
+        setMusicVolume(volume) {
+            musicVolume = Math.max(0, Math.min(1, volume));
+            try { localStorage.setItem(volumeKey, String(musicVolume)); } catch { /* storage may be blocked */ }
+            applyLevel(.15);
+        },
         // Where the player stands on the midway: sets how loud each booth and the pole speakers are.
         listen(x, z) {
             if (listener && listener.x === x && listener.z === z) return;

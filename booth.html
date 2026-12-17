@@ -10,13 +10,16 @@ button:focus-visible{outline:3px solid white}
 #sight{position:absolute;width:10px;height:10px;border:1px solid #fff9dc;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #281510}
 #sight.hit{border-color:#ffbf44;box-shadow:0 0 0 3px #ed9b38}
 #scope{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at var(--x,50%) var(--y,50%),transparent 0,transparent 24%,#0a0504b3 78%,#0a0504f0 100%)}
-#leave{position:absolute;right:16px;top:16px;padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
-:is(#push-option,#dart-gain-option){position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:8px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif}
-:is(#push-option,#dart-gain-option) input{width:130px;accent-color:#d9a64e;cursor:pointer}
-:is(#push-option,#dart-gain-option) output{min-width:3.4em;font-variant-numeric:tabular-nums}
-:host(.touch) :is(#push-option,#dart-gain-option){left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px)}
-#ads-option{position:absolute;left:16px;top:16px;pointer-events:auto;display:flex;align-items:center;gap:7px;background:#231817ed;color:#ffebc9;border:1px solid #a7814e;border-radius:4px;padding:6px 10px;font:600 14px system-ui,sans-serif;cursor:pointer}
-#ads-gun{accent-color:#ba563a}
+#leave{position:absolute;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);padding:7px 12px;background:#231817e8;font:600 14px system-ui,sans-serif}
+#controls-strip{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+#controls-strip #prompt{margin:0}
+#locker-open,#menu-toggle,#menu-settings{background:#231817ed;border-color:#a7814e;font:700 14px system-ui,sans-serif;padding:7px 12px}
+#locker-open:hover,#game-menu button:hover{background:#78372b}
+#game-menu{position:absolute;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);z-index:6;text-align:right}
+#menu-toggle{display:inline-grid;place-content:center;gap:4px;width:44px;height:44px}
+#menu-toggle span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor}
+#menu-options{margin-top:6px}
+#menu-settings{min-height:44px}
 #reticle{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff3d6;box-shadow:0 0 0 1.5px #2a1610,0 0 6px #ffcf82}
 /* Full-screen loading screen: a painted night midway (public/loader-bg.webp, with the
    tent-stripe wall behind it until it arrives) and a lit marquee title. It stays
@@ -155,6 +158,26 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 #card-rules.stats li.form form{display:flex;gap:6px;align-items:center;flex:1 1 100%;margin-top:4px}
 #card-rules.stats li.form input{flex:1 1 auto;min-width:0;padding:4px 8px;border:2px solid #b8893e;border-radius:6px;background:#fffaf0;font:600 13px ui-monospace,monospace;text-transform:uppercase}
 #card-rules.stats li.dim{color:#7a5a44;font-style:italic;justify-content:center}
+#settings-content{text-align:left;max-height:min(520px,max(110px,calc(100dvh - 195px)));overflow:auto;scrollbar-gutter:stable;margin-bottom:14px;padding:0 5px;font:600 14px/1.45 system-ui,sans-serif}
+.marquee:has(#settings-content:not([hidden])){width:min(560px,calc(100vw - 62px))}
+.bill:has(#settings-content:not([hidden])) :is(.kicker,.rule){display:none}
+#card-tagline:empty,#card-fine:empty{display:none}
+#settings-content fieldset{margin:0 0 10px;padding:0;border:0;min-width:0}
+#settings-content legend{width:100%;box-sizing:border-box;padding-bottom:4px;border-bottom:2px solid #b8893e;color:#7a2a20;font-weight:800}
+#settings-content label{display:flex;align-items:center;gap:8px;padding:6px 0;flex-wrap:wrap}
+#settings-content label span{flex:1 0 150px}
+#settings-content input:is([type=range],[type=checkbox]){accent-color:#7a2a20;cursor:pointer}
+#settings-content input[type=range]{flex:1 1 104px;max-width:160px;min-width:82px}
+#settings-content output{min-width:4.2em;text-align:right;font-variant-numeric:tabular-nums}
+#settings-content :focus-visible,#card-rules .locker-key:focus-visible{outline:2px solid #7a2a20;outline-offset:2px}
+#settings-keys{list-style:none;margin:0;padding:0}
+#card .locker-key{width:100%;box-sizing:border-box;font:600 14px/1.45 ui-monospace,monospace}
+#settings-keys li{padding:5px 0}
+#settings-keys .row-btn{padding:5px 12px;margin:3px 0 0;font:700 13px system-ui,sans-serif}
+#settings-keys form{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#settings-keys input{flex:1 1 130px;min-width:0;padding:6px 8px;border:2px solid #b8893e;border-radius:4px;font:inherit}
+#settings-keys .note{flex:1 0 100%}
+#settings-keys .note:empty{display:none}
 #card-rules.stats .tag{flex:0 0 auto;font:900 11px system-ui,sans-serif;letter-spacing:.08em;color:#fff7e0;background:#b5281f;border-radius:10px;padding:2px 8px;margin-left:8px;align-self:center}
 #card-actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center}
 #card-close{padding:9px 20px;border-radius:30px;border:2px solid #b8893e;background:#f6e7c4;color:#7a2a20;box-shadow:none;font:700 15px system-ui,sans-serif}
@@ -186,16 +209,17 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 :host(.touch) #hud{font-size:12px;line-height:1.45;padding:5px 10px}
 :host(.touch) #prompt{font-size:13px;padding:5px 10px}
 :host(.touch) #power{bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:min(300px,34vw)}
-:host(.touch) #leave{z-index:5;pointer-events:auto;right:calc(env(safe-area-inset-right,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px);padding:10px 16px;font-size:15px}
-:host(.touch) #ads-option{left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 10px)}
+:host(.touch) #leave{z-index:5;pointer-events:auto;padding:10px 16px;font-size:15px}
+:host(.touch) #locker-open{display:none}
 :host(.touch) #walkup{top:44%}
 :host(.touch) #walkup-verb{display:none}
 </style>
-<div id="message"><p id="prompt" role="status">Opening the midway…</p><button id="action" hidden>Play again</button></div>
+<div id="message"><div id="controls-strip"><p id="prompt" role="status">Opening the midway…</p><button id="locker-open" hidden>Prize Locker <kbd>Tab</kbd></button></div><button id="action" hidden>Play again</button></div>
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
-<label id="ads-option" hidden><input type="checkbox" id="ads-gun" checked>Show gun in ADS</label>
-<label id="dart-gain-option" hidden title="Adjust for your mouse. Lower the setting if your normal push overshoots green, or raise it if it falls short.">Dart sensitivity <input type="range" id="dart-gain" min="-2" max="2" step=".05" value="0"><output id="dart-gain-value">1.00×</output></label>
-<label id="push-option" hidden title="Match the roll to your mouse: lower if every push rolls too hard, higher if pushes roll too soft">Push speed <input type="range" id="push-gain" min="-1" max="1" step=".05" value="0"><output id="push-gain-value">1.00×</output></label>
+<div id="game-menu" hidden>
+  <button id="menu-toggle" aria-label="Game menu" aria-expanded="false" aria-controls="menu-options" title="Game menu · O"><span></span><span></span><span></span></button>
+  <div id="menu-options" hidden><button id="menu-settings">Settings</button></div>
+</div>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>
 <div id="scope" hidden></div><div id="hud" hidden></div><div id="sight" hidden></div><div id="reticle" hidden></div>
@@ -209,6 +233,21 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
     <div id="card-name" hidden><label for="handle">Your handle</label><input id="handle" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Your name"><p id="handle-note"></p></div>
     <div id="card-tabs" role="tablist" hidden></div>
     <ul id="card-rules"></ul>
+    <div id="settings-content" hidden>
+      <fieldset>
+        <legend>Controls</legend>
+        <label><span>Mouse look sensitivity</span><input id="look-gain" type="range" min=".25" max="3" step=".05" value="1" aria-label="Mouse look sensitivity"><output id="look-gain-value" for="look-gain"></output></label>
+        <label><span>Paper Punch · Show gun in ADS</span><input id="ads-gun" type="checkbox" checked></label>
+        <label><span>Target Darts · Throw sensitivity</span><input id="dart-gain" type="range" min="-2" max="2" step=".05" value="0" aria-label="Target Darts throw sensitivity"><output id="dart-gain-value" for="dart-gain"></output></label>
+        <label><span>Ski Slopes · Push sensitivity</span><input id="push-gain" type="range" min="-1" max="1" step=".05" value="0" aria-label="Ski Slopes push sensitivity"><output id="push-gain-value" for="push-gain"></output></label>
+      </fieldset>
+      <fieldset>
+        <legend>Audio</legend>
+        <label><span>Midway music</span><input id="music-on" type="checkbox"></label>
+        <label><span>Music volume</span><input id="music-volume" type="range" min="0" max="100" step="1" aria-label="Music volume"><output id="music-volume-value" for="music-volume"></output></label>
+      </fieldset>
+      <fieldset><legend>Locker key</legend><ul id="settings-keys"></ul></fieldset>
+    </div>
     <div id="card-actions"><button id="card-ok">OK · Let's play!</button><button id="card-close" hidden>Close</button></div>
     <p class="fine" id="card-fine"></p>
   </div></div>

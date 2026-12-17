@@ -112,11 +112,21 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
     return {id,title,x,eye,look,pick(){},still,standX:x,reach:4.94,counterZ,loaded:shop.loaded,fov:39,
         get state(){return state;},get power(){return pitch.power;},get charging(){return pitch.charging;},
         showGreen:true,green:[MEDIUM,1],
-        get powerLabel(){return !pitch.charging?"Hold LMB · drag back for power · release":pitch.power>MEDIUM?"Release to throw":"Pull past 50%";},
+        get powerLabel(){
+            if(!pitch.charging)return "Hold LMB · pull straight down · release";
+            if(pitch.power<=MEDIUM)return "Pull past 50%";
+            if(Math.abs(sidePull)>.025)return sidePull<0?"Throw veers left":"Throw veers right";
+            return "Release to throw";
+        },
         start(){reset();state="playing";audio.sfx("roundStart");},leave:reset,
         charge(){if(state==="playing"&&!flight&&!pitch.charging){sidePull=0;pitch.begin();audio.sfx("windup");}},
         setPull(p){pitch.setPull(p);},
-        setSidePull(p){if(pitch.charging)sidePull=Math.max(-1,Math.min(1,p));},
+        setSidePull(p){
+            if(!pitch.charging)return;
+            // Keep the furthest deviation from the starting line, even if the mouse comes back.
+            const deviation=Math.max(-1,Math.min(1,p));
+            if(Math.abs(deviation)>Math.abs(sidePull))sidePull=deviation;
+        },
         cancelCharge(){pitch.release();},
         release(origin,aim){
             if(!pitch.charging)return;
@@ -125,7 +135,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
             // Follow the aim ray tier by tier, front (lowest) first; the first plate it meets takes the ball.
             // Strong pitches stay on target even at full pull. Only soft tosses fall short.
             const direction=aim.clone().sub(origin).normalize(),speed=pitchSpeed(power);
-            direction.x+=sidePull*.12;
+            direction.x+=sidePull*.18;
             direction.normalize();
             const timeTo=zz=>(STADIUM.z+zz-origin.z)/(speed*direction.z);
             const at=zz=>{
