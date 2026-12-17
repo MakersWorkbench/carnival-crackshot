@@ -4,7 +4,8 @@ import {midwayProps} from "./midway-props.js";
 import { batchStatic } from "./static-batch.js";
 import campUrl from "./models/camp.glb?url";
 import clubUrl from "./models/club.glb?url";
-import { SkiStroke } from "./ski-stroke.mjs";
+import keeperUrl from "./models/keeper.glb?url";
+import { SkiStroke, speedPower } from "./ski-stroke.mjs";
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
@@ -19,7 +20,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     resources.push(dressBooth(app,root,BOOTHS[id],fetchModel));
     const url=camp?campUrl:clubUrl,filename=camp?"camp.glb":"club.glb";
     const asset=new Asset(title,"container",{url,filename});
-    const loaded=fetchModel(url).then(blob=>new Promise((resolve,reject)=>{
+    const boothReady=fetchModel(url).then(blob=>new Promise((resolve,reject)=>{
         asset.file={url:blob,filename};
         asset.once("error",reject);
         asset.once("load",()=>{
@@ -55,11 +56,13 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     }
     const box=(p,m,pos,size)=>solid(p,m.name,"box",m,pos,size);
     const orb=(p,m,pos,size)=>solid(p,m.name,"sphere",m,pos,size);
-    const metal=coat("Rail steel","#384252"),white=coat("Ivory","#fff6dc"),gold=coat("Saffron","#ffae24");
+    const metal=coat("Rail steel","#384252");
     const offsets=camp?[-3.45,-1.15,1.15,3.45]:[-2.8,0,2.8];
     // Soccer balls sit on the penalty marks at the front of the pitch, 7.85 m from the goal line.
     const goals=[],pieces=[],count=camp?5:3,SPOT=2.0;
     const keeper=group(root,"Diving keeper"), carriage=group(keeper,"Number one");
+    let keeperReady,head;
+    const limbs=[];
     if(camp){
         const wood=coat("Hickory","#ad592e"),steel=coat("Satin steel","#becad0");
         const face=graphic("Growth rings",768,768,c=>{
@@ -122,32 +125,29 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             // front of the terrace trim and under the batten plush (lowest 3.0).
             for(const zz of s<0?[-1.1,-3.7]:[.9,-3.7])box(root,crest,[s*4.6075,2.55,zz],[.62,.82,.025]).setLocalEulerAngles(0,-s*90,0);
         }
-        box(keeper,metal,[0,.54,0],[.12,1,.1]);
-        // The modelled keeper (midway2-props.glb "Soccer keeper model", built in the carriage's frame: flat cap,
-        // moustache, padded gloves) replaces this box stand-in once it loads. Saves are measured in tick() and
-        // do not depend on either.
-        const standIn=group(carriage,"Stand-in keeper");
-        box(standIn,gold,[0,0,0],[.84,1.03,.31]);
-        box(standIn,crest,[.215,.235,.164],[.22,.29,.012]);
-        for(const h of [-.24,-.33])box(standIn,white,[0,h,.16],[.84,.045,.012]);
-        orb(standIn,metal,[0,.78,0],[.55,.54,.48]);
-        box(standIn,white,[0,.8,.221],[.34,.077,.04]);
-        for(const s of [-1,1]){
-            box(standIn,metal,[s*.24,-.79,0],[.25,.7,.25]);
-            box(standIn,gold,[s*.71,.33,0],[.66,.24,.23]);
-            orb(standIn,white,[s*1.08,.33,0],[.37,.43,.36]);
-            box(standIn,white,[s*.24,-1.12,.08],[.31,.18,.4]);
-        }
-        const kit=midwayProps(app,fetchModel);resources.push({destroy:()=>kit.release()});
-        kit.node("Soccer keeper model").then(n=>{
-            if(!n||!carriage.parent){n?.destroy();return;}
-            // The same canopy fill as the pitch model, so the kit and face read under the goal lights.
-            for(const m of new Set(n.findComponents("render").flatMap(r=>r.meshInstances.map(mi=>mi.material)))){
-                if(m.emissive.r+m.emissive.g+m.emissive.b>0)continue;
-                m.emissive.copy(m.diffuse);m.emissiveIntensity=.42;m.update();
-            }
-            carriage.addChild(n);standIn.enabled=false;
-        }).catch(err=>console.warn("Soccer keeper:",err));
+        const player=new Asset("Midway Athletic keeper","container",{url:keeperUrl,filename:"keeper.glb"});
+        keeperReady=fetchModel(keeperUrl).then(blob=>new Promise((resolve,reject)=>{
+            player.file={url:blob,filename:"keeper.glb"};
+            player.once("error",reject);
+            player.once("load",()=>{
+                const model=player.resource.instantiateRenderEntity();
+                carriage.addChild(model);
+                // The roof shadows the goal. Keep the kit colours visible in the shade.
+                const kit=model.findComponents("render")[0].meshInstances[0].material;
+                kit.emissive.set(1,1,1);
+                kit.emissiveVertexColor=true;
+                kit.emissiveIntensity=.48;
+                kit.update();
+                head=model.findByName("Keeper head");
+                for(const side of ["L","R"]){
+                    limbs.push({sign:side==="L"?-1:1,arm:model.findByName("Keeper arm "+side),leg:model.findByName("Keeper leg "+side)});
+                }
+                resolve();
+            });
+            app.assets.add(player);
+            app.assets.load(player);
+        }));
+        resources.push({destroy(){app.assets.remove(player);player.unload();}});
         const leather=graphic("Match ball",512,256,c=>{
             c.fillStyle="#fffbea";c.fillRect(0,0,512,256);c.fillStyle="#122137";
             for(let j=0;j<5;j++)for(let i=-1;i<6;i++){
@@ -161,6 +161,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         for(const a of offsets)pieces.push(orb(root,leather,[a,.2,SPOT],[.32,.32,.32]));
     }
 
+    const loaded=Promise.all([boothReady,keeperReady]);
     const eye=new Vec3(),look=new Vec3(),stroke=new SkiStroke();
     let lane=1,state="idle",clock=0,score=0,thrown=0,hits=0,message="",flight=null,charging=false,power=0;
     // Soccer keeper (2026-12-15): his place on the line, sideways speed, dive (carriage offset, m) and jump.
@@ -206,10 +207,20 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         }
         kv=clamp(kv+clamp((want-kx)*9-kv,-dt*22,dt*22),-top,top);kx+=kv*dt;
         const bounce=!f&&state==="playing"?.035*Math.abs(Math.sin(clock*5.2)):0;
-        keeper.setLocalPosition(kx,.04,-5.59);
-        keeper.setLocalEulerAngles(0,.7*Math.atan2(ball.x-kx,Math.max(2,ball.z+5.59))*180/Math.PI,0);
-        carriage.setLocalPosition(kd,1.29+.24*Math.abs(kd)+kl+bounce,0);
+        // Keep the entire silhouette inside the posts. Only the head turns in depth.
+        kx=clamp(kx,-2.23-kd,2.23-kd);
+        keeper.setLocalPosition(kx,.04,-5.42);
+        carriage.setLocalPosition(kd,1.25+.24*Math.abs(kd)+kl+bounce,0);
         carriage.setLocalEulerAngles(0,0,-42*kd);
+        const turn=Math.atan2(ball.x-kx-kd,Math.max(2,ball.z+5.42))*180/Math.PI;
+        head?.setLocalEulerAngles(0,clamp(turn,-38,38),24*kd);
+        for(const limb of limbs){
+            const reach=limb.sign*kd;
+            // Compensate for body roll on the reaching side and keep the glove below the bar.
+            limb.angle=-10+Math.max(0,reach)*32+kl*32;
+            limb.arm.setLocalEulerAngles(0,0,limb.sign*limb.angle);
+            limb.leg.setLocalEulerAngles(0,0,-kd*22+kv*3*Math.sin(clock*14)*limb.sign);
+        }
     }
     function tick(dt){
         clock+=dt;
@@ -219,12 +230,12 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         const t=f?Math.min(1,f.age/f.duration):0;
         if(!camp)keeperTick(dt,f,t);
         if(!camp)eye.x+=(standX-eye.x)*Math.min(1,dt*5);
-        if(charging)power=stroke.power(performance.now());
+        if(charging)power=camp?stroke.power(performance.now()):kickStroke(performance.now()).power;
         if(!f)return;
         const p=f.piece;
         if(f.done){
             const u=Math.min(1,(f.age-f.duration)/.38);
-            if(!camp)p.setLocalPosition(f.x,.2+(f.y-.2)*(1-u),f.end+u*(f.saved?2:-.05));
+            if(!camp)p.setLocalPosition(f.x,.2+(f.y-.2)*(1-u),f.end+u*(f.rebound?2:-.05));
             // A bad rotation strikes handle first and clatters down to the shavings at the foot of the round or wall.
             else if(f.off)p.setLocalPosition(f.x,f.y+(.08-f.y)*u*u,f.wallZ+.35*u);
             if(f.age>=f.duration+.46){
@@ -251,16 +262,33 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             message=points?"+"+points:f.off?"Handle first · bounced off":"Back wall";
         }else{
             // The keeper's body in the carriage frame: trunk and legs, outstretched arms, head.
-            const a=kd*42*Math.PI/180,dx=f.x-kx-kd,dy=f.y-1.33-.24*Math.abs(kd)-kl;
-            const u=Math.abs(dx*Math.cos(a)-dy*Math.sin(a)),v=dx*Math.sin(a)+dy*Math.cos(a);
-            f.saved=(u<.55&&v>-1.31&&v<.63)||(u<1.39&&Math.abs(v-.33)<.33)||(Math.hypot(u,v-.78)<.43);
+            const a=kd*42*Math.PI/180,dx=f.x-kx-kd,dy=f.y-1.29-.24*Math.abs(kd)-kl;
+            const lateral=dx*Math.cos(a)-dy*Math.sin(a),v=dx*Math.sin(a)+dy*Math.cos(a);
+            const u=Math.abs(lateral);
+            const glove=limbs.some(({sign,angle})=>{
+                if(sign*lateral<0)return false;
+                const arm=angle*Math.PI/180;
+                const reach=clamp((u-.29)*Math.cos(arm)+(v-.34)*Math.sin(arm),0,.86);
+                return Math.hypot(u-.29-reach*Math.cos(arm),v-.34-reach*Math.sin(arm))<.27;
+            });
+            f.saved=(u<.46&&v>-1.31&&v<.56)||glove||Math.hypot(u,v-.72)<.36;
             if(!f.saved&&Math.abs(f.x)<=3.53&&f.y>=.2&&f.y<=3.02)
                 points=Math.abs(f.x)<2.6?1:Math.abs(f.y-1.64)>.78?3:2;
             message=points?"Goal +"+points:f.saved?"Saved":f.y>3.02&&Math.abs(f.x)<=3.7?"Over the bar":"Wide";
-            if(!points)f.saved=true;
+            f.rebound=!points;
         }
         score+=points;if(points)hits++;
-        audio.sfx(points===(camp?5:3)?"goldBell":points?"scorePop":"rimTock");
+        if(camp)audio.sfx(f.off?"ballWood":"axeBite");
+        else audio.sfx(points?"goalNet":f.saved?"gloveSave":"ballFloor");
+        if(points)audio.sfx(points===(camp?5:3)?"goldBell":"scorePop",{delay:.09});
+    }
+    // Average the forward sweep so a single fast mouse event cannot dominate.
+    function kickStroke(time){
+        const speed=stroke.sweepSpeed(time);
+        const finish=stroke.finish(time);
+        const slope=stroke.forwardSlope(time);
+        const curl=finish.moving ? .6*slope+.4*clamp(finish.slope,-1,1) : slope;
+        return {power:speed ? speedPower(speed) : 0,slope:curl};
     }
     // Once every model and prop is in: one draw per material, leaving the rounds, axes, balls and keeper that tick() moves.
     function still(){
@@ -285,7 +313,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         release(origin,aim,ads,time){
             if(!charging)return;
             charging=false;
-            const shot=stroke.release(time);
+            const shot=camp?stroke.release(time):kickStroke(time);
             power=0;
             if(!shot.power){message=camp?"Pull down to throw":"Push the mouse forward to kick";return;}
             const end=camp?-6.56:-5.85,ratio=(z-end-origin.z)/(aim.z-origin.z);
@@ -301,20 +329,22 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             let bend=0,p=shot.power;
             if(!camp){
                 const curl=clamp(shot.slope,-1.4,1.4),over=clamp((p-.78)/.22,0,1);
-                sx+=curl*1.15+gauss()*(.12+.85*over);
-                sy+=(p-.62)*.9+over*(1.7+.3*gauss());
+                sx+=curl*1.1+gauss()*.45*over;
+                sy+=over*over*1.45;
                 if(p<.45)sy=.2+(sy-.2)*p/.45;
                 bend=curl*1.6;
             }
-            const x0=offsets[lane],y0=camp?1.42:.2,z0=camp?3.55:SPOT,loft=camp?3:.6+.5*(1-p);
+            const x0=offsets[lane],y0=camp?1.42:.2,z0=camp?3.55:SPOT;
+            const duration=camp ? .62-.27*p : 1.04-.6*p;
+            const loft=camp ? 3 : Math.min(1.1,4.905*duration**2)*Math.min(1,p/.45);
             flight={age:0,spin,off,piece,end,bend,x0,
-                duration:camp?.62-.27*p:1.05-.55*p,
+                duration,
                 react:.13+.07*Math.random(),err:gauss()*.5,errY:gauss()*.35,
                 x:camp?offsets[lane]+clamp(dx,-1.14,1.14):clamp(sx,-4.5,4.5),
                 // Every axe carries to the rounds at the height it was aimed; power only sets its turns (and so whether it sticks).
                 y:clamp(camp?sy+(p-.56)*.25:sy,camp?.55:.15,camp?3:4.2),
                 at(t){return {x:this.x0*(1-t)+this.x*t+this.bend*(t*t-t),y:y0*(1-t)+this.y*t+loft*t*(1-t),z:z0*(1-t)+this.end*t};}};
-            audio.sfx("throw");
+            audio.sfx(camp?"axeWhoosh":"bootKick",{vel:p});
         },
         get hud(){return score+" pts   ·   "+(count-thrown)+(camp?" axes":" kicks")+" left    "+message;},
         get result(){return score+" pts · "+(camp?(score>=17?"Blue ox plush · 15 tickets":score>=12?"Stump plush · 10 tickets":score>=6?"Axe plush · 4 tickets":"No prize"):score>=5?"10 tickets":score>=2?"4 tickets":"No prize");},

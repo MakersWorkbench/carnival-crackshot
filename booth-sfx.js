@@ -312,6 +312,47 @@ const SOUNDS = {
         }
         v.hiss(t,{f:1280,q:2.6,peak:.1,decay:.22});
     },
+    bootKick(v,t,o) {
+        v.hiss(t,{f:1100,f1:4300,peak:.12,decay:.052});
+        v.thud(t+.012,96*o.p,.21+.21*o.vel,.14);
+        v.osc(t+.012,"sine",280*o.p,104,.08+.12*o.vel,.105);
+    },
+    gloveSave(v,t,o) {
+        v.thud(t,135*o.p,.26,.12);
+        v.hiss(t,{f:1600,f1:430,peak:.19,decay:.09});
+        v.thud(t+.053,86,.09,.075);
+    },
+    goalNet(v,t,o) {
+        v.thud(t,92*o.p,.18,.13);
+        v.hiss(t,{f:4200,f1:640,peak:.16,decay:.29});
+        for(let i=0;i<5;i++)v.wood(t+.032*i,rnd(460,780),.062-i*.009,.044);
+    },
+    axeWhoosh(v,t,o) {
+        v.hiss(t,{f:420,f1:2300,peak:.16,attack:.045,decay:.15});
+        v.hiss(t+.14,{f:1450,f1:310,peak:.12*o.vel,decay:.18});
+    },
+    axeBite(v,t,o) {
+        v.wood(t,215*o.p,.31,.13);
+        v.thud(t,78,.23,.23);
+        v.partials(t+.012,620*o.p,BRASS,.043,.24);
+    },
+    hullBreak(v,t,o) {
+        v.thud(t,104*o.p,.29,.21);
+        v.hiss(t,{f:3700,f1:470,peak:.21,decay:.16});
+        for(let i=0;i<6;i++)v.wood(t+i*.021,rnd(210,830),.18/(1+i*.6),.082);
+    },
+    bingoPocket(v,t,o) {
+        v.wood(t,480*o.p,.15,.045);
+        v.wood(t+.056,318*o.p,.12,.06);
+        v.thud(t+.1,165,.09,.095);
+    },
+    chinaSpin(v,t,o) {
+        for(let i=0;i<3;i++)v.glass(t+i*.105,1560*o.p,.085/(i+1),.19);
+        v.wood(t+.05,650,.045,.05);
+    },
+    jackpotRun(v,t) {
+        [523,659,784,1047,1319,1568].forEach((hz,i)=>v.bell(t+i*.065,hz,.085,.36));
+    },
     broadsideBoom(v,t) {
         v.thud(t,123,.62,.57);
         v.hiss(t,{f:2400,f1:110,peak:.55,decay:.48});

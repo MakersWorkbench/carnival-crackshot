@@ -54,6 +54,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     const ENTER=5.95,SPAN=11.9,GAP=2.45,PORT=4.69;
     const lanes=[0,1,2].map(()=>({wait:0,extra:0}));
     const ball=orb(root,duck?red:ink,0,0,0,.125,.125,.125);
+    let impact,impactTime=0;
     let lane=0,state,projectile,score,hits,ships,rolls,thrown,charging,power,pins,cycle,clock=0,message;
     // Broadside's aim circle swells and shrinks at random. Its radius is how far the shot can stray, as a slope
     // (metres off per metre out), so the circle on screen covers exactly where the ball can go.
@@ -102,7 +103,12 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         }
         // Pooled hit debris: torn planks and splinters in the hull's coat and bare wood, and white-hot sparks.
         const wood=coat("Splinter","#e3bf86"),coats=["#c12e20","#134976","#086956"].map((c,k)=>coat("Plank "+k,c));
-        const spark=coat("Shot spark","#ff9330");spark.emissiveIntensity=2.4;spark.update();
+        const spark=coat("Shot spark","#ffae35");
+        spark.emissiveIntensity=4.5;spark.update();
+        const core=coat("Impact core","#fff1ab");
+        core.emissiveIntensity=6;core.update();
+        impact=orb(root,core,0,0,0,.01,.01,.01);
+        impact.enabled=false;
         for(let k=0;k<54;k++){const e=box(root,wood,0,0,0,.01,.01,.01);e.enabled=false;debris.push({e,life:0,spark:false,wood,coats});}
         for(let k=0;k<36;k++){const e=orb(root,spark,0,0,0,.01,.01,.01);e.enabled=false;debris.push({e,life:0,spark:true});}
     }
@@ -251,6 +257,10 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     }
     // Wood flies off the hull toward the counter with sparks from the shot; gravity and tumble, then they shrink away.
     function burst(s,x0,y0,z0){
+        impactTime=.105;
+        impact.setLocalPosition(x0,y0,z0+.035);
+        impact.setLocalScale(.23,.23,.08);
+        impact.enabled=true;
         let planks=0,chips=0,glints=0;
         for(const p of debris){
             if(p.life>0)continue;
@@ -258,17 +268,25 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             const big=!p.spark&&planks<4&&chips>=8;
             if(p.spark)glints++;else if(big)planks++;else chips++;
             if(!p.spark)p.e.render.material=big||chips%3===0?p.coats[s.row]:p.wood;
-            p.size=p.spark?[.0065,.0065,.05+Math.random()*.05]:big?[.1+Math.random()*.07,.032,.013]:[.011+Math.random()*.01,.045+Math.random()*.08,.008];
+            p.size=p.spark?[.022,.022,.09+Math.random()*.13]:big?[.1+Math.random()*.07,.032,.013]:[.011+Math.random()*.01,.045+Math.random()*.08,.008];
             const a=Math.random()*Math.PI*2,out=p.spark?2.2+Math.random()*3:.8+Math.random()*1.8;
             p.pos=[x0,y0,z0];
             p.vel=[Math.cos(a)*out,(p.spark?.4:1.1)+Math.sin(a)*out*.7+Math.random()*(p.spark?.8:1.6),.5+Math.random()*(p.spark?2.6:1.5)];
             p.rot=[Math.random()*360,Math.random()*360,Math.random()*360];
             p.spin=[(Math.random()-.5)*1400,(Math.random()-.5)*1400,(Math.random()-.5)*1400];
             p.life=p.max=p.spark?.35+Math.random()*.4:.75+Math.random()*.55;
+            p.e.setLocalPosition(...p.pos);
+            p.e.setLocalScale(...p.size);
             p.e.enabled=true;
         }
     }
     function fly(dt){
+        if(impactTime>0){
+            impactTime=Math.max(0,impactTime-dt);
+            const radius=.23*impactTime/.105;
+            impact.setLocalScale(radius,radius,.08);
+            impact.enabled=impactTime>0;
+        }
         for(const p of debris){
             if(p.life<=0)continue;
             p.life-=dt;
@@ -292,6 +310,8 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     function reset(){
         state="idle";charging=ball.enabled=false;message="";
         score=hits=ships=thrown=power=cycle=0;projectile=null;rolls=[];pins=rack();
+        if(impact){impact.enabled=false;impactTime=0;}
+        for(const p of debris){p.life=0;p.e.enabled=false;}
         fleet.forEach(s=>{clearShip(s);s.on=false;});
         if(!duck)for(let row=0;row<3;row++){
             // Two ships already under way in each row, at their own spacing.
@@ -434,10 +454,12 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             let points=50;
             if(s.damage.length===3){s.sink=.001;ships++;points+=(s.row+1)*100;}
             score+=points;message=(s.sink?"Sunk +":"Hit +")+points;
-            audio.sfx(s.sink?"goldBell":"scorePop");
+            audio.sfx("hullBreak");
+            audio.sfx(s.sink?"goldBell":"scorePop",{delay:.09});
+            if(s.sink)audio.sfx("pondSplash",{delay:.24});
             projectile=null;break;
         }
-        if(b.d>7||yy<0||Math.abs(xx)>4.72){projectile=null;if(!message)message="Miss";}
+        if(b.d>7||yy<0||Math.abs(xx)>4.72){projectile=null;if(!message){message="Miss";audio.sfx("splashHit",{vel:.45});}}
         if(!projectile){ball.enabled=false;if(thrown===18)state="results";}
     }
     pick(x);reset();
@@ -477,7 +499,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
     // Once every model and prop is in: one draw per material for the booth, the pins, ships, cords, ball and aimed cannon left
     // alone since tick() moves or hides them. Each duckpin's four parts become two (porcelain and band) under its own group.
     function still(){
-        const moving=new Set([ball,cannon,...views.flat().flatMap(p=>[p.g,p.cord]),...fleet.map(s=>s.g),...debris.map(p=>p.e)]);
+        const moving=new Set([ball,cannon,impact,...views.flat().flatMap(p=>[p.g,p.cord]),...fleet.map(s=>s.g),...debris.map(p=>p.e)]);
         batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
         for(const {g} of views.flat())batchStatic(app,"Duckpin static",[...g.children]);
         // Fifty pins of one shape and their cords: drawn as copies, two calls for the pins and one for the

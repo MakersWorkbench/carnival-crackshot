@@ -149,6 +149,7 @@ function rigChase(ctx) {
         },
         result(out) {
             stopped = out.slot; won = out.tickets;
+            if (tier(stopped, starAt) === 0) ctx.sound("jackpotRun");
             // the light was where the wallet says when the button went down; it settles there with a little overshoot
             coast = {t: 0};
             put(out.slot);

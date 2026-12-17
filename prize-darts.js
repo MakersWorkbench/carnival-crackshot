@@ -265,7 +265,9 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
             if(!grid && f.points===50)bulls++;
             values.push(f.points);thrown++;score+=f.points;if(f.points)hits++;f.pin.enabled=f.stuck;
             message=f.fault?f.fault+" · 0":alreadyUsed?"Torn square · 0":f.points?"+"+f.points:f.stuck?"Zero":"Miss";
-            audio.sfx(f.points?"scorePop":"ballFloor");
+            audio.sfx(f.stuck?"dartThunk":"ballFloor");
+            if(grid&&f.cell>=0&&!alreadyUsed)audio.sfx("paperTear",{vel:.4});
+            if(f.points)audio.sfx("scorePop",{delay:.065});
             if(values.length===3 && !grid){
                 roundScores.push(values.reduce((sum,n)=>sum+n,0));roundHighs.push(Math.max(...values));
                 state="returning";returnTime=0;audio.sfx("carrier");

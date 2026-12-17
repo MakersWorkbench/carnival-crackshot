@@ -421,7 +421,7 @@ export function mountBingo(app,world,group,solid,finish,audio,getUI){
                 if(b.y<.99){resolve(drop.n);drop=null;break}
             }else if(b){
                 const n=step(b,g.holes,angle,h);
-                if(n)drop=g.holes.find(h=>h.n===n);
+                if(n){drop=g.holes.find(h=>h.n===n);audio.sfx("bingoPocket");}
 
             }
         }

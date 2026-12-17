@@ -101,6 +101,8 @@ export function controls(audio,scores){
     if(s.id==="blocks"){
        s.times.push(t);s.t=0;
        const row=stack(s.times).at(-1);
+       audio.sfx("blockSlam",{row:s.times.length});
+       if(row.right<=row.left)sound("ballFloor",.45);
        if(row.right>row.left&&s.times.length<10){
           sound("scorePop");
           if(s.times.length===6){s.offer=true;s.message="Take 6 now or risk them for 24"}
