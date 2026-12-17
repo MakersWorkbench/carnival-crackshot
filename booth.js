@@ -770,6 +770,9 @@ export function mountBooth(app,controller) {
     const cardTabs=ui.getElementById("card-tabs"), cardClose=ui.getElementById("card-close");
     // The welcome card's credits (who made it, links to the channel and site) and the dev note under it.
     const cardCredits=ui.getElementById("card-credits"), cardDev=ui.getElementById("card-dev");
+    // Welcome card: a returning player pastes the Locker key from their other computer or browser.
+    const cardKey=ui.getElementById("card-key"), keyInput=ui.getElementById("key-input"), keyNote=ui.getElementById("key-note");
+    const keyHelp=keyNote.textContent, keyBoxAllowed=import.meta.env.VITE_RELEASE_PREVIEW!=="1";
     ui.getElementById("made-by-logo").src=new URL("./tmwb-stadium-carnival.png",import.meta.url).href;
     const gameMenu=ui.getElementById("game-menu"), menuToggle=ui.getElementById("menu-toggle");
     const menuOptions=ui.getElementById("menu-options"), menuSettings=ui.getElementById("menu-settings");
@@ -904,8 +907,8 @@ export function mountBooth(app,controller) {
     function showPanel(kind,{title,tagline,ok,fine,tabs,closable}) {
         briefing=kind;panel={tabs,tab:null};
         cardTitle.textContent=title;cardTagline.textContent=tagline;cardOk.textContent=ok;cardFine.textContent=touch.active?touchText(fine,currentVerb()):pad.active?padText(fine,pad.names):fine;
-        cardOk.disabled=false;cardName.hidden=cardCredits.hidden=cardDev.hidden=true;cardClose.hidden=!closable;
-        card.querySelector(".marquee").classList.toggle("wide",kind==="locker");
+        cardOk.disabled=false;cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=true;cardClose.hidden=!closable;
+        card.querySelector(".marquee").classList.toggle("wide",kind==="locker");card.querySelector(".marquee").classList.remove("welcome");
         cardTabs.hidden=tabs.length<2;
         cardTabs.replaceChildren(...tabs.map(t=>{const b=document.createElement("button");b.textContent=t.label;b.dataset.tab=t.id;b.setAttribute("role","tab");b.addEventListener("click",()=>selectTab(t.id));return b;}));
         card.hidden=false;keys.clear();
@@ -926,8 +929,8 @@ export function mountBooth(app,controller) {
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
         cardOk.classList.remove("loading");if(kind==="welcome"&&!allReady&&!loadFailed)showLoading();
-        cardName.hidden=cardCredits.hidden=cardDev.hidden=kind!=="welcome";cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
-        card.querySelector(".marquee").classList.remove("wide");
+        cardName.hidden=cardCredits.hidden=cardDev.hidden=kind!=="welcome";cardKey.hidden=kind!=="welcome"||!keyBoxAllowed;cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
+        card.querySelector(".marquee").classList.remove("wide");card.querySelector(".marquee").classList.toggle("welcome",kind==="welcome");
         if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle||scores.suggestedHandle||"";
             if(import.meta.env.VITE_RELEASE_PREVIEW==="1"){const l=ui.querySelector?.('label[for="handle"]')||document.querySelector('label[for="handle"]');if(l)l.textContent="Your OpenGame name";handleInput.placeholder="Your OpenGame name";
                 setNote(scores.suggestedHandle?"Signed in to OpenGame as "+scores.suggestedHandle+". Your scores post under your OpenGame account.":scores.handle?"Welcome back! Not you? Type your OpenGame name.":"Type the name on your OpenGame profile (3 to 20 letters, numbers, - or _). Scores post under your OpenGame account.");}
@@ -1012,8 +1015,8 @@ export function mountBooth(app,controller) {
         briefing="settings";
         cardTitle.textContent="Settings";cardTagline.textContent="";cardFine.textContent="";
         cardOk.textContent="Done";cardOk.disabled=false;cardOk.classList.remove("loading");
-        cardName.hidden=cardCredits.hidden=cardDev.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
-        card.querySelector(".marquee").classList.remove("wide");
+        cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
+        card.querySelector(".marquee").classList.remove("wide");card.querySelector(".marquee").classList.remove("welcome");
         settingsContent.hidden=false;card.hidden=false;
         musicOn.checked=audio.musicOn;
         const paintKeys=lockerKeyRows(scores,{
@@ -1451,6 +1454,18 @@ export function mountBooth(app,controller) {
     on(card,"click",e=>{if(briefing==="settings"&&e.target===card)closeSettings();});
     on(cardOk,"click",closeCard);
     on(cardClose,"click",dismissResult);
+    on(cardKey,"submit",async e=>{
+        e.preventDefault();
+        const button=cardKey.querySelector("button");if(button.disabled)return;
+        if(!keyInput.value.trim()){keyNote.textContent=keyHelp;keyNote.className="";keyInput.focus();return;}
+        button.disabled=true;keyNote.textContent="Opening your locker…";keyNote.className="";
+        const result=await scores.useLockerKey(keyInput.value);
+        button.disabled=false;
+        if(!result.ok){keyNote.textContent=result.error||"That key didn't work";keyNote.className="bad";return;}
+        keyInput.value="";handleInput.value=result.handle;setNote("");
+        keyNote.textContent="Welcome back, "+result.handle+"! Your tickets and prizes are here.";keyNote.className="good";
+        if(!cardOk.disabled)cardOk.focus({preventScroll:true});
+    });
     on(handleInput,"keydown",e=>{if(e.key==="Enter"){e.preventDefault();closeCard();}});
     on(action,"click",()=>start());
     on(document,"pointerlockchange",()=>{looking=document.pointerLockElement===canvas;if(looking)dragging=false;});
