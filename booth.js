@@ -7,7 +7,12 @@ import { installPassageCulling } from "./passage-visibility.mjs";
 import { trimMemory, releaseTextureSources } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
-import {mountRides,clearCoasterTrees} from "./perimeter-rides.js";
+import {paintEvening,landscape} from "./evening.js";
+import {crowd} from "./crowd.js";
+import {nearSnack} from "./park-stops.mjs";
+import {constrainPark,nearGate} from "./park-map.mjs";
+import {TANK} from "./tank-rally.mjs";
+import {mountRides,openGround} from "./perimeter-rides.js";
 import {mountTimers} from "./station-timers.js";
 import {mountBeaver} from "./beaver.js";
 import {mountFairGame} from "./fair-games.js";
@@ -294,31 +299,8 @@ function solid(parent, name, type, material, position, dimensions) {
 }
 
 function twilight(app, world) {
-    const sheet = document.createElement("canvas");
-    sheet.width = 2048;
-    sheet.height = 1024;
-    const ctx = sheet.getContext("2d");
-    const grad = ctx.createLinearGradient(0, 0, 0, 740);
-    for (const [stop, color] of [[0,"#111831"],[.43,"#302e55"],[.61,"#75506a"],[.69,"#d48a70"],[.78,"#705567"],[1,"#313342"]]) grad.addColorStop(stop,color);
-    ctx.fillStyle = grad;
-    ctx.fillRect(0,0,2048,1024);
-    let seed = 19;
-    const random = () => ((seed = (Math.imul(seed,1664525) + 1013904223) >>> 0) / 4294967296);
-    for (let i=0;i<1000;i++) {
-        const x=random()*2048, y=random()*470;
-        ctx.globalAlpha=(1-y/500)*(.3+random()*.7);
-        ctx.fillStyle="#ffe2be";
-        ctx.fillRect(x,y,1.5,1.5);
-    }
-    ctx.globalAlpha=1;
-    for(let layer=0;layer<3;layer++) {
-        ctx.beginPath(); ctx.moveTo(0,1024);
-        for(let x=0;x<=2048;x+=4) {
-            const a=x/2048*Math.PI*2;
-            ctx.lineTo(x,498+layer*8+Math.sin(a*9+layer)*6+Math.cos(a*19)*2-random()*4);
-        }
-        ctx.lineTo(2048,1024); ctx.fillStyle=["#6c5363","#524356","#3d3849"][layer]; ctx.fill();
-    }
+    const sheet=paintEvening();
+    const removeHills=landscape(app,world);
     const texture = new Texture(app.graphicsDevice,{name:"Painted dusk sky",mipmaps:true,srgb:true,projection:TEXTUREPROJECTION_EQUIRECT});
     texture.setSource(sheet);
     const previousAtlas = app.scene.envAtlas;
@@ -329,14 +311,13 @@ function twilight(app, world) {
     const material = finish("Dusk","#ffffff");
     material.useLighting=false;
     material.diffuse.set(0,0,0);
-    material.emissive.set(.48,.48,.55);
+    material.emissive.set(1.02,1.04,1.24);
     material.emissiveMap=texture;
     material.cull=CULLFACE_NONE;
     material.update();
-    // Radius 135: the tall rides behind Midway 2 reach ~110 m from the centre and were cut off by the old 105 m dome.
-    const dome=solid(world,"Twilight sky","sphere",material,[0,0,0],[270,270,270]);
+    const dome=solid(world,"Twilight sky","sphere",material,[0,0,26],[650,650,650]);
     dome.render.castShadows=false;
-    return () => { app.scene.envAtlas = previousAtlas; reflectionAtlas.destroy(); material.destroy(); texture.destroy(); };
+    return () => { app.scene.envAtlas = previousAtlas; removeHills();reflectionAtlas.destroy(); material.destroy(); texture.destroy(); };
 }
 
 function makeDuck(parent, row, slot, palette) {
@@ -392,7 +373,7 @@ export function mountBooth(app,controller) {
         ink:"#291c22",coat:"#3a5f60",glove:"#ead6ad"
     }).map(([key,value])=>[key,finish(key,value)]));
     const camera=group(world,"Player camera");
-    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:240,clearColor:new Color(.25,.17,.24)});
+    camera.addComponent("camera",{priority:20,fov:50,nearClip:.025,farClip:485,clearColor:new Color(.25,.17,.24)});
     // TAA keeps 50% of the reprojected history even on a whip turn, and that history has been
     // resampled every frame, so turning fast smeared the whole view. Lean on the new frame
     // sooner and harder in motion: 85% current from 24 px of movement a frame, while a still or
@@ -671,7 +652,7 @@ export function mountBooth(app,controller) {
         });
         app.assets.add(counterAsset);app.assets.load(counterAsset);
     }));
-    const rides=mountRides(app,world,group,camera);
+    const rides=mountRides(app,world,group,camera,fetchModel,audio);
     const removeDetails=mountDetails(app,world,group,solid,finish);
     const removePassage=mountPassage(app,world,group,solid,finish);
     const removeWalkups=mountWalkups(app,world,group,solid,finish);
@@ -695,7 +676,7 @@ export function mountBooth(app,controller) {
     const dunk=mountDunk(app,world,group,solid,finish,fetchModel,audio);
     rings.push(dunk);
     const timers=mountTimers(app,world,group,solid,finish,rings,controller);
-    const nearRing=()=>player.z<5.4 && Math.abs(player.x-dunk.x)<5.75?dunk:rings.find(b=>b!==dunk && (fourth.includes(b)?player.z>56.2: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<43.7 : player.z>16 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
+    const nearRing=()=>player.z>=3.8&&player.z<5.4 && Math.abs(player.x-dunk.x)<5.75?dunk:rings.find(b=>b!==dunk && (fourth.includes(b)?player.z>56.2&&player.z<59: (b===football || b===backroad || b===bombs || fairGames.includes(b) || prizeDarts.includes(b)) ? player.z>41.45 && player.z<43.7 : player.z>16 && player.z<18.1) && Math.abs(player.x-b.x)<(b.reach??4.7));
     const critters=mountCritters(app,world,group,fetchModel,audio,solid,finish);
     const barn=mountBasket(app,world,group,solid,finish,fetchModel,audio);
     const darts=mountDarts(app,world,group,solid,finish,audio);
@@ -936,6 +917,7 @@ export function mountBooth(app,controller) {
         const locker=mode==="touch"?"Tap BAG":mode==="pad"?"Press "+n.y:"Press Tab";
         return [
             ["Step up",play+". Each booth explains its own game before the round starts."],
+            ["Rides","Follow the lamps beyond either end of the midway. "+(mode==="touch"?"Tap RIDE":mode==="pad"?"Press "+n.a:"Press E")+" at a sign to board. The front seat is yours on both coasters."],
             ["Win","Every booth pays at three levels: Easy wins 2 tickets, Medium 4 and Hard 10, and each level wins its own stuffie, a plushie to keep."],
             ["Spend","Trade your tickets for prizes at the Prize Counter (the prize booth on Midway 2), or play the Ticket Arcade machines in the Big Top to win more."],
             ["Claw","The claw machines in the Big Top hold plushies you can only win there."],
@@ -1122,15 +1104,17 @@ export function mountBooth(app,controller) {
     on(window,"resize",()=>{if(!card.hidden)fitCard();});
     const keys=new Set();
     // Free look: the mouse turns the view (pointer lock) while walking the midway.
-    let looking=false;
+    let looking=false,lockPending=false,mouseReleased=false;
     function lockLook() {
-        if(atCounter||approaching||briefing||!menuOptions.hidden||pavilion.active||pusher.active||prizeCounter.active||touch.active||pad.active||!canvas.requestPointerLock) return;
+        if(looking||lockPending||atCounter||approaching||briefing||!menuOptions.hidden||pavilion.active||pusher.active||prizeCounter.active||touch.active||pad.active||!canvas.requestPointerLock) return;
         // Ask for raw mouse input first (Chromium): it skips the OS pointer warp that can
         // hand back one huge movement on a fast flick. Fall back to a plain lock elsewhere.
-        const plain=()=>{try {const p=canvas.requestPointerLock();p?.catch?.(()=>{});} catch {}};
+        lockPending=true;
+        const failed=()=>{lockPending=false;};
+        const plain=()=>{try {const p=canvas.requestPointerLock();p?.catch?.(failed);} catch {failed();}};
         try {
             const p=canvas.requestPointerLock({unadjustedMovement:true});
-            p?.catch?.(error=>{if(error?.name==="NotSupportedError")plain();});   // older browsers ignore the option
+            p?.catch?.(error=>{if(error?.name==="NotSupportedError")plain();else failed();});
         } catch {plain();}
     }
     // A pointer-locked flick can report one bogus jump of hundreds of pixels (the browser
@@ -1296,7 +1280,17 @@ export function mountBooth(app,controller) {
     let midwayIn;
     const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded,pavilion.loaded]
+    // The guest grid and the player use the same physical obstacles.
+    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],
+        [-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver potted spruces
+    const blockBoxes=[[-46,39,-17,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,44,17.6,41.86],
+        [hallFenceX,44,hallZ-hallW/2-.2,hallZ+hallW/2+.2],[-50.5,-45,43.48,56.12],[-46,38,58.4,70],
+        ...pavilion.blockBoxes,...pusher.blockBoxes];
+    const booths=[["critter",critterX,5],["darts",dartX,5],["derby",derbyX,5],["mallard",mallardX,5],
+        ["paper",stallX,5],["milk",milkX,5],["basket",basketX,16.5],
+        ...rings.map(b=>[b.id,b.x,b.counterZ??16.5])];
+    const visitors=crowd(app,world,camera,rides,blockBoxes,blockCircles,booths,pavilion,pusher,platformHeight);
+    builds=[rides.loaded,visitors.loaded,midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded,pavilion.loaded]
         .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();releaseTextureSources(app);}));
     showLoading();
     Promise.all(builds).then(async()=>{
@@ -1315,6 +1309,7 @@ export function mountBooth(app,controller) {
         const pack=midwayProps(app,fetchModel);await pack.ready.catch(()=>{});pack.release();
         await nextFrame();
         if(download.signal.aborted) return;
+        rides.openPaths();
         for(const b of rings)b.still?.();
         retireEasels(world);
         for(const name of ["Midway 2 sign shop","Stadium Walk • painted passage"]){
@@ -1347,7 +1342,7 @@ export function mountBooth(app,controller) {
         shareTextures(model.resource);
         const midway = model.resource.instantiateRenderEntity();
         world.addChild(midway);
-        clearGrove(midway);clearRange(midway);clearCarousel(midway);shiftNorth(midway,mallardX);clearCoasterTrees(midway);
+        clearGrove(midway);clearRange(midway);clearCarousel(midway);shiftNorth(midway,mallardX);openGround(midway);
         const prop = midway.findByName("Handheld gallery BB gun");
         prop.reparent(gun);
         prop.setLocalPosition(0,-.058,0);
@@ -1421,9 +1416,9 @@ export function mountBooth(app,controller) {
         (...points)=>critterSelected||atWheel()?null:paperSweep(...points));
     // Critter Crack Shot holds the north row's west end, so anything north of the avenue's middle and west of
     // halfway to Sky Pop picks it. Basket Case sits in a south-row bay like the ring booths.
-    const nearCritters=()=>player.z<5.4 && player.x<(critterX+dartX)/2;
+    const nearCritters=()=>player.x>=-45&&player.z>=3.8&&player.z<5.4 && player.x<(critterX+dartX)/2;
     const nearBarn=()=>player.z>16 && player.z<18.1 && Math.abs(player.x-basketX)<4.7;
-    const nearFrontBooth=()=>player.z<5.4 && [dartX,derbyX,mallardX,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);
+    const nearFrontBooth=()=>player.z>=3.8&&player.z<5.4 && [dartX,derbyX,mallardX,stallX,milkX].some(x=>Math.abs(player.x-x)<4.5);
     const atWheel=()=>basketSelected&&basket===backroad;
     const selectedGun=()=>atWheel()?backroad:critterSelected?critters:paper;
     const nearHall=()=>player.x<=hallFenceX && player.x>=38 && Math.abs(player.z-hallZ)<2.4;
@@ -1432,7 +1427,7 @@ export function mountBooth(app,controller) {
     function refreshHall(){hallAt=performance.now();scores.fetchBoard(true).then(board=>hall.update(board,scores.online));}
     const nearestMilk=()=>player.x>(stallX+milkX)/2;
     const nearestPaper=()=>!nearestMilk() && player.x>(stallX+mallardX)/2;
-    const menuAvailable=()=>ready&&!approaching&&!briefing&&!pavilion.active&&!pusher.active&&!prizeCounter.active;
+    const menuAvailable=()=>!rides.active&&ready&&!approaching&&!briefing&&!pavilion.active&&!pusher.active&&!prizeCounter.active;
     const freeWalking=()=>menuAvailable()&&!atCounter&&menuOptions.hidden;
     const isPlaying=()=>atCounter && (critterSelected?critters.state:basketSelected?basket.state:milkSelected?milk.state:dartsSelected?darts.state:derbySelected?derby.state:paperSelected?paper.phase:controller.round.phase)==="playing";
     function beginRound() {
@@ -1441,12 +1436,36 @@ export function mountBooth(app,controller) {
         if(critterSelected) critters.start();else if(basketSelected) basket.start();else if(milkSelected) milk.start();else if(dartsSelected) darts.start();else if(derbySelected) derby.start();else if(paperSelected) paper.start();
         else {audio.sfx("roundStart");app.fire("crackshot:start");}
     }
+    let returnYaw=0,returnPitch=0;
+    function leaveRide(){
+        rides.leave();cancelHeldInput();panYaw=returnYaw;panPitch=returnPitch;
+        audio.sfx("stepUp");touchLabels();
+    }
     function start(choosePaper=atCounter?paperSelected:nearestPaper(),chooseDerby=atCounter?derbySelected:player.x<(derbyX+mallardX)/2 && player.x>=(dartX+derbyX)/2) {
         if(briefing||!menuOptions.hidden) return;
+        if(rides.active){
+            if(rides.active.name===TANK&&rides.stage==="running"&&!rides.driver.finished)rides.horn();
+            else leaveRide();
+            return;
+        }
+        if(freeWalking()&&rides.snacks.order.item){rides.snacks.eat();return;}
+        const snack=freeWalking()&&nearSnack(player);
+        if(snack){
+            if(!looking&&!touch.active&&!pad.active)lockLook();
+            audio.unlock();rides.snacks.buy(scores,snack);return;
+        }
+        const gate=freeWalking()&&nearGate(player);
+        if(gate){
+            if(!looking&&!touch.active&&!pad.active)lockLook();
+            audio.unlock();audio.sfx("stepUp");cancelHeldInput();
+            returnYaw=panYaw;returnPitch=panPitch;panYaw=panPitch=0;
+            rides.board(gate);
+            return;
+        }
         if(pavilion.active)return;
         if(ready && !atCounter && !approaching && pavilion.near(player)){audio.unlock();keys.clear();pavilion.enter();return;}
         if(ready && !atCounter && !approaching && pusher.near(player)) {audio.unlock();pusher.enter();return;}
-        if(ready && !atCounter && !approaching && prizeCounter.near(player)) {audio.unlock();prizeCounter.enter();return;}
+        if(ready && !atCounter && !approaching && player.x>=-45 && prizeCounter.near(player)) {audio.unlock();prizeCounter.enter();return;}
         if(!atCounter && (nearRing()||nearBarn()||nearCritters())){choosePaper=false;chooseDerby=false;}
         if(ready && !atCounter && !approaching && !nearRing() && nearHall()) {audio.unlock();showHall();return;}
         if(!atCounter && !nearRing() && !nearBarn() && !nearCritters() && !nearFrontBooth()) return;
@@ -1465,6 +1484,7 @@ export function mountBooth(app,controller) {
         beginRound();
     }
     function stepAway() {
+        if(rides.active){leaveRide();return;}
         if(briefing==="settings"){closeSettings();return;}
         strokeAim=null;
         if(briefing && briefing!=="welcome") {briefing=null;card.hidden=true;}
@@ -1518,7 +1538,13 @@ export function mountBooth(app,controller) {
     });
     on(handleInput,"keydown",e=>{if(e.key==="Enter"){e.preventDefault();closeCard();}});
     on(action,"click",()=>start());
-    on(document,"pointerlockchange",()=>{looking=document.pointerLockElement===canvas;if(looking)dragging=false;});
+    on(document,"pointerlockerror",()=>{lockPending=false;});
+    on(document,"pointerlockchange",()=>{
+        const hadLock=looking;
+        lockPending=false;looking=document.pointerLockElement===canvas;
+        if(looking){dragging=false;mouseReleased=false;}
+        else if(hadLock&&(freeWalking()||rides.active))mouseReleased=true;
+    });
     on(window,"keydown",e=>{
         if(briefing==="settings"){
             if(e.code==="Escape"){e.preventDefault();closeSettings();}
@@ -1540,6 +1566,7 @@ export function mountBooth(app,controller) {
             if(e.code==="Escape"){e.preventDefault();setMenuOpen(false);menuToggle.focus();}
             return;
         }
+        if(!looking&&!mouseReleased&&!e.repeat&&freeWalking()&&/^(Key[WASDE]|Arrow(Up|Left|Right|Down))$/.test(e.code))lockLook();
         if(pavilion.key(e)) return;
         if(pusher.key(e)) return;
         if(prizeCounter.key(e)) return;
@@ -1644,10 +1671,10 @@ export function mountBooth(app,controller) {
         if(pusher.active){if(!briefing){audio.unlock();pusher.click();}return;}
         if(prizeCounter.active){if(!briefing){audio.unlock();prizeCounter.click();}return;}
         if(!atCounter && !approaching && ready) {
-            if(!briefing && looking && toys.fire()) return;
+            if(!rides.active && !briefing && !rides.snacks.order.item && looking && toys.fire()) return;
             if(briefing || looking) return;
             // Click to take the mouse for free look; dragging still works where pointer lock is refused.
-            lockLook();
+            mouseReleased=false;lockLook();
             dragging=true;
             if(e.isTrusted) canvas.setPointerCapture(e.pointerId);
             return;
@@ -1752,25 +1779,13 @@ export function mountBooth(app,controller) {
     // On touch screens the mouse and key names in on-screen text read as the touch buttons.
     const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
-    // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
-    // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
-    // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],
-        [-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver potted spruces
-    // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
     let eyeLift=0;
     // Space jumps while walking the midway: about half a metre up, a little over 0.4 s in the air. The jump
     // carries the walking velocity it left the ground with; keys held in the air steer it, let go and it coasts.
     const JUMP_SPEED=5, JUMP_GRAVITY=24;
     let jumpY=0, jumpVy=0, jumpQueued=false, airVx=0, airVz=0;
     function collideWalker(p) {
-        const hallApproach = Math.abs(p.z-hallZ)<hallW/2;
-        // Inside the Big Top is judged before z is clamped, and 1.5 m past the 41.9 walk line (beyond the canvas wall at 41.08,
-        // where no one outside can stand east of x 38): a step that backs past the line, even on a slow frame, stays in the
-        // tent instead of failing the test and landing at the open front (x 38).
-        p.x=Math.max(-45,Math.min(hallApproach?hallFenceX:p.z>=43.72&&p.z<=55.88||p.x>38.5&&p.z>=40.4?71.1:38,p.x));
-        p.z=p.x>38&&!hallApproach?Math.max(41.9,Math.min(58,p.z)):Math.max(-9,Math.min(58.4,p.z));   // far edge moved out 4.8 m on 2026-12-09 (WALK_FAR)
+        constrainPark(p);
         for(const [x,z,rad] of blockCircles) {
             const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);
             if(d<rad){p.x=x+(d?dx/d:0)*rad;p.z=z+(d?dz/d:1)*rad;}
@@ -1831,9 +1846,15 @@ export function mountBooth(app,controller) {
             if(r.reloadLeft>0&&!prevReload)audio.sfx("reloadClicks");
         }
         prevDown=new Set(r.down.keys());prevReload=r.reloadLeft>0;
-        rides.tick(dt);
+        const axis=(a,b,c,d)=>Number(keys.has(a)||keys.has(b))-Number(keys.has(c)||keys.has(d));
+        const throttle=axis("KeyW","ArrowUp","KeyS","ArrowDown")-touch.move.y-pad.move.y;
+        const steer=axis("KeyD","ArrowRight","KeyA","ArrowLeft")+touch.move.x+pad.move.x;
+        if(rides.tick(Math.min(dt,.1),throttle,steer,player)){
+            returnYaw=rides.active.heading*Math.PI/180+Math.PI;returnPitch=-.08;
+            leaveRide();
+        }
         timers.tick(dt);
-        audio.listen(player.x,player.z);
+
         ads+=((aiming&&!r.reloadLeft?1:0)-ads)*Math.min(1,dt*11);
         if(ads<.001) ads=0;else if(ads>.999) ads=1;
         if(approaching) {
@@ -1921,7 +1942,15 @@ export function mountBooth(app,controller) {
         pusher.view(camera);
         prizeCounter.view(camera);
         pavilion.view(camera);
-        toys.tick(dt,{free:freeWalking(),player,bob:walkingTime,touch:touch.active,pad:pad.active});
+        // Keep the walk-up on its authored bearing; do not wind up the
+        // seated camera with mouse deltas from pointer capture on entry.
+        if(rides.stage==="walking")panYaw=panPitch=0;
+        rides.view(panYaw,panPitch);
+        const listener=camera.getPosition();
+        audio.listen(listener.x,listener.z);
+        visitors.tick(dt,atCounter||approaching||pavilion.active||pusher.active||prizeCounter.active);
+        rides.snacks.tick(dt,freeWalking());
+        toys.tick(dt,{free:freeWalking()&&!rides.snacks.order.item,player,bob:walkingTime,touch:touch.active,pad:pad.active});
         // Ski Slopes: the cursor slides the waiting ball across the deck, and drags it once grabbed.
         if(basketSelected && atCounter && basket.point)basket.point(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8));
         if(derbySelected && atCounter){
@@ -1991,18 +2020,36 @@ export function mountBooth(app,controller) {
         if(gameMenu.hidden&&!menuOptions.hidden)setMenuOpen(false);
         lockerOpen.hidden=!freeWalking();
         reticle.hidden=!(looking||pad.active)||atCounter||approaching||!!briefing||pavilion.active||pusher.active||prizeCounter.active;
-        leave.hidden=!atCounter && !approaching;
+        leave.hidden=!atCounter && !approaching && !rides.active;
+        if(rides.active){
+            const tank=rides.active.name===TANK&&rides.stage==="running", d=rides.driver;
+            walkup.hidden=reticle.hidden=action.hidden=true;
+            set(leave,touch.active?"Exit ride":pad.active?"Exit ride · "+pad.names.b:"Exit ride · E / Esc");
+            if(tank&&!touch.active&&!pad.active)set(leave,"Exit ride · Esc");
+            const hint=touch.active?"Drag to look":pad.active?"Right stick to look":"Mouse to look";
+            const gas=touch.active||pad.active?"Left stick to drive":"W/S drive · A/D steer";
+            set(prompt,tank?(d.finished?"Finish!   "+d.time.toFixed(2)+" s   ·   "+(touch.active?"Tap EXIT":"Exit to ride again"):
+                gas+"   ·   "+(touch.active?"Tap HORN":pad.active?pad.names.a+" horn":"E horn")+"   ·   "+Math.max(0,Math.floor(d.progress*50/Math.PI))+"%"):
+                rides.active.name+"   ·   "+(rides.boarding||rides.stage==="leaving"?rides.boardingText:hint));
+            touch.update({show:true,verb:tank&&!d.finished?"HORN":"EXIT",music:audio.musicOn});
+            return;
+        }
         // Standing in front of a booth pops up its invitation. E picks the same booth start() does.
         const nearBooth=nearCritters() || nearRing() || nearBarn() || nearFrontBooth();
         const showTop=ready&&!atCounter&&!approaching&&!briefing&&pavilion.near(player);
         const showPusherUp=showTop||ready && !atCounter && !approaching && !briefing && pusher.near(player);
-        const showPrizeUp=ready && !atCounter && !approaching && !briefing && !showPusherUp && prizeCounter.near(player);
+        const showPrizeUp=ready && !atCounter && !approaching && !briefing && !showPusherUp && player.x>=-45 && prizeCounter.near(player);
         const showHallUp=ready && !nearRing() && nearHall() && !atCounter && !approaching && !briefing && !showPusherUp && !showPrizeUp;
         if(ready && !atCounter && !briefing && nearHall() && performance.now()-hallAt>45000) refreshHall();
-        const showWalkup=ready && (nearBooth||showHallUp||showPusherUp||showPrizeUp) && !atCounter && !approaching && !briefing;
-        set(walkupVerb,showHallUp?"to read":showPrizeUp?"to trade":"to play");
-        set(walkupKey,touch.active?(showHallUp?"READ":showPrizeUp?"TRADE":"PLAY"):pad.active?pad.names.a:"E");
-        if(showHallUp) set(walkupBooth,"Hall of Fame");
+        const order=rides.snacks.order,snack=freeWalking()&&nearSnack(player),eating=freeWalking()&&order.item;
+        const rideGate=freeWalking()&&nearGate(player);
+        const showWalkup=ready && !eating && (snack||rideGate||nearBooth||showHallUp||showPusherUp||showPrizeUp) && !atCounter && !approaching && !briefing;
+        set(walkupVerb,snack?"to buy":rideGate?"to ride":showHallUp?"to read":showPrizeUp?"to trade":"to play");
+        set(walkupKey,touch.active?(snack?"BUY":rideGate?"RIDE":showHallUp?"READ":showPrizeUp?"TRADE":"PLAY"):pad.active?pad.names.a:"E");
+        walkup.style.top=snack?(touch.active?"37%":"74%"):"";
+        if(snack)set(walkupBooth,snack.name+" · 1 ticket");
+        else if(rideGate)set(walkupBooth,rideGate.name);
+        else if(showHallUp) set(walkupBooth,"Hall of Fame");
         else if(showPusherUp) set(walkupBooth,showTop?pavilion.stationTitle:pusher.stationTitle);
         else if(showPrizeUp) set(walkupBooth,prizeCounter.stationTitle);
         else if(showWalkup) set(walkupBooth,nearCritters()?"Critter Crack Shot":nearRing()?(nearRing().stationName?.(player.x)??nearRing().title):nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<(derbyX+mallardX)/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake");
@@ -2011,17 +2058,25 @@ export function mountBooth(app,controller) {
         action.hidden=!ready||!atCounter||playing||!!briefing||(paperSelected && paper.phase==="returning");
         set(hud,critterSelected&&playing?critters.hud:basketSelected&&(playing||basket.inspecting)?basket.hud:milkSelected && playing?milk.hud:dartsSelected && playing?darts.hud:derbySelected && playing ? derby.hud : paperSelected&&playing?noKeys(["Target · "+paper.targetName,paper.percent+"% red punched",paper.seconds.toFixed(1)+"s",paper.ammo+" BBs",(adsGun.checked?"RMB · Iron sights":"RMB · Zoom"),"1 Semi · 2 Burst · 3 Automatic",["Semi","Burst","Automatic"][paper.mode]]).join("   |   "):playing?noKeys([r.score+" pts",Math.ceil(r.remaining)+"s",r.reloadLeft?"Reloading…":r.loaded+" loaded",r.reserve+" spare","LMB · Fire","RMB · Aim","R · Reload","M · Music"]).join("    |    "):"");
         // ACTION reads PLAY (or READ) at a booth's walk-up and after a round, FIRE / SPRAY / THROW in play.
-        const touchVerb=playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":toys.carrying&&freeWalking()?"FIRE":null;
-        walkupShown=showWalkup;
+        const touchVerb=eating?"EAT":snack?"BUY":rideGate?"RIDE":playing?currentVerb():atCounter?(action.hidden?null:"PLAY"):showHallUp?"READ":showWalkup?"PLAY":toys.carrying&&freeWalking()?"FIRE":null;
+        walkupShown=showWalkup||!!eating;
         touch.update({show:allReady&&!briefing,verb:touchVerb,zoom:playing&&!(basketSelected&&basket.noZoom),reload:playing&&!critterSelected&&!paperSelected&&(!basketSelected||atWheel())&&!milkSelected&&!dartsSelected&&!derbySelected,
             mode:(paperSelected||critterSelected||atWheel())&&playing?selectedGun().mode:null,music:audio.musicOn});
         if(!ready)return;
+        if(eating){
+            set(prompt,order.item.name+"   ·   "+(touch.active?"Tap EAT":pad.active?pad.names.a+" to eat":"E to eat")+"   ·   "+order.bites+(order.bites===1?" bite":" bites")+" left");return;
+        }
+        if(snack){
+            const balance=scores.account?.wallet.balance;
+            set(prompt,order.message||(balance==null?"One ticket per snack":balance+" tickets left"));return;
+        }
+        if(rideGate){set(prompt,rideGate.duration?"Ride free · Look around from your seat":rideGate.name===TANK?"Drive one lap · Stay between the striped kerbs":"Front seat reserved · Walk straight on");return;}
         set(prompt,critterSelected&&critters.state==="results"?"Time up · E to play again":basketSelected&&basket.state==="results"?basket.result+" · E to play again":milkSelected && milk.state==="results"?milk.result+" · E to play again":dartsSelected && darts.state==="results"?darts.result+" · E to play again":derbySelected && derby.state==="results" ? derby.result+" · E to race again · Esc to step away" : paperSelected && paper.phase==="returning"?"Returning your target…":paperSelected && atCounter && paper.phase==="results"?
             (paper.won?"Winner! "+paper.targetName+" punched clean":paper.paid?"Nice shooting":"No prize this time")+" · "+paper.score+" pts · "+paper.percent+"% red punched"+(paper.lostPercent?" · "+paper.lostPercent+"% fell away":"")+" · "+paper.tickets+" tickets"+" · "+paper.used+" BBs used · "+paper.ammo+" left · E to play again":approaching?"Walking to the counter…":r.phase==="results" && atCounter?
             (r.reason==="ammo"?"Out of ammunition":"Time up")+" · "+r.score+" points · "+r.hits+"/"+r.shots+" hits · Best "+controller.best+" · E to play again":
             pad.active&&!touch.active?(nearHall()?pad.names.a+" to read the Hall of Fame":showWalkup?pad.names.a+" to step up to "+walkupBooth.textContent:"Left stick walks · right stick looks around · walk up to a booth to play")+" · "+pad.names.view+(audio.musicOn?" mutes music":" plays music"):
             touch.active?(nearHall()?"Tap READ for the Hall of Fame":showWalkup?"Tap PLAY to step up to "+walkupBooth.textContent:"Left stick walks · right stick or a drag looks around · walk up to a booth to play"):
-            !showWalkup&&!atCounter?"WASD to walk · Step closer to a booth to play":
+            !showWalkup&&!atCounter?"WASD to walk · Approach a booth to play · Follow the lamps to the rides":
             (nearHall()?"E to read the Hall of Fame · WASD to walk · "+(audio.musicOn?"M mutes music":"M plays music"):looking?"Mouse to look · WASD to walk · Shift to hurry · Esc frees the mouse · E to play ":"Click to look around · WASD to walk · E to play ")+(nearCritters()?"Critter Crack Shot":nearRing()?nearRing().title:nearBarn()?"Basket Case":player.x<(dartX+derbyX)/2?"Sky Pop":player.x<(derbyX+mallardX)/2?"Splash & Dash":nearestMilk()?"Spilled Milk":nearestPaper()?"Paper Punch":"Mallard Lake")+(audio.musicOn?" · M mutes music":" · M plays music"));
     }
     // Developer hook for automated browser checks (?debug only): screen positions of live ducks.
@@ -2030,14 +2085,14 @@ export function mountBooth(app,controller) {
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
         player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pavilion,pusher,prizeCounter,toys,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
-        app,optics,sun,pacer,audio,scores,rides,
+        app,optics,sun,pacer,audio,scores,rides,visitors,collideWalker,
         skipWelcome:()=>{if(briefing==="welcome"||briefing==="howto"){briefing=null;panel=null;card.hidden=true;howtoSkipRow.hidden=true;}}   // tests only: walk the midway without signing in
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));rides.destroy();timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));visitors.destroy();rides.destroy();timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };

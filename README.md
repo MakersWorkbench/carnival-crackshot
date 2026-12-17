@@ -6,12 +6,29 @@ An all-ages carnival arcade shooting gallery that runs in your browser. Walk a 3
 
 ## Play
 
-- **WASD**: walk the midway, **drag**: look around
-- **E** or **Step up to the booth**: start a round
+- **WASD** walks the midway. **Shift** lets you hurry. Click the game for mouse capture and look around. **Esc** releases the pointer. Browsers that disable pointer lock still support drag to look.
+- **E** starts a round at a booth, boards a ride or buys a snack at a stand. When carrying food, **E** takes a bite.
 - **Left mouse**: fire, **right mouse**: aim down sights, **R**: reload
-- **M**: music, **Esc**: step away from the booth
+- **M**: music, **Esc**: step away from the booth or leave a ride
 
-A round lasts 45 seconds with 24 BBs (6 in the gun, 18 spare). Ducks ride four rails, and the higher and smaller the duck, the more it is worth (10, 20, 30 or 40 points). Your personal best is saved in your browser.
+A Mallard Lake round lasts 60 seconds with 24 BBs (6 in the gun, 18 spare). Ducks ride four rails, and the higher and smaller the duck, the more it is worth (10, 20, 30 or 40 points). Your personal best is saved in your browser.
+
+### Explore the park
+
+Follow the lamp-lined paths through the arches at either end of the first midway. The west path wraps around the Prize Counter and connects to the far side of the second midway. The east paths beside the Hall of Fame lead to Tiny Tank Rally, Sky Clipper and Golden Gallop.
+
+- Approach a ride sign and press **E** (controller **A**, touch **RIDE**). Look around with the mouse, right stick or a drag. A complete ride returns you to the same entrance. You can also leave early.
+- Rattler and Backwoods Bolt reserve the front row for you. Watch the other passengers board, then face the lift automatically.
+- In Tiny Tank Rally, use **W/S** to accelerate or reverse, **A/D** to steer within the lane, and **E** for the horn. Touch and controller players can drive with the left stick. Complete one lap through the checkered gates. **Esc** leaves the kart.
+- At **Hot Dogs** by the west exit, **Candy Floss** past the Hall of Fame, and **Popcorn** between Lookout and Comet Flyer, press **E** to spend one game ticket. Press **E** to eat each of three bites. Use **BUY** and **EAT** on touchscreens. Snacks are for the current visit and do not enter the prize collection.
+- **M** also toggles the carousel music. Ride motors, wind, track noise and the kart horn play independently of music.
+- The 60 visitors move between booths, the arcade and ride entrances, sometimes pausing on a bench. Each of the three snack stands has a server. Their play is animated locally and has no effect on your scores, tickets or ability to enter a game.
+
+### Ride materials and assets
+
+The added rides reference the midway's existing oiled walnut, boardwalk, blackened iron and brushed brass GPU textures. The shader in `ride-materials.js` uses each beam's local axes for grain and the sky texture for reflections. `ride-audio.js` synthesizes the ride sounds and the original carousel waltz when you board.
+
+The added bench, lamp, shrub and tree models come from the local Combat game asset library. Sam, Maya and Jordan are adaptations of the Innerscene CC0 character assets from that project. The packed costumes and both detail levels are included in this repository. Repacking is optional and requires the original three evac GLBs. Run `node scripts/guest-pack.mjs "path/to/Combat game/game/assets"` to regenerate the two guests files in `textures/`.
 
 ![Inside the Mallard Lake Gallery](docs/screenshots/booth.png)
 ![Aiming down sights](docs/screenshots/aiming.png)

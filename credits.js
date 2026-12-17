@@ -34,7 +34,10 @@ const SECTIONS = [
         ["Materials", "ArtCraft MaterialCraft via Astra 6.3 and Opus 5.5"],
         ["Carnival music", "Claude Code Opus 5.5 and ArtCraft LoopCraft"],
         ["Some sound effects", "Astra 6.3 and Opus 5.5"],
-        ["Some sound effects and carnival ambiance", "ElevenLabs"]
+        ["Some sound effects and carnival ambiance", "ElevenLabs"],
+        ["Visitors and food stand staff", "Adapted from Innerscene’s CC0 character models"],
+        ["Park furniture and planting", "Bench, streetlamp, tree and shrub models from the Combat game asset library"],
+        ["Ride audio", "Original synthesized effects and carousel waltz"]
     ]]
 ];
 

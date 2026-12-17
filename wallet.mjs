@@ -6,6 +6,7 @@
 //   { at, kind: "spend" | "stake" | "win", source, amount }   amount is negative for spend and stake.
 // Balance = tickets earned in rounds + the sum of every ledger entry.
 // Counter prizes owned are counts by id: { candy_apple: 1, extra_bbs: 3 }.
+import {menu,sellSnack} from "./snack-shop.mjs";
 import { totals, GAMES } from "./stats.mjs";
 import { COUNTER_BY_ID, cannotBuy } from "./prizes.mjs";
 import { ARCADE } from "./arcade.mjs";
@@ -87,6 +88,8 @@ export function foldLog(entries, gap = 30 * 60_000) {
 
 /** Buying a counter prize. state: { balance, items }. Returns { error } or { entries, item }. */
 export function spend(state, itemId, now = Date.now()) {
+    const food=sellSnack(state,itemId,now);
+    if(food)return food;
     const problem = cannotBuy(itemId, state.items || {}, state.balance);
     if (problem) return { error: problem };
     const prize = COUNTER_BY_ID[itemId];
@@ -125,7 +128,7 @@ export function playArcade(state, game, input, random = Math.random, now = Date.
 /** A ledger entry or a round as one line of the Tickets tab: "+10 Ski Slopes, Hard", "−50 Candy apple". */
 export function entryText(e) {
     const sign = e.amount >= 0 ? "+" : "−", n = Math.abs(e.amount).toLocaleString("en-US");
-    if (e.kind === "spend") return sign + n + " " + (COUNTER_BY_ID[e.source]?.name || e.source);
+    if (e.kind === "spend") return sign + n + " " + (COUNTER_BY_ID[e.source]?.name || menu.find(s=>s.id===e.source)?.name || e.source);
     if (e.kind === "stake" || e.kind === "win") return sign + n + " " + (e.source === PUSHER.source ? "CC Token Pusher" : MACHINES[e.source]?.title || ARCADE[e.source]?.title || e.source) + (e.kind === "stake" ? "" : " win");
     if (e.kind === "round") return sign + n + " " + (GAMES[e.source]?.name || e.source) + (e.level ? ", " + e.level[0].toUpperCase() + e.level.slice(1) : "");
     return sign + n;
