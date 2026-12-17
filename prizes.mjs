@@ -65,7 +65,7 @@ export const BOOTHS = {
         stuffies: [["diner_plate", "Chipper the Plate"], ["diner_shake", "Shakes the Milkshake"], ["diner_burger", "Deluxe the Cheeseburger"]] },
     axemarks: { title: "Axe Marks The Spot", measure: r => r.score, at: [6, 12, 17], label: pts,
         stuffies: [["axe_axe", "Chopper the Axe"], ["axe_stump", "Stumpy the Stump"], ["axe_ox", "Big Blue the Ox"]] },
-    soccerpunch: { title: "Soccer Punch", measure: r => r.score, at: [1, 2, 5], label: v => v + (v === 1 ? " point" : " points"),
+    soccerpunch: { title: "Soccer Punch", measure: r => r.score, at: [25, 100, 300], label: v => v + (v === 1 ? " point" : " points"),
         stuffies: [["soccer_ball", "Kicks the Soccer Ball"], ["soccer_glove", "Butterfingers the Keeper Glove"], ["soccer_trophy", "Cuppy the Trophy"]] },
     duckpin: { title: "What The Duck?", measure: r => r.stats.bowling ?? Math.floor(r.score / 10), at: [60, 100, 150], label: v => "bowl " + v,
         stuffies: [["duckpin_pin", "Wobbles the Duckpin"], ["duckpin_ball", "Rolly the Bowling Ball"], ["duckpin_duck", "Strike the Bowling Duck"]] },

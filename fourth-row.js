@@ -6,6 +6,7 @@ import campUrl from "./models/camp.glb?url";
 import clubUrl from "./models/club.glb?url";
 import keeperUrl from "./models/keeper.glb?url";
 import { SkiStroke, speedPower } from "./ski-stroke.mjs";
+import { mountFlipClock } from "./balloon-clock.js";
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
@@ -60,6 +61,9 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     const offsets=camp?[-3.45,-1.15,1.15,3.45]:[-2.8,0,2.8];
     // Soccer balls sit on the penalty marks at the front of the pitch, 7.85 m from the goal line.
     const goals=[],pieces=[],count=camp?5:3,SPOT=2.0;
+    // Both are timed: unlimited throws or kicks until the clock runs out. Soccer kicks rotate through the 3 marks.
+    const ROUND=camp?45000:90000;
+    let board=null,clocks=null,lastSecond=-1;
     const keeper=group(root,"Diving keeper"), carriage=group(keeper,"Number one");
     let keeperReady,head;
     const limbs=[];
@@ -159,11 +163,36 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         for(const s of [-1,1])for(let j=0;j<4;j++)for(let i=0;i<4-j;i++)
             orb(root,leather,[s*3.94+(i-(3-j)/2)*.33,.2+j*.286,3.24],[.33,.33,.33]);
         for(const a of offsets)pieces.push(orb(root,leather,[a,.2,SPOT],[.32,.32,.32]));
+        // Split-flap scoreboard over the crossbar (net top y 3.24): the round clock, goals scored (the multiplier)
+        // and the score. It stands in front of the back-wall "Midway Athletic / Est. 1926" fascia and is wide enough to
+        // hide that lettering from all three marks, so the club name rides on the board's own header instead.
+        // Cards face the penalty marks; the plank's back sits 4 cm in front of the net.
+        const brass=coat("Scoreboard brass","#c9a24a");
+        board=group(root,"Goal scoreboard");board.setLocalPosition(0,3.93,-5.84);
+        const W=6.6,H=1.06,PX=200,slots={time:-2.1,goals:0,score:2.05};
+        const plank=graphic("Scoreboard plank",W*PX,H*PX,c=>{
+            const at=(x,y)=>[W*PX/2+x*PX,H*PX/2-y*PX];
+            c.fillStyle="#102854";c.fillRect(0,0,W*PX,H*PX);
+            c.strokeStyle="#ffcb59";c.lineWidth=10;c.strokeRect(5,5,W*PX-10,H*PX-10);
+            c.textAlign="center";c.textBaseline="middle";
+            c.fillStyle="#ffcb59";c.font="900 44px Georgia";c.fillText("MIDWAY ATHLETIC  ·  EST. 1926",...at(0,.37));
+            c.fillStyle="#fff2ca";c.font="900 30px Georgia";
+            for(const [label,x] of [["TIME",slots.time],["GOALS  ×",slots.goals],["SCORE",slots.score]])c.fillText(label,...at(x,.15));
+            c.fillStyle="#41bcf2";for(const sx of [-1,1])c.fillText("★",...at(sx*3.05,.37));
+        });
+        box(board,plank,[0,0,-.03],[W,H,.04]);
+        const flip=(name,x,digits)=>mountFlipClock(app,board,group,solid,paint,brass,{at:[x,-.2,0],scale:.9,housing:"#14203d",name,digits});
+        clocks={time:flip("Soccer round clock",slots.time),goals:flip("Soccer goals counter",slots.goals,2),score:flip("Soccer score counter",slots.score,4)};
+        clocks.time.show(ROUND/1000);
+        resources.push(...Object.values(clocks));
     }
 
     const loaded=Promise.all([boothReady,keeperReady]);
     const eye=new Vec3(),look=new Vec3(),stroke=new SkiStroke();
     let deadline=0,bulls=0,lane=1,state="idle",clock=0,score=0,thrown=0,hits=0,message="",flight=null,charging=false,power=0;
+    // Soccer: base is the goal points painted on the net (1, 2 or 3 a goal); the score is base × goals scored.
+    let base=0;
+    const returns=new Map();   // soccer balls being lobbed back to their own mark after a kick
     // Soccer keeper (2026-12-15): his place on the line, sideways speed, dive (carriage offset, m) and jump.
     let kx=0,kv=0,kd=0,kl=0;
     let standX=x;   // where the camera is heading; soccer walks it from mark to mark between kicks
@@ -173,15 +202,31 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         look.set(camp?eye.x:x,camp?1.92:1.1,z+6);
     }
     pick(x);
-    // Soccer Punch: one kick from each penalty mark, left to right.
+    // Soccer Punch: kicks rotate left to right through the three penalty marks, then start over.
     function toMark(i){lane=i;standX=x-offsets[i];}
     function reset(){
-        state="idle";flight=null;bulls=score=thrown=hits=power=0;message="";charging=false;
+        state="idle";flight=null;bulls=score=thrown=hits=power=base=0;message="";charging=false;
+        returns.clear();lastSecond=-1;
         pieces.forEach((p,i)=>{
             if(p.parent!==root)p.reparent(root);
             p.enabled=!camp;
-            if(!camp)p.setLocalPosition(offsets[i],.2,SPOT);
+            if(!camp){p.setLocalPosition(offsets[i],.2,SPOT);p.setLocalEulerAngles(0,0,0);}
         });
+        if(clocks){clocks.time.show(ROUND/1000);clocks.goals.show(0);clocks.score.show(0);}
+    }
+    // After it comes to rest, a kicked ball is lobbed back over the keeper to its own mark, ready for its next turn.
+    function lobBack(i){
+        const p=pieces[i],from=p.getLocalPosition().clone();
+        returns.set(i,{age:0,from,duration:1.1});
+    }
+    function returnTick(dt){
+        for(const [i,r] of returns){
+            r.age+=dt;
+            const u=Math.min(1,r.age/r.duration),p=pieces[i];
+            p.setLocalPosition(r.from.x+(offsets[i]-r.from.x)*u,r.from.y+(.2-r.from.y)*u+2.6*u*(1-u),r.from.z+(SPOT-r.from.z)*u);
+            p.setLocalEulerAngles(360*u,0,0);
+            if(u>=1)returns.delete(i);
+        }
     }
     reset();
     // Before the kick he sets between the ball and the goal centre and bounces on his toes, eyes on the ball. After
@@ -224,7 +269,16 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
     }
     function tick(dt){
         clock+=dt;
-        if(camp&&state==="playing"&&performance.now()>=deadline){charging=false;if(!flight){state="results";audio.sfx("buzzer");}}
+        if(state==="playing"&&performance.now()>=deadline){charging=false;if(!flight){state="results";audio.sfx("buzzer");}}
+        if(clocks){
+            for(const c of Object.values(clocks))c.tick(Math.min(.1,dt));
+            if(state==="playing"){
+                const second=Math.max(0,Math.ceil((deadline-performance.now())/1000));
+                clocks.time.show(second);
+                if(second!==lastSecond){if(lastSecond>=0)audio.sfx("flip",{big:second%10===0||second===0});lastSecond=second;}
+            }
+        }
+        if(!camp)returnTick(dt);
         if(camp && state==="playing"){
             const phase=clock*2.75+lane*1.7;
             if(Math.cos(phase)*Math.cos(phase-dt*2.75)<=0)audio.sfx("railStop",{vel:.6});
@@ -244,9 +298,9 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             // A bad rotation strikes handle first and clatters down to the shavings at the foot of the round or wall.
             else if(f.off)p.setLocalPosition(f.x,f.y+(.08-f.y)*u*u,f.wallZ+.35*u);
             if(f.age>=f.duration+.46){
-                // The kicked ball stays where it came to rest; the next kick is from the next mark.
-                flight=null;if(!camp&&thrown===count)state="results";
-                else if(!camp){toMark(thrown);message+="  ·  next mark";}
+                // The kicked ball is lobbed back to its mark; the next kick is from the next mark along.
+                flight=null;
+                if(!camp){lobBack(lane);if(state==="playing"&&performance.now()<deadline)toMark((lane+1)%offsets.length);}
             }
             return;
         }
@@ -289,7 +343,12 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             points+=bonus;
             message="Bullseye! +"+points;
         }
-        score+=points;if(points)hits++;
+        if(camp){score+=points;if(points)hits++;}
+        else if(points){
+            hits++;base+=points;score=base*hits;
+            message="Goal +"+points+"  ·  "+base+" × "+hits+" = "+score;
+            clocks?.goals.show(hits);clocks?.score.show(score);
+        }
         if(camp)audio.sfx(f.off?"ballWood":"axeBite");
         else audio.sfx(points?"goalNet":f.saved?"gloveSave":"ballFloor");
         if(points)audio.sfx(points>=(camp?5:3)?"goldBell":"scorePop",{delay:.09});
@@ -302,26 +361,26 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
         const curl=finish.moving ? .6*slope+.4*clamp(finish.slope,-1,1) : slope;
         return {power:speed ? speedPower(speed) : 0,slope:curl};
     }
-    // Once every model and prop is in: one draw per material, leaving the rounds, axes, balls and keeper that tick() moves.
+    // Once every model and prop is in: one draw per material, leaving the rounds, axes, balls, keeper and flip scoreboard that tick() moves.
     function still(){
-        const moving=new Set([...goals,...pieces,keeper,...(root.children.filter(e=>e.name==="Spare camp axe"))]);
+        const moving=new Set([...goals,...pieces,keeper,...(board?[board]:[]),...(root.children.filter(e=>e.name==="Spare camp axe"))]);
         batchStatic(app,title+" static",[...root.children],e=>moving.has(e));
     }
     return {id,title,x,eye,look,counterZ,loaded,pick,tick,still,reach:4.96,fov:camp?27:48,
         get standX(){return eye.x;},get state(){return state;},
-        leave:reset,start(){reset();deadline=performance.now()+45000;if(!camp)toMark(0);state="playing";audio.sfx("roundStart");},
+        leave:reset,start(){reset();deadline=performance.now()+ROUND;if(!camp)toMark(0);state="playing";audio.sfx("roundStart");},
         // Both are strokes. Axe Marks pulls the mouse down; Soccer Punch pushes it forward (up the screen) to kick,
         // and a sideways finish bends the ball.
         stroke:true,lockStrokeAim:true,green:camp?[.32,.79]:[.45,.78],
         charge(y,time,mx){
-            if(state!=="playing"||flight||Math.abs(eye.x-standX)>.06)return;
+            if(state!=="playing"||flight||performance.now()>=deadline||Math.abs(eye.x-standX)>.06)return;
             charging=true;power=0;message="";
             stroke.begin(camp?-y:y,time,mx);
         },
         moveStroke(y,time,mx){if(charging)stroke.move(camp?-y:y,time,mx);},
         cancelCharge(){charging=false;power=0;},
         get charging(){return charging;},get power(){return power;},
-        get powerLabel(){return camp?"Aim · pull down into green · release":"Kick "+Math.min(count,thrown+1)+" of 3 · push forward into green · release";},
+        get powerLabel(){return camp?"Aim · pull down into green · release":"Kick · push forward into green · release";},
         release(origin,aim,ads,time){
             if(!charging)return;
             charging=false;
@@ -335,6 +394,7 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             const spin=camp?360*distance/11.21+(shot.power-.555)*180:680;
             const off=camp&&Math.abs(spin-360)>43;
             const piece=pieces[camp?thrown%count:lane];if(piece.parent!==root)piece.reparent(root);piece.enabled=true;thrown++;
+            if(!camp)returns.delete(lane);
             // Soccer: a sideways finish to the push curls the ball that way, landing up to ~1.6 m off the aim. Past
             // the green the kick loses its shape: it climbs (over the bar at full power) and sprays. Short of the
             // green it is a slow roller the keeper walks across to.
@@ -359,9 +419,13 @@ export function mountFourth(app,world,group,solid,paint,fetchModel,audio,camp){
             audio.sfx(camp?"axeWhoosh":"bootKick",{vel:p});
         },
         get seconds(){return (deadline-performance.now())/1000;},get lane(){return lane;},
-        get hud(){if(camp)return score+" pts · "+bulls+" bulls · "+Math.max(0,Math.ceil(this.seconds))+"s · "+message;return score+" pts   ·   "+(count-thrown)+(camp?" axes":" kicks")+" left    "+message;},
-        get result(){return score+" pts · "+(camp?bulls+" bullseyes":hits+" goals");},
-        get stats(){return {score,stats:camp?{hits,thrown,bulls}:{hits,thrown},extra:{prize:this.result}};},
+        get hud(){
+            const left=Math.max(0,Math.ceil(this.seconds))+"s";
+            if(camp)return score+" pts · "+bulls+" bulls · "+left+" · "+message;
+            return score+" pts   ·   "+hits+" goals (×"+hits+")   ·   "+left+"    "+message;
+        },
+        get result(){return score+" pts · "+(camp?bulls+" bullseyes":hits+" goals · "+base+" goal points × "+hits);},
+        get stats(){return {score,stats:camp?{hits,thrown,bulls}:{hits,thrown,base},extra:{prize:this.result}};},
         destroy(){root.destroy();app.assets.remove(asset);asset.unload();resources.forEach(r=>r.destroy());}
     };
 }

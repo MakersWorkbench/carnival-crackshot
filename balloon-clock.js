@@ -3,7 +3,8 @@ import { Texture } from "playcanvas";
 // Split-flap round clock (M:SS) over the balloon board. Each digit is a fixed
 // top and bottom half card plus two leaves that fall forward on a change.
 // opts (all optional): at, the clock centre local to parent (default over the balloon board); scale;
-// housing, the enamel colour behind the cards; name, the entity name.
+// housing, the enamel colour behind the cards; name, the entity name; digits, a plain counter of that many
+// cards (no colon) instead of M:SS, so show(n) flips to the number n.
 export function mountFlipClock(app, parent, group, solid, finish, brass, opts = {}) {
     const textures=[], materials=[];
     const W=128, H=80;
@@ -31,13 +32,15 @@ export function mountFlipClock(app, parent, group, solid, finish, brass, opts = 
     if(opts.scale)clock.setLocalScale(opts.scale,opts.scale,opts.scale);
     const housing=finish("Clock housing enamel",opts.housing??"#1a3f78",.55);materials.push(housing);
     const pin=finish("Clock colon lamp","#000000",.2);pin.emissive.set(1,.72,.38);pin.emissiveIntensity=2.2;pin.update();materials.push(pin);
-    solid(clock,"Gilt clock bezel","box",brass,[0,0,-.02],[1.62,.6,.12]);
-    solid(clock,"Clock housing","box",housing,[0,0,.02],[1.5,.5,.1]);
+    const counter=opts.digits??0;
+    const width=counter?counter*.36+.14:1.5;
+    solid(clock,"Gilt clock bezel","box",brass,[0,0,-.02],[width+.12,.6,.12]);
+    solid(clock,"Clock housing","box",housing,[0,0,.02],[width,.5,.1]);
     const cardW=.3, cardH=.4;
     const plane=(p,name,mat,y)=>{const e=solid(p,name,"plane",mat,[0,y,0],[cardW,1,cardH/2]);e.setLocalEulerAngles(90,0,0);return e;};
-    const slots=[-.5,-.12,.22,.56];    // minute, colon, tens, ones
-    for(const y of [.07,-.07])solid(clock,"Colon lamp","sphere",pin,[slots[1]+.02,y,.08],[.045,.045,.03]);
-    const digits=[0,2,3].map(i=>{
+    const slots=counter?[...Array(counter).keys()].map(i=>(i-(counter-1)/2)*.36):[-.5,-.12,.22,.56];    // clock: minute, colon, tens, ones
+    if(!counter)for(const y of [.07,-.07])solid(clock,"Colon lamp","sphere",pin,[slots[1]+.02,y,.08],[.045,.045,.03]);
+    const digits=(counter?[...slots.keys()]:[0,2,3]).map(i=>{
         const d=group(clock,"Flip digit "+i);d.setLocalPosition(slots[i],0,.075);
         solid(d,"Card slot","box",housing,[0,0,-.006],[cardW+.03,cardH+.03,.004]);
         const top=plane(d,"Top card",tops[0],cardH/4), bottom=plane(d,"Bottom card",bottoms[0],-cardH/4);
@@ -49,8 +52,14 @@ export function mountFlipClock(app, parent, group, solid, finish, brass, opts = 
     });
     const skin=(e,m)=>{e.render.meshInstances[0].material=m;};
     function show(seconds){
-        const s=Math.max(0,Math.min(599,Math.ceil(seconds)));
-        const want=[Math.floor(s/60),Math.floor(s%60/10),s%10];
+        let want;
+        if(counter){
+            const n=Math.max(0,Math.min(10**counter-1,Math.round(seconds)));
+            want=[...String(n).padStart(counter,"0")].map(Number);
+        }else{
+            const s=Math.max(0,Math.min(599,Math.ceil(seconds)));
+            want=[Math.floor(s/60),Math.floor(s%60/10),s%10];
+        }
         digits.forEach((d,i)=>{
             if(want[i]===d.next)return;
             if(d.t<1)d.value=d.next;              // a new change finishes the old flip at once
@@ -73,6 +82,6 @@ export function mountFlipClock(app, parent, group, solid, finish, brass, opts = 
             if(d.t>=1){d.value=d.next;skin(d.bottom,bottoms[d.value]);d.bottomHinge.enabled=false;}
         }
     }
-    show(60);for(const d of digits){d.t=1;d.value=d.next;d.topHinge.enabled=d.bottomHinge.enabled=false;skin(d.bottom,bottoms[d.value]);}
+    show(counter?0:60);for(const d of digits){d.t=1;d.value=d.next;d.topHinge.enabled=d.bottomHinge.enabled=false;skin(d.bottom,bottoms[d.value]);}
     return {show,tick,destroy(){clock.destroy();materials.forEach(m=>m.destroy());textures.forEach(t=>t.destroy());}};
 }

@@ -47,7 +47,7 @@ export const GAMES = {
     luckyducks:{name:"Lucky Ducks",scoreMax:8965,ticketsMax:10,minSeconds:0,limits:{ducks:60,best:300},metrics:[m("best","Best duck","max","best")],round:[["Ducks caught","ducks","int"],["Best duck","best","int"],["Prize","prize","text"]]},
     onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
     axemarks:{name:"Axe Marks The Spot",scoreMax:500,ticketsMax:10,minSeconds:40,limits:{hits:80,thrown:80,bulls:80},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
-    soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
+    soccerpunch:{name:"Soccer Punch",scoreMax:10800,ticketsMax:10,minSeconds:85,limits:{hits:60,thrown:60,base:180},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
     dinedash:{name:"Dine & Dash",scoreMax:600,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,cups:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
     bombsaway:{name:"Bombs Away",scoreMax:6300,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
     griddarts:{name:"Pick 'N' Pierce",scoreMax:2500,ticketsMax:10,minSeconds:0,limits:{hits:25,thrown:25},metrics:[m("hits","Most scoring darts","max","hits")],round:[["Scoring darts","hits","int"],["Darts thrown","thrown","int"]]},
@@ -201,7 +201,8 @@ function consistent(game, score, st) {
             const bonus=st.bulls>=3?Math.round(st.bulls*1.25):0;
             return counts("hits","thrown","bulls") && st.bulls<=st.hits && st.hits<=st.thrown && score>=st.hits+4*st.bulls+bonus && score<=4*st.hits+st.bulls+bonus;
         }
-        case "soccerpunch": return st.thrown===3 && has("hits") && st.hits<=3 && score>=st.hits && score<=3*st.hits;
+        // 90 s of kicks: base is the painted goal points (1-3 a goal), multiplied by the goals scored.
+        case "soccerpunch": return counts("hits","thrown","base") && st.hits<=st.thrown && st.base>=st.hits && st.base<=3*st.hits && score===st.base*st.hits;
         case "dinedash": return counts("thrown") && st.thrown<=10 && Number.isInteger(st.hits) && Number.isInteger(st.cups) && st.cups<=3 && st.hits+st.cups<=10 && score>=5*st.hits+50*st.cups && score<=60*st.hits+50*st.cups;
         case "bombsaway": return counts("hits","thrown") && st.hits<=st.thrown && score>=5*st.hits && score<=63*st.hits;
         case "backroad": return Number.isInteger(st.hits)&&Number.isInteger(st.thrown)&&st.hits<=st.thrown&&score%5===0&&score>=5*st.hits&&score<=50*st.hits;
