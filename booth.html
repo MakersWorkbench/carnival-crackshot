@@ -236,6 +236,10 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 .ticket:focus-visible{box-shadow:0 2px 0 #4a120c,0 0 0 2px #b8893e,0 0 0 4px #ffe29a}
 .ticket:active{transform:translateY(1px);box-shadow:0 1px 0 #4a120c,0 0 0 1px #b8893e}
 @media (max-width:520px){#card-credits{grid-template-columns:1fr;justify-items:center}.credit-links{width:100%}}
+/* How To Play card (after the welcome card, and from the game menu): an opt-out for returning players. */
+#howto-skip-row{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;font:600 14px system-ui,sans-serif;color:#7a5a44;cursor:pointer}
+#howto-skip-row[hidden]{display:none}
+#howto-skip-row input{accent-color:#7a2a20;width:16px;height:16px;cursor:pointer}
 #card-key{margin:0 0 14px;padding:10px 14px;border-radius:10px;text-align:left;background:#efdcb466;box-shadow:inset 0 0 0 1px #c9a465}
 #card-key label{display:block;font:700 13px system-ui,sans-serif;letter-spacing:.06em;color:#7a2a20;margin-bottom:6px}
 #card-key .key-row{display:flex;gap:8px}
@@ -305,7 +309,7 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 <button id="leave" hidden title="End this visit and return to the midway">Step away · Esc</button>
 <div id="game-menu" hidden>
   <button id="menu-toggle" aria-label="Game menu" aria-expanded="false" aria-controls="menu-options" title="Game menu · O"><span></span><span></span><span></span></button>
-  <div id="menu-options" hidden><button id="menu-settings">Settings</button><button id="menu-credits">Credits</button></div>
+  <div id="menu-options" hidden><button id="menu-howto">How to Play</button><button id="menu-settings">Settings</button><button id="menu-credits">Credits</button></div>
 </div>
 <div id="walkup" hidden aria-live="polite"><div class="press"><span id="walkup-press">Press</span> <kbd id="walkup-key">E</kbd> <span id="walkup-verb">to play</span></div><div class="booth" id="walkup-booth"></div></div>
 <div id="power" hidden><span id="power-label">Hold LMB for power · release to throw</span><div class="track"><div class="rest"></div><div class="green"></div><div class="sweet"></div></div></div>
@@ -340,6 +344,7 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
       <fieldset><legend>Locker key</legend><ul id="settings-keys"></ul></fieldset>
     </div>
     <div id="credits-content" hidden></div>
+    <label id="howto-skip-row" hidden><input id="howto-skip" type="checkbox"> Don't show this when I load in</label>
     <div id="card-actions"><button id="card-ok">OK · Let's play!</button><button id="card-close" hidden>Close</button></div>
     <p class="fine" id="card-fine"></p>
     <div id="card-credits" hidden>

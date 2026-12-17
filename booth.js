@@ -780,6 +780,10 @@ export function mountBooth(app,controller) {
     buildCredits(creditsContent,new URL("./tmwb-stadium-carnival.png",import.meta.url).href);
     const gameMenu=ui.getElementById("game-menu"), menuToggle=ui.getElementById("menu-toggle");
     const menuOptions=ui.getElementById("menu-options"), menuSettings=ui.getElementById("menu-settings");
+    // How To Play: shown once the welcome card closes (unless the player ticked it off) and from the game menu.
+    const menuHowto=ui.getElementById("menu-howto"), howtoSkipRow=ui.getElementById("howto-skip-row"), howtoSkip=ui.getElementById("howto-skip");
+    const HOWTO_SKIP_KEY="crackshot.howtoSkip";
+    const howtoSkipped=()=>{try{return localStorage.getItem(HOWTO_SKIP_KEY)==="1";}catch{return false;}};
     const lockerOpen=ui.getElementById("locker-open"), settingsContent=ui.getElementById("settings-content");
     const settingsKeys=ui.getElementById("settings-keys");
     let activeKeyRows=null;
@@ -790,6 +794,8 @@ export function mountBooth(app,controller) {
             rules:[["Mouse","Look around. Click the midway to grab the mouse, Esc to let go"],["W A S D","Walk where you look. Hold Shift to hurry"],
                    ["E","Play the booth you are nearest"],["Tab","Open your Prize Locker"],["O","Game menu and settings"],["M","Music on or off"]],
             fine:import.meta.env.VITE_RELEASE_PREVIEW==="1"?"Your OpenGame name goes on the leaderboards. Each booth explains its own game when you step up.":"Your handle goes on the leaderboards. Each booth explains its own game when you step up."},
+        howto:{title:"How To Play",tagline:"Win stuffies, earn tickets and fill your Prize Locker.",ok:"OK · Let's go!",rules:[],
+            fine:"Open this card again any time from the game menu. Esc closes."},
         mallard:{title:"Mallard Lake",tagline:"Knock the tin ducks off their rails before the bell.",ok:"OK · Let's play!",
             rules:[["LMB","Fire the BB gun at a passing duck"],["RMB","Hold to aim down the sights"],["R","Reload: six BBs a load, 24 in all"],
                    ["Score","Bottom row 10, then 20, 30 and 40 up top. 60 seconds on the clock"],
@@ -911,7 +917,7 @@ export function mountBooth(app,controller) {
     function showPanel(kind,{title,tagline,ok,fine,tabs,closable}) {
         briefing=kind;panel={tabs,tab:null};
         cardTitle.textContent=title;cardTagline.textContent=tagline;cardOk.textContent=ok;cardFine.textContent=touch.active?touchText(fine,currentVerb()):pad.active?padText(fine,pad.names):fine;
-        cardOk.disabled=false;cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=true;cardClose.hidden=!closable;
+        cardOk.disabled=false;cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=howtoSkipRow.hidden=true;cardClose.hidden=!closable;
         card.querySelector(".marquee").classList.toggle("wide",kind==="locker");card.querySelector(".marquee").classList.remove("welcome");
         cardTabs.hidden=tabs.length<2;
         cardTabs.replaceChildren(...tabs.map(t=>{const b=document.createElement("button");b.textContent=t.label;b.dataset.tab=t.id;b.setAttribute("role","tab");b.addEventListener("click",()=>selectTab(t.id));return b;}));
@@ -919,6 +925,27 @@ export function mountBooth(app,controller) {
         selectTab(tabs[0].id);fitCard();
         if(document.pointerLockElement)document.exitPointerLock();
         requestAnimationFrame(()=>cardOk.focus({preventScroll:true}));
+    }
+    // The How To Play rows, worded for the keyboard, a controller or touch.
+    function howtoRules(mode) {
+        const n=pad.names||{};
+        const play=mode==="touch"?"Walk up to a booth and tap PLAY when it appears":mode==="pad"?"Walk up to a booth and press "+n.a+" to play":"Walk up to a booth and press E to play";
+        const locker=mode==="touch"?"Tap BAG":mode==="pad"?"Press "+n.y:"Press Tab";
+        return [
+            ["Step up",play+". Each booth explains its own game before the round starts."],
+            ["Win","Every booth pays at three levels: Easy wins 2 tickets, Medium 4 and Hard 10, and each level wins its own stuffie, a plushie to keep."],
+            ["Spend","Trade your tickets for prizes at the Prize Counter (the prize booth on Midway 2), or play the Ticket Arcade machines in the Big Top to win more."],
+            ["Claw","The claw machines in the Big Top hold plushies you can only win there."],
+            ["Locker",locker+" to open your Prize Locker: your stuffies, prizes, tickets and records."],
+            ["Goal","Collect every stuffie, buy every prize at the Prize Counter and win every claw machine plushie."],
+            ["Leaderboards",import.meta.env.VITE_RELEASE_PREVIEW==="1"
+                ?"Your best scores go on the OpenGame leaderboards under your OpenGame name and stay there between visits. The Hall of Fame on the midway shows the best shots."
+                :"Your best scores stay on the leaderboards between visits. Walk up to the Hall of Fame to see the best shots on the midway."]];
+    }
+    function showHowto() {
+        if(gameMenu.hidden||briefing)return;
+        setMenuOpen(false);audio.unlock();audio.sfx("cardClick");cancelHeldInput();
+        showCard("howto");
     }
     function showCard(kind) {
         const b=briefings[kind];briefing=kind;panel=null;
@@ -929,12 +956,13 @@ export function mountBooth(app,controller) {
             :b.fine+(kind==="welcome"?" Playing with a controller? Press any button on it.":"");
         // Prize lines come from the catalogue (prizes.mjs), so the card always says what the booth pays.
         const own=BOOTHS[kind]?[...b.rules.filter(([key])=>!/ticket|prize/i.test(key)),...prizeRules(kind)]:b.rules;
-        const rules=tapped?touchRules(kind,own,verb):padded?padRules(kind,own,pad.names):own;
+        const rules=kind==="howto"?howtoRules(tapped?"touch":padded?"pad":"keys"):tapped?touchRules(kind,own,verb):padded?padRules(kind,own,pad.names):own;
         cardTitle.textContent=b.title;cardTagline.textContent=b.tagline;cardOk.textContent=b.ok;cardFine.textContent=fine;
         cardOk.disabled=kind==="welcome"&&!allReady;
         cardOk.classList.remove("loading");if(kind==="welcome"&&!allReady&&!loadFailed)showLoading();
         cardName.hidden=cardCredits.hidden=cardDev.hidden=kind!=="welcome";cardKey.hidden=kind!=="welcome"||!keyBoxAllowed;cardTabs.hidden=true;cardClose.hidden=true;cardRules.className="";
-        card.querySelector(".marquee").classList.remove("wide");card.querySelector(".marquee").classList.toggle("welcome",kind==="welcome");
+        card.querySelector(".marquee").classList.toggle("wide",kind==="howto");card.querySelector(".marquee").classList.toggle("welcome",kind==="welcome");
+        howtoSkipRow.hidden=kind!=="howto";if(kind==="howto")howtoSkip.checked=howtoSkipped();
         if(kind==="welcome"){if(!handleInput.value)handleInput.value=scores.handle||scores.suggestedHandle||"";
             if(import.meta.env.VITE_RELEASE_PREVIEW==="1"){const l=ui.querySelector?.('label[for="handle"]')||document.querySelector('label[for="handle"]');if(l)l.textContent="Your OpenGame name";handleInput.placeholder="Your OpenGame name";
                 setNote(scores.suggestedHandle?"Signed in to OpenGame as "+scores.suggestedHandle+". Your scores post under your OpenGame account.":scores.handle?"Welcome back! Not you? Type your OpenGame name.":"Type the name on your OpenGame profile (3 to 20 letters, numbers, - or _). Scores post under your OpenGame account.");}
@@ -1020,7 +1048,7 @@ export function mountBooth(app,controller) {
         briefing="settings";
         cardTitle.textContent=title;cardTagline.textContent="";cardFine.textContent="";
         cardOk.textContent="Done";cardOk.disabled=false;cardOk.classList.remove("loading");
-        cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=true;
+        cardName.hidden=cardCredits.hidden=cardDev.hidden=cardKey.hidden=cardTabs.hidden=cardClose.hidden=cardRules.hidden=howtoSkipRow.hidden=true;
         card.querySelector(".marquee").classList.remove("wide");card.querySelector(".marquee").classList.remove("welcome");
         return true;
     }
@@ -1078,9 +1106,9 @@ export function mountBooth(app,controller) {
             if(briefing!=="welcome") return;
             if(!signedIn.ok) {setNote(signedIn.error,true);cardOk.disabled=!allReady;handleInput.focus();return;}
         }
-        briefing=null;panel=null;card.hidden=true;audio.unlock();audio.sfx("cardClick");
-        if(kind==="welcome") refreshHall();
-        if(kind==="welcome"||kind==="hall"||kind==="locker") lockLook();
+        briefing=null;panel=null;card.hidden=true;howtoSkipRow.hidden=true;audio.unlock();audio.sfx("cardClick");
+        if(kind==="welcome") {refreshHall();if(!howtoSkipped()){showCard("howto");return;}}
+        if(kind==="welcome"||kind==="howto"||kind==="hall"||kind==="locker") lockLook();
         else if(atCounter) beginRound();
     }
     function dismissResult() {if(briefing==="result"){briefing=null;panel=null;card.hidden=true;}}
@@ -1464,6 +1492,8 @@ export function mountBooth(app,controller) {
     }
     on(menuToggle,"click",toggleMenu);
     on(menuSettings,"click",showSettings);
+    on(menuHowto,"click",showHowto);
+    on(howtoSkip,"change",()=>{try{howtoSkip.checked?localStorage.setItem(HOWTO_SKIP_KEY,"1"):localStorage.removeItem(HOWTO_SKIP_KEY);}catch{}});
     on(menuCredits,"click",showCredits);
     on(window,"pointerdown",e=>{
         if(!menuOptions.hidden&&!e.composedPath().includes(gameMenu))setMenuOpen(false);
@@ -1998,7 +2028,7 @@ export function mountBooth(app,controller) {
         player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pavilion,pusher,prizeCounter,toys,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
         app,optics,sun,pacer,audio,scores,rides,
-        skipWelcome:()=>{if(briefing==="welcome"){briefing=null;panel=null;card.hidden=true;}}   // tests only: walk the midway without signing in
+        skipWelcome:()=>{if(briefing==="welcome"||briefing==="howto"){briefing=null;panel=null;card.hidden=true;howtoSkipRow.hidden=true;}}   // tests only: walk the midway without signing in
     };
     const handle=app.on("update",frame);
     frame(0);
