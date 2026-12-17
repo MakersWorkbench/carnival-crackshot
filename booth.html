@@ -210,8 +210,9 @@ img.locked,.tile.locked img{filter:brightness(0);opacity:.62}
 @media (max-width:520px){#card-credits{grid-template-columns:1fr;justify-items:center}.credit-links{width:100%}}
 #card-dev{margin:16px auto 0;max-width:min(620px,92vw);text-align:center;font:italic 16px/1.5 Georgia,serif;color:#ffe7c4;
   text-shadow:0 1px 2px #1a0806,0 0 10px #000}
-#card-dev a{color:#f6cc5c;font-weight:700;text-decoration:none;border-bottom:1px solid #f6cc5c88}
+#card-dev a{overflow-wrap:anywhere;color:#f6cc5c;font-weight:700;text-decoration:none;border-bottom:1px solid #f6cc5c88}
 #card-dev a:hover{color:#ffe29a}
+@media (max-width:900px){#card-dev{font-size:13px;margin-top:10px}}
 /* Walk-up prompt: a ticket that pops up over the booth you are standing at. */
 #walkup{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);text-align:center;padding:10px 26px 12px;border-radius:10px;
   background:linear-gradient(#8e2a22,#5b1714);color:#fff3d6;box-shadow:0 0 0 2px #d9a64e,0 0 0 5px #3b1310,0 0 0 7px #d9a64e,0 10px 28px #000a,0 0 40px #ff9b3a55;
