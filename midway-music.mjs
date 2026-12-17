@@ -1,8 +1,16 @@
-// The midway music. All six original LoopCraft tracks (public/music; sources in Assets/Music)
-// play over the midway's broadcast speakers, one after another in random order. Every speaker
-// carries the same feed; how loud it is depends only on how far the listener is from each pole.
+// The midway music. All the original LoopCraft tracks (public/music; sources in Assets/Music,
+// the second set in Assets/Music/carnival-15) play over the midway's broadcast speakers, one after
+// another in a shuffled order. Every speaker carries the same feed at the same moment; how loud it
+// is depends only on how far the listener is from each pole. The second set was run through a
+// model of the horn speakers (narrow, driven, a little distorted) to match the first six.
 
-export const TRACK_IDS = ["midway-ambient", "sky-pop", "splash-and-dash", "mallard-lake", "paper-punch", "spilled-milk"];
+export const ORIGINAL_TRACK_IDS = ["midway-ambient", "sky-pop", "splash-and-dash", "mallard-lake", "paper-punch", "spilled-milk"];
+export const CARNIVAL_TRACK_IDS = [
+    "ringmasters-welcome", "cotton-candy-galop", "ferris-wheel-waltz", "midnight-funhouse", "strongman-stomp",
+    "carousel-daydream", "tilt-a-whirl-tarantella", "lucky-ticket-polka", "fog-over-the-midway", "peanut-vendor-rag",
+    "hall-of-mirrors", "lightbulb-parade", "last-ride-of-the-night", "popcorn-screamer", "prize-wall-shuffle",
+];
+export const TRACK_IDS = [...ORIGINAL_TRACK_IDS, ...CARNIVAL_TRACK_IDS];
 
 // The main speaker, on an avenue light pole (the lights stand at z 10.75). Move it here.
 export const SPEAKER = { x: 9, z: 10.75 };
@@ -34,7 +42,7 @@ export function speakerGain(x, z) {
     return Math.min(SPEAKER_LEVEL, Math.hypot(main, end, farMain, farEnd));
 }
 
-// A shuffled play order of every track. Each round plays all six once; the first of a new round
+// A shuffled play order of every track. Each round plays every track once; the first of a new round
 // is never the track that just played.
 export function shuffleBag(ids = TRACK_IDS, last = null, random = Math.random) {
     const bag = ids.slice();

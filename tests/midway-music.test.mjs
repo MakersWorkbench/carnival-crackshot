@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { TRACK_IDS, SPEAKER, SPEAKER_LEVEL, END_SPEAKER, END_SPEAKER_LEVEL, speakerGain, shuffleBag } from "../midway-music.mjs";
 
 test("every track has an exported file", () => {
-    assert.equal(TRACK_IDS.length, 6);
+    assert.equal(TRACK_IDS.length, 21);
+    assert.equal(new Set(TRACK_IDS).size, TRACK_IDS.length);
     for (const id of TRACK_IDS) assert.ok(existsSync(new URL(`../public/music/${id}.ogg`, import.meta.url)), id);
 });
 

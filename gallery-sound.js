@@ -124,11 +124,13 @@ export function gallerySound() {
     }
 
     // ---- Midway music -----------------------------------------------------------------
-    // Every track is decoded once; the pole speaker plays them one after another in random
-    // order, overlapping the end of one with the start of the next for a short crossfade.
-    const FADE = 1.2;
-    const buffers = {};
-    let tracksLoading = false, listener = null, appliedLevel = -1, bag = [], lastId = null, nextAt = 0, playTimer = null;
+    // One feed for every pole speaker: the tracks play one after another in a shuffled order,
+    // overlapping the end of one with the start of the next for a short crossfade. There are
+    // too many tracks to keep them all decoded, so only the playing one and the next one in
+    // the bag are held; the next is fetched while the current one plays.
+    const FADE = 1.2, KEEP = 3;
+    const buffers = {}, loading = {}, failed = new Set();
+    let tracksLoading = false, listener = null, appliedLevel = -1, bag = [], lastId = null, nextAt = 0, playTimer = null, queuing = false;
     function buildMusicBus() {
         musicLevel = context.createGain();
         musicLevel.gain.value = 0;
@@ -144,14 +146,37 @@ export function gallerySound() {
         appliedLevel = level;
         speakerBus.gain.setTargetAtTime(level, context.currentTime, .12);
     }
-    function playNext() {
-        const ready = TRACK_IDS.filter(id => buffers[id]);
-        if (!ready.length) return;
-        if (!bag.length) bag = shuffleBag(ready, lastId);
-        const id = bag.shift();
-        if (!buffers[id]) return playNext();
+    function loadTrack(id) {
+        if (buffers[id]) return Promise.resolve(buffers[id]);
+        if (!loading[id]) loading[id] = (async () => {
+            try {
+                const response = await fetch(new URL(`music/${id}.ogg`, document.baseURI).href);
+                if (!response.ok) throw new Error(response.status);
+                buffers[id] = await context.decodeAudioData(await response.arrayBuffer());
+            } catch (error) { failed.add(id); console.warn(`Music track ${id} did not load`, error); }
+            delete loading[id];
+            return buffers[id] || null;
+        })();
+        return loading[id];
+    }
+    function upNext() {
+        const ids = TRACK_IDS.filter(id => !failed.has(id));
+        if (!ids.length) return null;
+        bag = bag.filter(id => !failed.has(id));
+        if (!bag.length) bag = shuffleBag(ids, lastId);
+        return bag[0];
+    }
+    async function playNext() {
+        let id = upNext(), buffer = null;
+        while (id && !(buffer = await loadTrack(id))) id = upNext();
+        if (!buffer || !context || context.state === "closed") return;
+        bag.shift();
         lastId = id;
-        const buffer = buffers[id], start = Math.max(nextAt, context.currentTime + .05);
+        const keep = new Set([id, upNext()]);
+        for (const old of Object.keys(buffers)) if (!keep.has(old) && Object.keys(buffers).length > KEEP) delete buffers[old];
+        const following = upNext();
+        if (following) loadTrack(following);
+        const start = Math.max(nextAt, context.currentTime + .05);
         const source = context.createBufferSource(), gain = context.createGain();
         source.buffer = buffer;
         gain.gain.setValueAtTime(.0001, start);
@@ -164,17 +189,14 @@ export function gallerySound() {
         nextAt = start + buffer.duration - FADE;
     }
     function pump() {
-        if (!context || context.state === "closed") return;
-        if (context.currentTime > nextAt - 2) playNext();
+        if (!context || context.state === "closed" || queuing) return;
+        if (context.currentTime > nextAt - 2) {
+            queuing = true;
+            playNext().finally(() => { queuing = false; });
+        }
     }
     async function loadTracks() {
-        await Promise.all(TRACK_IDS.map(async id => {
-            try {
-                const response = await fetch(new URL(`music/${id}.ogg`, document.baseURI).href);
-                if (!response.ok) throw new Error(response.status);
-                buffers[id] = await context.decodeAudioData(await response.arrayBuffer());
-            } catch (error) { console.warn(`Music track ${id} did not load`, error); }
-        }));
+        await loadTrack(upNext());
         if (!context || context.state === "closed") return;
         nextAt = context.currentTime + .1;
         playTimer = setInterval(pump, 500);
