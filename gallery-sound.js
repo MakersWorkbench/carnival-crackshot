@@ -1,7 +1,7 @@
 // Original synthesized effects and the midway music. A user gesture opens the browser audio device.
 //
 // The music is a set of original loops composed in LoopCraft (public/music, sources in Assets/Music):
-// one feed in random order, heard from the two pole speakers on each midway.
+// one feed in random order, heard from the midway poles and arcade horns.
 // listen(x, z) sets the level from how far the player stands from them (see midway-music.mjs).
 
 import { TRACK_IDS, speakerGain, shuffleBag } from "./midway-music.mjs";

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { TRACK_IDS, SPEAKER, SPEAKER_LEVEL, END_SPEAKER, END_SPEAKER_LEVEL, speakerGain, shuffleBag } from "../midway-music.mjs";
+import { ARCADE,EAST,MIDWAY_TWO_SPEAKERS,TRACK_IDS, SPEAKER, SPEAKER_LEVEL, END_SPEAKER, END_SPEAKER_LEVEL, speakerGain, shuffleBag } from "../midway-music.mjs";
 
 test("every track has an exported file", () => {
     assert.equal(TRACK_IDS.length, 21);
@@ -12,14 +12,20 @@ test("every track has an exported file", () => {
 test("the speaker is loudest at its pole and fades steadily with distance", () => {
     let last = speakerGain(SPEAKER.x, SPEAKER.z);
     assert.equal(last, SPEAKER_LEVEL);
-    // East, away from the end speaker.
+    // North, away from the other speakers.
     for (let d = 2; d <= 60; d += 2) {
-        const level = speakerGain(SPEAKER.x + d, SPEAKER.z);
+        const level = speakerGain(SPEAKER.x, SPEAKER.z - d);
         assert.ok(level <= last + 1e-12, `gets louder at ${d} m`);
         last = level;
     }
     assert.equal(speakerGain(SPEAKER.x + 60, SPEAKER.z), 0, "silent far from the pole");
     assert.ok(speakerGain(SPEAKER.x, SPEAKER.z + 4) > speakerGain(SPEAKER.x, SPEAKER.z + 20), "not the same level everywhere");
+});
+
+test("east poles cover both ends and arcade music peaks at eighty percent",()=>{
+    for(const p of [EAST,MIDWAY_TWO_SPEAKERS[2]])assert.equal(speakerGain(p.x,p.z),SPEAKER_LEVEL);
+    assert.equal(speakerGain(ARCADE.x,ARCADE.z),.8*SPEAKER_LEVEL);
+    for(let x=31;x<71;x+=.1)assert.ok(Math.abs(speakerGain(x,50)-speakerGain(x+.1,50))<.01);
 });
 
 test("the end speaker by Critter Crack Shot is quieter than the main one but clearly there", () => {

@@ -3,7 +3,7 @@ import {brushes} from "./shop-paint.js";
 import {FROG_X,PUB_X} from "./football-pass.mjs";
 import {badge as walkupBadge} from "./walkup-art.js";
 import {entrances} from "./walkup-layout.mjs";
-import {MIDWAY_TWO_SPEAKERS} from "./midway-music.mjs";
+import {EAST,ARCADE,MIDWAY_TWO_SPEAKERS} from "./midway-music.mjs";
 
 // The same painted badge identifies the shop from the avenue, on the A-board and on other booths' posters.
 const games=[
@@ -41,7 +41,7 @@ const easels=[
 const hasBoard=i=>i!==4&&i!==6;
 const boardX=i=>games[i][1]+(i===12?8.95:i>=7?4.02:-4.02);
 export const signs=games.flatMap((_,i)=>hasBoard(i)?[[boardX(i),i>=7?56.72:43.32,.57]]:[]);
-signs.push(...MIDWAY_TWO_SPEAKERS.map(({x,z})=>[x,z,.4]));
+signs.push(...[EAST,...MIDWAY_TWO_SPEAKERS].map(({x,z})=>[x,z,.4]));
 signs.push(...easels.map(([,x,z])=>[x,z,.62]));
 
 // Some Blender exports batch the relief lettering and props into the same
@@ -252,12 +252,16 @@ export function mountDetails(app,world,group,solid,finish){
         const art=paint(id+" sandwich board",512,768,c=>print(c,i,true,custom),.61);
         makeBoard(root,x,z,yaw,art);
     }
-    for(const {x,z} of MIDWAY_TWO_SPEAKERS){
-        const pole=group(root,"Midway 2 broadcast pole");
+    for(const {x,z} of [EAST,...MIDWAY_TWO_SPEAKERS,ARCADE]){
+        const hanging=x===ARCADE.x;
+        const pole=group(root,hanging?"Arcade ceiling speaker":"Midway broadcast pole");
         pole.setLocalPosition(x,0,z);
+        if(hanging)solid(pole,"Hanger","cylinder",oak,[0,5.79,0],[.09,3.22,.09]);
+        else {
         solid(pole,"Standard","cylinder",oak,[0,2.35,0],[.11,4.7,.11]);
         solid(pole,"Footing","cylinder",brass,[0,.21,0],[.29,.42,.29]);
         solid(pole,"Finial","sphere",brass,[0,4.74,0],[.2,.24,.2]);
+        }
         for(const side of [-1,1]){
             const horn=group(pole,"Public address horn");
             horn.setLocalPosition(0,4.23,0);
