@@ -7,6 +7,7 @@ import { installPassageCulling } from "./passage-visibility.mjs";
 import { trimMemory } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
+import {mountRides} from "./perimeter-rides.js";
 import {mountTimers} from "./station-timers.js";
 import {mountBeaver} from "./beaver.js";
 import {mountFairGame} from "./fair-games.js";
@@ -667,6 +668,7 @@ export function mountBooth(app,controller) {
         });
         app.assets.add(counterAsset);app.assets.load(counterAsset);
     }));
+    const rides=mountRides(app,world,group,camera);
     const removeDetails=mountDetails(app,world,group,solid,finish);
     const removePassage=mountPassage(app,world,group,solid,finish);
     const removeWalkups=mountWalkups(app,world,group,solid,finish);
@@ -1756,6 +1758,7 @@ export function mountBooth(app,controller) {
             if(r.reloadLeft>0&&!prevReload)audio.sfx("reloadClicks");
         }
         prevDown=new Set(r.down.keys());prevReload=r.reloadLeft>0;
+        rides.tick(dt);
         timers.tick(dt);
         audio.listen(player.x,player.z);
         ads+=((aiming&&!r.reloadLeft?1:0)-ads)*Math.min(1,dt*11);
@@ -1943,14 +1946,14 @@ export function mountBooth(app,controller) {
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
         player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pavilion,pusher,prizeCounter,toys,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
-        app,optics,sun,pacer,audio,scores,
+        app,optics,sun,pacer,audio,scores,rides,
         skipWelcome:()=>{if(briefing==="welcome"){briefing=null;panel=null;card.hidden=true;}}   // tests only: walk the midway without signing in
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));rides.destroy();timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };
