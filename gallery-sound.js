@@ -32,7 +32,7 @@ export function gallerySound() {
             master.gain.value = .34;
             master.connect(context.destination);
             effectsBus = context.createGain();
-            effectsBus.gain.value = 1.2;
+            effectsBus.gain.value = 1.44;
             effectsBus.connect(master);
             noise = context.createBuffer(1, Math.ceil(context.sampleRate*.09), context.sampleRate);
             const samples = noise.getChannelData(0);
