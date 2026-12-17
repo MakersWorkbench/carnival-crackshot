@@ -41,6 +41,7 @@ import { BOOTHS, STUFFIE_BY_ID, prizeRules } from "./prizes.mjs";
 import { lockerKeyRows, lockerTabs } from "./locker.js";
 import { mountHallBoard, hallFenceX, hallZ, hallW } from "./hall-board.js";
 import {mountTop,clearGrove} from "./big-top.js";
+import {mountArchMarquees} from "./arch-marquee.js";
 import { mountCoinPusher } from "./coin-pusher.js";
 import { mountPrizeCounter } from "./prize-counter.js";
 import { hangFestoons, festoonBulbs } from "./avenue-festoons.js";
@@ -704,6 +705,8 @@ export function mountBooth(app,controller) {
     const hall=mountHallBoard(app,world,group,solid,finish);
     // CC Token Pusher (prototype): a four-player machine in the middle of each midway's walkway.
     const pavilion=mountTop(app,world,group,solid,finish,audio,()=>scores,fetchModel);
+    // CARNIVAL CRACKSHOT bulb-lettered marquees hung on the two entrance arches.
+    mountArchMarquees(app,world,bulbs);
     const pusher=mountCoinPusher(app,world,group,solid,finish,audio,fetchModel,()=>scores);
     const prizeCounter=mountPrizeCounter(app,world,group,solid,finish,audio,fetchModel,()=>scores);
     // The skateboard and BB gun, once won at the Prize Counter (midway-toys.js).
