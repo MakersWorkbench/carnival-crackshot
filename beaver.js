@@ -318,6 +318,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
     // ---------------------------------------------------------------- round
     const prize = () => awardFor("beaver", { score: hits * 10, stats: {} })?.name || "";
     function result() {
+        const tickets=ticketsFor("beaver",hits*10), p=prize();
         return hits + (hits === 1 ? " beaver bonked" : " beavers bonked") + " · " + tickets + " tickets" + (p ? " · " + p : "");
     }
     function finish(now) {
@@ -325,7 +326,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         // A blow already falling on a beaver at the buzzer counts before the prize is worked out.
         if (swing && !swing.landed && swing.hole) land(now);
         for (const hole of holes) if (hole.phase === "rising") duck(hole, now);
-        const tickets = ticketsFor("beaver", hits * 10);
+
         audio?.sfx("buzzer");
     }
 
@@ -368,7 +369,7 @@ export function mountBeaver(app, world, group, fetchModel, audio) {
         cancelCharge() {},
         release() {},
         leave() { state = "idle"; haveRay = false; shakeT0 = -Infinity; eye.copy(eyeBase); look.copy(lookBase); if (holes.length) idlePose(); },
-        get state() { return state; },
+        get seconds(){return (end-performance.now())/1000;},get state() { return state; },
         get hud() {
             const left = state === "playing" ? Math.ceil(Math.max(0, end - performance.now()) / 1000) : 0;
             return hits + (hits === 1 ? " beaver" : " beavers") + "   |   " + left + "s   |   Aim and click to bonk";

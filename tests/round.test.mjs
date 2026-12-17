@@ -38,12 +38,12 @@ test("timeout during reload freezes results and replay clears the round", () => 
     r.start();
     r.fire(2);
     r.reload();
-    r.tick(45);
+    r.tick(60);
     assert.equal(r.reason, "time");
     assert.equal(r.fire(1), false);
     assert.equal(r.reload(), false);
     r.start();
-    assert.deepEqual([r.score, r.shots, r.down.size, r.loaded, r.remaining], [0, 0, 0, 6, 45]);
+    assert.deepEqual([r.score, r.shots, r.down.size, r.loaded, r.remaining], [0, 0, 0, 6, 60]);
 });
 
 test("two tin ducks on one rail fall and recover independently", () => {
@@ -79,5 +79,5 @@ test("random recovery is sampled per hit and leaving clears an active reload", (
     assert.equal(round.reloadLeft, 0);
     assert.equal(round.fire(3), false);
     round.start();
-    assert.deepEqual([round.loaded, round.score, round.remaining], [6, 0, 45]);
+    assert.deepEqual([round.loaded, round.score, round.remaining], [6, 0, 60]);
 });

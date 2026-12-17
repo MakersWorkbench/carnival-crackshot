@@ -272,7 +272,7 @@ export function mountRings(app,world,group,finish,fetchModel,id,audio){
                 state="results";
             }
         },
-        get state(){return state;},get charging(){return charge;},get power(){return power;},
+        get seconds(){return remaining;},get state(){return state;},get charging(){return charge;},get power(){return power;},
         get hud(){return score+" points   |   "+hits+" ringed   |   "+Math.ceil(remaining)+"s";},
         get result(){return hits+" ringed · "+score+" points";},
         get stats(){return {score,stats:{hits,thrown,gold:golds},extra:{prize:ringPrize(id,score,hits)?.prize||"None this time"}};},

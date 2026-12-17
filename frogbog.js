@@ -9,7 +9,7 @@
 //     on the ring; too soft and it falls short, too hard and it sails long.
 //   - Each pool's pads ride a slow wheel round the pool (the lanes turn alternate ways), so the player leads the
 //     pad they want: the frog comes down where the ring was, on whatever pad has arrived there by then.
-//   - Ten frogs. A frog on a pad stays there (and rides round with it): dead centre 50, the inner ring 25, the rim 10, the water 0.
+//   - Launch for 90 seconds. Each frog that stays on a pad counts once.
 //   - The pad rules are frogbog-rules.mjs. A frog that comes down on another knocks it into the bog (its
 //     points go with it); one that lands close beside another shoves it outward. Frogs pull a pad toward
 //     themselves by how far out they sit, so it leans toward its heavy side; balanced frogs hold, lopsided ones
@@ -17,7 +17,7 @@
 //     every frog on it into the bog and their points go with them.
 //   - Every frog that lands on a pad speeds its pool's wheel up a little (eased in, never a jump), so the
 //     later frogs are harder to place.
-//   - 100 points win a frog plush and 4 tickets, 200 a snake plush and 10, 300 the giant fly and 10 (stats.mjs).
+//   - Three, six and ten remaining frogs unlock the prize tiers.
 // The booth is Assets/Booth/Frog Bog/build.py, whose rig this file follows: "Launcher yaw 0..2" (turn about
 // Y), "Launcher lever 0..2" (its child; + about X drops the strike pad), "Pad i-j" (each scoring pad), "Frog
 // proto" (the launch frog, cloned here) and "Player mallet" (Beat-A-Beaver's mallet, empty at the grip).
@@ -41,7 +41,7 @@ const CUP = new Vec3(0, .04, -.5);       // frog seat in the lever's cup, lever-
 const STRIKE = new Vec3(0, .073, .42);   // top of the red strike pad, lever-local
 const LEVER_REST = -10.4, LEVER_STRUCK = 18.5;   // degrees: cup on its bumper / pad on its spring
 // Game.
-const FROGS = 10;
+const ROUND_MS = 90000;
 const MAX_YAW = 40 * Math.PI / 180;
 const PERIOD = 1.0;                      // seconds for the power bar to fill and drain once
 const GREEN_W = .15;                     // width of the green window
@@ -87,7 +87,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
     const owned = [];   // materials and textures made here, freed on destroy
     const launchers = [], pools = [], frogs = [], decor = [];
     let proto = null, mallet = null;
-    let lane = 1, state = "idle", score = 0, thrown = 0, bulls = 0, tipped = 0, feedback = "";
+    let deadline=0, lane = 1, state = "idle", score = 0, thrown = 0, bulls = 0, tipped = 0, feedback = "";
     let phase = "ready";                  // ready | charging | swing | flight | settle | done
     let power = 0, chargeAge = 0, green = [.6, .75], swing = null, readyAt = 0, cupFrog = null;
     const eye = new Vec3(), look = new Vec3(), eyeBase = new Vec3(), lookBase = new Vec3();
@@ -232,7 +232,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
             // so their parts merge under them.
             for (const {yaw, lever} of launchers) batchStatic(app, "Launcher static", [...yaw.children], e => e === lever);
             for (const {e} of [...pools.flat(), ...decor]) batchStatic(app, "Pad static", [...e.children]);
-            if (proto) for (let k = 0; k < 16; k++) {
+            if (proto) for (let k = 0; k < 36; k++) {
                 const e = proto.clone();
                 e.name = "Rubber frog " + k;
                 root.addChild(e);
@@ -423,7 +423,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
         const lost = pad.frogs.reduce((sum, f) => sum + f.points, 0);
         score -= lost; tipped++;
         bulls -= pad.frogs.filter(f => f.points === 50).length;
-        feedback = `Tipped! ${pad.frogs.length} frogs in the drink · −${lost}`;
+        feedback = `Tipped! ${pad.frogs.length} frogs in the drink`;
         pad.down = new Vec3(pad.com.x, 0, pad.com.z);
         if (pad.down.lengthSq() < 1e-6) pad.down.set(Math.random() - .5, 0, Math.random() - .5);
         pad.down.normalize();
@@ -579,9 +579,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
             pad.frogs.push(f);
             pad.wobble = .5 + .3 * pad.frogs.length; pad.t0 = now;
             score += points; if (points === 50) bulls++;
-            feedback = points === 50 ? "Dead centre! +50" : points === 25 ? "Nice landing +25" : "On the rim +10";
-            if (knocked) feedback += ` · knocked ${knocked > 1 ? knocked + " frogs" : "one"} off −${lostPts}`;
-            else if (shoved && lostPts) feedback += ` · shoved one out −${lostPts}`;
+            feedback = knocked ? "Knocked a frog off!" : points===50 ? "Dead centre!" : "On the pad!";
             // Every frog on a pad winds its pool's wheel up a little.
             wheelTarget[f.lane] = Math.min(MAX_SPEED, wheelTarget[f.lane] + SPEEDUP);
             audio?.sfx("frogPad", {vel:.7, pitch:.95 + Math.random() * .15});
@@ -623,11 +621,12 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
         if (state !== "playing" || phase === "done") return;
         if (pools.some(pads => pads.some(p => p.mode !== "ok" || p.tipAt))) return;
         if (frogs.some(f => f.mode === "flight")) return;
-        if (thrown >= FROGS) { phase = "done"; readyAt = now + 900; return; }
+        if (now >= deadline) { phase = "done"; readyAt = now + 900; return; }
         phase = "settle"; readyAt = now + 450;
     }
     function stepRound(now) {
         if (state !== "playing") return;
+        if (now>=deadline && phase!=="swing" && phase!=="flight" && phase!=="done") settleDone(now);
         if (phase === "settle" && now >= readyAt) { cupFrog = loadCup(lane); newGreen(); phase = "ready"; }
         if (phase === "done" && now >= readyAt) finish();
     }
@@ -660,10 +659,11 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
     }
 
     // ---------------------------------------------------------------- results text
-    const prize = () => score >= 300 ? "Giant fly plush" : score >= 200 ? "Snake plush" : score >= 100 ? "Frog plush" : "";
+    const count = () => frogs.filter(f=>f.mode==="pad" && f.points>0).length;
+    const prize = () => count()>=10?"Giant fly plush":count()>=6?"Snake plush":count()>=3?"Frog plush":"";
     function result() {
-        const tickets = ticketsFor("frogbog", score), p = prize();
-        return score + " points · " + tickets + " tickets" + (p ? " · " + p : "");
+        const tickets = ticketsFor("frogbog", count()), p = prize();
+        return count() + " frogs · " + tickets + " tickets" + (p ? " · " + p : "");
     }
 
     pick(x);
@@ -684,7 +684,7 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
             const now = performance.now();
             clearFrogs();
             launchers.forEach((l, i) => { l.kick = null; setLever(l, LEVER_REST); if (i !== lane) loadCup(i, false); });
-            state = "playing"; score = thrown = bulls = tipped = 0; feedback = "Aim at a lily pad";
+            deadline=now+ROUND_MS; state = "playing"; score = thrown = bulls = tipped = 0; feedback = "Aim at a lily pad";
             phase = "ready"; power = 0; swing = null; haveRay = false;
             cupFrog = loadCup(lane);
             newGreen();
@@ -740,14 +740,14 @@ export function mountFrogBog(app, world, group, fetchModel, audio) {
             eye.copy(eyeBase); look.copy(lookBase);
             if (launchers.length) idlePose();
         },
+        get seconds(){return (deadline-performance.now())/1000;},get lane(){return lane;},
         get hud() {
-            const left = FROGS - thrown;
-            return score + " points   |   " + left + (left === 1 ? " frog" : " frogs") + " left   |   " + feedback;
+            return count()+" frogs on pads · "+Math.max(0,Math.ceil(this.seconds))+"s · "+feedback;
         },
         get result() { return result(); },
         get stats() {
             const hits = pools.reduce((n, pads) => n + pads.reduce((m, p) => m + p.frogs.filter(f => f.mode === "pad" && f.points).length, 0), 0);
-            return {score, stats:{hits, thrown, bulls, tipped}, extra:{prize:prize() || "None"}};
+            return {score:hits, stats:{hits, thrown, bulls, tipped}, extra:{prize:prize() || "None"}};
         },
         destroy() { root.destroy(); app.assets.remove(asset); asset.unload(); owned.forEach(o => o.destroy()); }
     };

@@ -274,7 +274,7 @@ export function mountPrizeDarts(app,world,group,solid,paint,football,audio,grid,
             }
             else if(grid && (thrown===dartLimit || !timeLeft()))finishGrid();
         },
-        get state(){return state;},get charging(){return charging;},get power(){return power;},
+        get seconds(){return timeLeft();},get lane(){return lane;},get state(){return state;},get charging(){return charging;},get power(){return power;},
         get green(){return [minControlled/meterMax,maxControlled/meterMax];},
         get powerLabel(){
             if(!charging||!speed)return "Aim · hold and push forward";

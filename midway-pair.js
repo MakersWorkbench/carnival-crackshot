@@ -36,7 +36,7 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
     }
     offsets.forEach((at,i)=>{
         if(wheel){
-            const hub=group(root,"Wheel "+(i+1));hub.setLocalPosition(at,2.65,-3.2);wheels.push(hub);
+            const hub=group(root,"Wheel "+(i+1));hub.setLocalPosition(at,2.26,-3.2);wheels.push(hub);
             solid(hub,"Axle","sphere",trim,[0,0,0],[.26,.26,.25]);
             for(let j=0;j<8;j++){
                 const arm=group(hub,"Spoke "+(j+1));arm.setLocalEulerAngles(0,0,j*45);
@@ -82,7 +82,7 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
     const MAG=20;   // BBs per load: a magazine holds 20 shots, then the gun reloads
     let spin=0,lane=1,state="idle",score=0,hits=0,thrown=0,bulls=0,ammo=MAG,mode=0,deadline=0,reloadEnd=0,angle=0,charging=false,power=0,chargeAt=0,flight=null,message="";
     function pick(px){lane=offsets.reduce((a,b,i)=>Math.abs(x+b-px)<Math.abs(x+offsets[a]-px)?i:a,0);
-        eye.set(x+offsets[lane],wheel?1.72:2.95,STADIUM.counterZ);look.set(eye.x,wheel?2.65:deckY,STADIUM.z+(wheel?-3.2:centerZ));}
+        eye.set(x+offsets[lane],wheel?1.72:2.95,STADIUM.counterZ);look.set(eye.x,wheel?2.26:deckY,STADIUM.z+(wheel?-3.2:centerZ));}
     pick(x);
     function leave(){state="idle";score=hits=thrown=bulls=spin=angle=reloadEnd=0;ammo=MAG;charging=false;power=0;flight=null;message="";bags.forEach(b=>b.enabled=false);}
     function reload(){if(state==="playing"&&ammo<MAG&&!reloadEnd){reloadEnd=performance.now()+1100;audio.sfx("reloadClicks");}}
@@ -140,13 +140,14 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
                 if(reloadEnd&&now>=reloadEnd){ammo=MAG;reloadEnd=0;}
                 if(now>=deadline)state="results";return;
             }
+            if(performance.now()>=deadline){charging=false;if(!flight){state="results";return;}}
             if(charging)power=1-Math.abs(1-((performance.now()-chargeAt)/850)%2);
             if(!flight)return;
             const f=flight;f.age+=dt;
             const t=Math.min(1,f.age/flightTime);
             if(!f.sliding){f.sx=f.dx*t;f.sz=releaseZ*(1-t)+f.dz*t;}
             const bag=bags[lane];
-            if(t===1&&!f.sliding){audio.sfx("bagLand");f.sliding=true;}
+            if(t===1&&!f.sliding){audio.sfx("bagLand");f.sliding=true;f.direct=patterns[lane].some(h=>Math.hypot(f.sx-h.x,f.sz-h.z)<h.r-.043);}
             const rim=f.rim;
             const points=f.sliding?slide(f,patterns[lane],Math.min(dt,f.age-flightTime)):null;
             if(f.sliding && points===null && !f.scraped){audio.sfx("bagSlide",{delay:.04});f.scraped=true;}
@@ -155,12 +156,13 @@ export function mountMidwayPair(app,world,group,solid,paint,fetchModel,audio,whe
             const y=(1-t)*1.48+t*(deckY+.054-slope*(f.sliding?f.sz:f.dz))+Math.sin(t*Math.PI)*1.05;
             bag.setLocalPosition(offsets[lane]+f.sx,y,centerZ+(f.sliding?f.sz*run:releaseZ*(1-t)+f.dz*run*t));
             bag.setLocalEulerAngles(tilt*t,f.turn,0);
-            if(points){score+=points;hits++;message="+"+points;audio.sfx("scorePop");}
+            if(points){const earned=Math.round(points*(f.direct?1.25:1));score+=earned;hits++;message=(f.direct?"Direct! +":"+")+earned;audio.sfx("scorePop");}
             else if(points===0)message="Miss";
-            if(points!==null){bags[lane].enabled=false;flight=null;if(thrown===5)state="results";}
+            if(points!==null){bags[lane].enabled=false;flight=null;if(performance.now()>=deadline)state="results";}
         },
-        get hud(){return score+" points   |   "+(wheel?Math.max(0,Math.ceil((deadline-performance.now())/1000))+"s   |   "+(reloadEnd?"Reloading":ammo+" BBs")+"   |   "+["Semi","Burst","Auto"][mode]:(5-thrown)+" bags left")+"   "+message;},
-        get result(){return score+" points · "+(wheel?bulls+(bulls===1?" bullseye":" bullseyes"):score>=100?"Full win · 10 tickets":score>=50?"Low win · 4 tickets":"No prize");},
+        get seconds(){return (deadline-performance.now())/1000;},get lane(){return lane;},
+        get hud(){return score+" points · "+Math.max(0,Math.ceil(this.seconds))+"s · "+(wheel?(reloadEnd?"Reloading":ammo+" BBs"):thrown+" bags")+" · "+message;},
+        get result(){return score+" points · "+hits+" hits in "+thrown+" attempts";},
         get stats(){return {score,stats:{hits,thrown},extra:{prize:this.result}};},
         destroy(){root.destroy();shop.destroy();[trim,dark,red].forEach(m=>m.destroy());}
     };

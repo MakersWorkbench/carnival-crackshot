@@ -109,13 +109,13 @@ export function mountHallBoard(app, world, group, solid, finish) {
     texture.setSource(canvas);
     const faceMaterial = lit(texture);
     // A plane faces +Y; stood up (X 90) it reads from +Z, and turned a quarter about Y it faces -X, toward the avenue.
-    const face = solid(root, "Hall of Fame face", "plane", faceMaterial, [-.02, hallY, 0], [hallW, 1, hallH]);
+    const face = solid(root, "Hall of Fame face", "plane", faceMaterial, [-.065, hallY, 0], [hallW, 1, hallH]);
     face.setLocalEulerAngles(90, -90, 0);
     face.render.castShadows = false;
     // Overlays are children of the face, so their units are fractions of it: canvas x maps to
     // local x - .5 and canvas y to local z - .5. They sit 1 cm proud of the face.
     function overlay(name, material, x, y, w, h) {
-        const e = solid(face, name, "plane", material, [(x + w / 2) / W - .5, .01, (y + h / 2) / H - .5], [w / W, 1, h / H]);
+        const e = solid(face, name, "plane", material, [(x + w / 2) / W - .5, .045, (y + h / 2) / H - .5], [w / W, 1, h / H]);
         e.render.castShadows = false;
         return e;
     }
@@ -192,13 +192,13 @@ export function mountHallBoard(app, world, group, solid, finish) {
         setMap(stripMat, strips[page].tex);
         setMap(pageMats[1], pages[next].tex);
         const w = clipW * (1 - t);
-        quads[0].setLocalPosition((clipX + w / 2) / W - .5, .01, (clipY + clipH / 2) / H - .5);
+        quads[0].setLocalPosition((clipX + w / 2) / W - .5, .045, (clipY + clipH / 2) / H - .5);
         quads[0].setLocalScale(Math.max(w, 1e-3) / W, 1, clipH / H);
         crop(pageMats[0], t, 1 - t);
         quads[1].enabled = t > 0;
         if (t > 0) {
             const x = clipX + w, wn = clipW * t;
-            quads[1].setLocalPosition((x + wn / 2) / W - .5, .01, (clipY + clipH / 2) / H - .5);
+            quads[1].setLocalPosition((x + wn / 2) / W - .5, .045, (clipY + clipH / 2) / H - .5);
             quads[1].setLocalScale(wn / W, 1, clipH / H);
             crop(pageMats[1], 0, t);
         }

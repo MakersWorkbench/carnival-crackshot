@@ -1,4 +1,5 @@
 import {Asset,Color,Vec3,VertexIterator} from "playcanvas";
+import unkUrl from "./models/unk.glb?url";
 import url from "./models/dunk.glb?url";
 import {dressBooth,BOOTHS} from "./midway-dress.js";
 
@@ -109,7 +110,7 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
     }
     const foam=finish("Frozen spray","#9bfaff",.85);
     const drops=Array.from({length:30},()=>{const e=solid(root,"Spray","sphere",foam,[0,0,0],[.06,.13,.06]);e.enabled=false;return e});
-    const loaded=fetchModel(url).then(src=>new Promise((resolve,reject)=>{
+    const tanks=fetchModel(url).then(src=>new Promise((resolve,reject)=>{
         asset.file={url:src,filename:"dunk.glb"};
         asset.once("error",reject);
         asset.once("load",()=>{
@@ -140,6 +141,20 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
             }catch(e){reject(e)}
         });
         app.assets.add(asset);app.assets.load(asset);
+    }));
+    const viewer=new Asset("UnkWorldWyd","container");
+    const loaded=tanks.then(()=>fetchModel(unkUrl)).then(src=>new Promise((resolve,reject)=>{
+        viewer.file={url:src,filename:"unk.glb"};
+        viewer.once("error",reject);
+        viewer.once("load",()=>{
+            const l=lanes[1], parent=l.unk.parent;
+            l.unk.destroy();
+            l.unk=viewer.resource.instantiateRenderEntity();
+            parent.addChild(l.unk);
+            pose(l);
+            resolve();
+        });
+        app.assets.add(viewer);app.assets.load(viewer);
     }));
     function reset(){
         stroke=shot=null;hits=thrown=0;feedback="";
@@ -271,7 +286,7 @@ export function mountDunk(app,world,group,solid,finish,fetchModel,audio){
         get powerLabel(){return shot?feedback||"In flight":!stroke?"Hold LMB and push up":stroke.wobble>=.022?"Keep straight":Math.abs(stroke.power-ideal())<=band+1e-6?"Release!":stroke.power>ideal()?"Too hard":"Push up"},
         get hud(){return (3-thrown)+" balls left   ·   "+hits+(hits===1?" dunk":" dunks")+"   ·   "+(hits*5)+" ft back   ·   "+feedback},
         get stats(){return {score:100*hits,stats:{hits,thrown}}},get result(){return hits+" / 3 dunks"},
-        destroy(){dress.destroy();root.destroy();app.assets.remove(asset);asset.unload();foam.destroy()}
+        destroy(){dress.destroy();root.destroy();app.assets.remove(viewer);viewer.unload();app.assets.remove(asset);asset.unload();foam.destroy()}
     };
 }
 

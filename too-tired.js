@@ -2,16 +2,13 @@ import { Asset, Vec3 } from "playcanvas";
 import { batchStatic } from "./static-batch.js";
 import modelUrl from "./models/too-tired.glb?url";
 import { STADIUM as S, WALK_SHIFT, WALK_FAR, LANES, swing, advance, launch, reward } from "./football-pass.mjs";
-import { mountFlipClock } from "./balloon-clock.js";
 
 export function mountTooTired(app, world, group, solid, paint, fetchModel, audio) {
     const root=group(world,"Too Tired"), shell=group(root,"BadYear Stadium");
     shell.setLocalPosition(S.x,0,S.z);
     // The counter faces increasing world Z across the rear avenue.
     const cord=paint("Tire suspension braid","#a99570"), brass=paint("Stadium clock trim","#bba365");
-    const clockMount=group(shell,"Sideline play clock");
-    clockMount.setLocalPosition(4.12,2.9,-6.86);
-    const clock=mountFlipClock(app,clockMount,group,solid,paint,brass,{at:[0,0,0],scale:.6,housing:"#182738",name:"Play clock"});
+
     const rigs=[], pool=[];
     const asset=new Asset("BadYear Stadium","container",{url:modelUrl,filename:"too-tired.glb"});
     let shellModel;
@@ -96,12 +93,12 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
     function leave(){
         state="idle"; left=60; charging=false; power=reload=hits=thrown=0;message="";shots=[];
         for(const e of pool)e.enabled=false;
-        clock.show(60);
+
     }
     // Once every model is in (Dapper Darts copies shell parts first): one draw per material, leaving the swinging tires,
     // the footballs and the flip clock.
     function still(){
-        const moving=new Set([...rigs.map(r=>r.pivot),...pool,clockMount]);
+        const moving=new Set([...rigs.map(r=>r.pivot),...pool]);
         batchStatic(app,"Too Tired static",[...root.children],e=>moving.has(e));
     }
     return {id:"football",shellModel:()=>shellModel,still,title:"Too Tired",x:S.x,counterZ:S.counterZ,reach:4.88,loaded,eye,look,fov:39,pick,
@@ -127,9 +124,9 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
                 rig.pivot.setLocalEulerAngles(0,0,s.angle*180/Math.PI);
                 rig.tire.setLocalEulerAngles(0,s.yaw*180/Math.PI,0);   // the twist about its own rope
             });
-            clock.tick(dt);
+
             if(state!=="playing")return;
-            const before=left;left=Math.max(0,left-dt);clock.show(Math.ceil(left));
+            const before=left;left=Math.max(0,left-dt);
             if(before>0&&!left){charging=false;audio.sfx("buzzer");}
             reload=Math.max(0,reload-dt);
             if(charging)power=Math.min(1,power+dt/.45);
@@ -151,11 +148,11 @@ export function mountTooTired(app, world, group, solid, paint, fetchModel, audio
                 state="results";
             }
         },
-        get state(){return state;},get charging(){return charging;},get power(){return power;},
+        get seconds(){return left;},get lane(){return lane;},get state(){return state;},get charging(){return charging;},get power(){return power;},
         get powerLabel(){return reload>0?"Next football…":charging?"Release to pass":"Hold to throw a faster spiral";},
         get hud(){return "QB "+(lane+1)+"   |   "+hits+" complete   |   "+Math.ceil(left)+"s   "+message;},
         get stats(){return {score:hits,stats:{hits,thrown,lane},extra:{prize:reward(hits,lane)}};},
         get result(){return hits+" complete · "+reward(hits,lane);},
-        destroy(){leave();clock.destroy();root.destroy();app.assets.remove(asset);asset.unload();cord.destroy();brass.destroy();}
+        destroy(){leave();root.destroy();app.assets.remove(asset);asset.unload();cord.destroy();brass.destroy();}
     };
 }

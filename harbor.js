@@ -98,8 +98,8 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             resources.push(m,tex);
             const scar=solid(g,"Shot damage","plane",m,[0,0,.062],[SCAR_M[0],1,SCAR_M[1]]);
             scar.setLocalEulerAngles(90,0,0);scar.enabled=false;
-            fleet.push({g,row,i,scar,canvas,tex,d:1.36+2.37*row,y:.71+1.14*row,dir:row===1?-1:1,base:[.72,.95,1.18][row],
-                u:0,v:0,goal:0,retarget:0,on:false,sink:0,damage:[],x:0,bob:0,tilt:0});
+            fleet.push({g,row,i,scar,canvas,tex,d:1.36+2.37*row,y:.71+1.14*row,dir:row===1?-1:1,base:.72*[1,1.07,1.15][row],
+                u:0,v:0,on:false,sink:0,damage:[],x:0,bob:0,tilt:0});
         }
         // Pooled hit debris: torn planks and splinters in the hull's coat and bare wood, and white-hot sparks.
         const wood=coat("Splinter","#e3bf86"),coats=["#c12e20","#134976","#086956"].map((c,k)=>coat("Plank "+k,c));
@@ -302,7 +302,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         }
     }
     function launch(s,u){
-        s.on=true;s.u=u;s.goal=s.v=s.base*(.8+Math.random()*.4);s.retarget=1+Math.random()*2.5;
+        s.on=true;s.u=u;s.v=s.base;
     }
     function clearShip(s){
         s.sink=0;s.damage=[];drawDamage(s);
@@ -389,9 +389,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             for(const s of line){
                 if(s.sink)s.v=Math.max(0,s.v-dt*1.8);
                 else{
-                    s.retarget-=dt;
-                    if(s.retarget<=0){s.goal=s.base*(.6+Math.random()*.8);s.retarget=1.5+Math.random()*2.5;}
-                    s.v+=(s.goal-s.v)*Math.min(1,dt*.9);
+                    s.v+=(s.base-s.v)*Math.min(1,dt*.9);
                 }
                 if(lead){
                     s.v=Math.min(s.v,Math.max(0,lead.v+(lead.u-s.u-GAP)*1.5));
@@ -451,8 +449,10 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             s.damage.push([ga,gh,Math.random()]);hits++;
             s.scar.setLocalPosition(0,0,.062);drawDamage(s);
             burst(s,u,v,-s.d+.09);
-            let points=50;
-            if(s.damage.length===3){s.sink=.001;ships++;points+=(s.row+1)*100;}
+            // Measure height in the unrotated hull, relative to the painted waterline.
+            const zone=Math.max(0,Math.min(4,Math.floor((gh+.26)/.106)));
+            const points=Math.round((65-12.5*zone)*[1,1.25,1.5][s.row]);
+            if(s.damage.length===3){s.sink=.001;ships++;}
             score+=points;message=(s.sink?"Sunk +":"Hit +")+points;
             audio.sfx("hullBreak");
             audio.sfx(s.sink?"goldBell":"scorePop",{delay:.09});
@@ -460,7 +460,7 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
             projectile=null;break;
         }
         if(b.d>7||yy<0||Math.abs(xx)>4.72){projectile=null;if(!message){message="Miss";audio.sfx("splashHit",{vel:.45});}}
-        if(!projectile){ball.enabled=false;if(thrown===18)state="results";}
+        if(!projectile){ball.enabled=false;if(thrown===20)state="results";}
     }
     pick(x);reset();
     function tick(dt){
@@ -546,11 +546,11 @@ export function mountHarbor(app,world,group,solid,paint,fetchModel,audio,duck){
         },
         get hud(){
             const c=card(rolls);
-            return (duck?"Frame "+c.frame+" / 10 · Roll "+Math.min(3,c.ball)+" · "+c.score+" bowling":score+" pts · "+ships+" sunk · "+(18-thrown)+" left")+"   "+message;
+            return (duck?"Frame "+c.frame+" / 10 · Roll "+Math.min(3,c.ball)+" · "+c.score+" bowling":score+" pts · "+ships+" sunk · "+(20-thrown)+" left")+"   "+message;
         },
         get result(){
             const prizes=["Cutlass","Pirate ship","Kraken"].slice(0,Math.floor(ships/2));
-            return (duck?score/10+" bowling · ":prizes.length?prizes.join(" + ")+" · ":"")+score+" pts · "+Math.floor(score/100)+" tickets";
+            return (duck?score/10+" bowling · ":prizes.length?prizes.join(" + ")+" · ":"")+score+" pts · "+(duck?Math.floor(score/100):ships>=6?10:ships>=4?4:ships>=2?2:0)+" tickets";
         },
         get stats(){return {score,stats:duck?{bowling:score/10,thrown}:{hits,ships,thrown},extra:{prize:this.result}};},
         destroy(){root.destroy();app.assets.remove(asset);asset.unload();resources.forEach(r=>r.destroy());}

@@ -24,7 +24,7 @@ export const END_SPEAKER = { x: -33, z: 10.75 };
 export const END_SPEAKER_LEVEL = .42;
 export const END_SPEAKER_FAR = 26;
 export const MIDWAY_TWO_SPEAKERS = [{x:9,z:51}, {x:-33,z:51},{x:31,z:51}];
-export const EAST={x:31,z:10.75};
+export const EAST={x:31,z:12.85};
 export const ARCADE={x:55,z:49.8};
 
 function falloff(x, z, at, far, level) {

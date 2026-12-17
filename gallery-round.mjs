@@ -1,6 +1,6 @@
 import layout from "./rail-layout.json" with { type: "json" };
 
-const rail = Object.freeze({ id: "rail", duration: 45, ammunition: 24, capacity: 6, reloadTime: 1.2 });
+const rail = Object.freeze({ id: "rail", duration: 60, ammunition: 24, capacity: 6, reloadTime: 1.2 });
 
 export class GalleryRound {
     constructor(rules = rail, random = Math.random) {

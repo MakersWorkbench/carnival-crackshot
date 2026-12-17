@@ -39,17 +39,17 @@ const m = (id, label, agg, stat, fmt = "int") => ({ id, label, agg, stat, fmt })
 const dartRounds=[1,2,3,4,5];
 export const GAMES = {
     backroad:{name:"Backroad Plinking",scoreMax:100000,ticketsMax:10,minSeconds:0,limits:{hits:2000,thrown:2000},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
-    frogbog:{name:"Frog Bog",scoreMax:500,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,bulls:10,tipped:10},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
+    frogbog:{name:"Frog Bog",scoreMax:36,ticketsMax:10,minSeconds:85,limits:{hits:36,thrown:150,bulls:36,tipped:150},metrics:[m("hits","Most frogs on pads","max","hits"),m("bulls","Most dead centres","max","bulls")],round:[["Frogs on pads","hits","int"],["Dead centres","bulls","int"],["Pads tipped","tipped","int"]]},
     duckpin:{name:"What The Duck?",scoreMax:3000,ticketsMax:10,minSeconds:0,limits:{bowling:300,thrown:30},metrics:[m("bowling","Best game","max","bowling")],round:[["Bowling score","bowling","int"],["Balls","thrown","int"]]},
     dunk:{name:"Dunk Unk",scoreMax:300,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most dunks","max","hits")],round:[["Dunks","hits","int"],["Baseballs","thrown","int"]]},
     bingo:{name:"Bingo Battle",scoreMax:1000,ticketsMax:10,minSeconds:0,limits:bingoLimits,metrics:[],round:[["Rolls","turns","int"],["Players","players","int"],["Outcome","prize","text"]]},
-    broadside:{name:"Broadside",scoreMax:2700,ticketsMax:10,minSeconds:0,limits:{hits:18,ships:6,thrown:18},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
+    broadside:{name:"Broadside",scoreMax:2700,ticketsMax:10,minSeconds:0,limits:{hits:20,ships:6,thrown:20},metrics:[m("ships","Most sunk","max","ships")],round:[["Ships sunk","ships","int"],["Hull hits","hits","int"],["Prizes","prize","text"]]},
     luckyducks:{name:"Lucky Ducks",scoreMax:8965,ticketsMax:10,minSeconds:0,limits:{ducks:60,best:300},metrics:[m("best","Best duck","max","best")],round:[["Ducks caught","ducks","int"],["Best duck","best","int"],["Prize","prize","text"]]},
     onpoint:{name:"On Point",scoreMax:115,ticketsMax:10,minSeconds:0,limits:{still:25,swing:25,cross:25,retreat:25,pop:15},metrics:[m("pop","Best finale","max","pop")],round:["still","swing","cross","retreat","pop"].map((key,i)=>[["Stationary","Swing","Crossing","Retreat","Pop-up"][i],key,"int"]).concat([["Prize","prize","text"]])},
-    axemarks:{name:"Axe Marks The Spot",scoreMax:25,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
+    axemarks:{name:"Axe Marks The Spot",scoreMax:500,ticketsMax:10,minSeconds:40,limits:{hits:80,thrown:80,bulls:80},metrics:[m("hits","Most sticks","max","hits")],round:[["On target","hits","int"]]},
     soccerpunch:{name:"Soccer Punch",scoreMax:9,ticketsMax:10,minSeconds:0,limits:{hits:3,thrown:3},metrics:[m("hits","Most goals","max","hits")],round:[["Goals","hits","int"]]},
     dinedash:{name:"Dine & Dash",scoreMax:600,ticketsMax:10,minSeconds:0,limits:{hits:10,thrown:10,cups:3},metrics:[m("hits","Most dishes","max","hits")],round:[["Dishes broken","hits","int"]]},
-    bombsaway:{name:"Bombs Away",scoreMax:250,ticketsMax:10,minSeconds:0,limits:{hits:5,thrown:5},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
+    bombsaway:{name:"Bombs Away",scoreMax:6300,ticketsMax:10,minSeconds:55,limits:{hits:100,thrown:100},metrics:[m("hits","Most hits","max","hits")],round:[["Hits","hits","int"],["Attempts","thrown","int"]]},
     griddarts:{name:"Pick 'N' Pierce",scoreMax:2500,ticketsMax:10,minSeconds:0,limits:{hits:25,thrown:25},metrics:[m("hits","Most scoring darts","max","hits")],round:[["Scoring darts","hits","int"],["Darts thrown","thrown","int"]]},
     targetdarts:{name:"Dapper Darts",scoreMax:900,ticketsMax:10,minSeconds:0,
         limits:{hits:15,thrown:15,bulls:15,...Object.fromEntries(dartRounds.flatMap(n=>[["round"+n,180],["dart"+n,60]]))},
@@ -180,6 +180,7 @@ export function ticketsFor(game, score, stats = {}) {
 // A round's numbers have to agree with each other, not just sit inside their limits.
 function consistent(game, score, st) {
     const has = (...keys) => keys.every(k => number(st[k]));
+    const counts = (...keys) => keys.every(k => Number.isInteger(st[k]));
     switch (game) {
         case "luckyducks": return Number.isInteger(st.ducks)&&Number.isInteger(st.best)&&(st.ducks===0?score===0&&st.best===0:st.best>=1&&score>=st.best+(st.ducks-1)*st.ducks/2&&score<=st.best+(st.ducks-1)*150);
         case "onpoint": return st.pop>=3&&[st.still,st.swing,st.cross,st.retreat,st.pop].every(Number.isInteger)&&score===st.still+st.swing+st.cross+st.retreat+st.pop;
@@ -191,14 +192,18 @@ function consistent(game, score, st) {
                 && dartRounds.every(n=>Number.isInteger(st["round"+n]) && Number.isInteger(st["dart"+n])
                     && st["dart"+n]<=st["round"+n] && st["round"+n]<=3*st["dart"+n])
                 && score===dartRounds.reduce((sum,n)=>sum+st["round"+n],0);
-        case "frogbog": return st.thrown===10 && Number.isInteger(st.hits) && st.hits<=10 && Number.isInteger(st.bulls ?? 0) && (st.bulls ?? 0)<=st.hits && score%5===0 && score>=10*st.hits+40*(st.bulls ?? 0) && score<=50*st.hits;
+        case "frogbog": return counts("hits","thrown","bulls") && score===st.hits && st.hits<=st.thrown && st.bulls<=st.hits;
         case "duckpin": return Number.isInteger(st.bowling)&&score===10*st.bowling&&Number.isInteger(st.thrown)&&st.thrown>=12&&st.bowling<=300-10*(st.thrown-12);
         case "dunk": return st.thrown===3 && Number.isInteger(st.hits) && score===100*st.hits;
         case "bingo": return validateBingo(score,st);
-        case "broadside": return st.thrown===18&&Number.isInteger(st.hits)&&Number.isInteger(st.ships)&&st.hits>=3*st.ships&&st.hits<=3*st.ships+12&&(score-50*st.hits)%100===0&&score>=50*st.hits+100*st.ships&&score<=50*st.hits+300*st.ships;
-        case "axemarks": case "soccerpunch": return st.thrown===(game==="axemarks"?5:3)&&Number.isInteger(st.hits)&&st.hits<=st.thrown&&score>=st.hits&&score<=st.hits*st.thrown;
-        case "dinedash": return st.thrown===10 && Number.isInteger(st.hits) && Number.isInteger(st.cups) && st.cups<=3 && st.hits+st.cups<=10 && score>=5*st.hits+50*st.cups && score<=60*st.hits+50*st.cups;
-        case "bombsaway": if(st.thrown!==5)return false;
+        case "broadside": return st.thrown===20 && counts("hits","ships") && st.hits<=20 && st.hits>=3*st.ships && score>=15*st.hits && score<=98*st.hits;
+        case "axemarks": {
+            const bonus=st.bulls>=3?Math.round(st.bulls*1.25):0;
+            return counts("hits","thrown","bulls") && st.bulls<=st.hits && st.hits<=st.thrown && score>=st.hits+4*st.bulls+bonus && score<=4*st.hits+st.bulls+bonus;
+        }
+        case "soccerpunch": return st.thrown===3 && has("hits") && st.hits<=3 && score>=st.hits && score<=3*st.hits;
+        case "dinedash": return counts("thrown") && st.thrown<=10 && Number.isInteger(st.hits) && Number.isInteger(st.cups) && st.cups<=3 && st.hits+st.cups<=10 && score>=5*st.hits+50*st.cups && score<=60*st.hits+50*st.cups;
+        case "bombsaway": return counts("hits","thrown") && st.hits<=st.thrown && score>=5*st.hits && score<=63*st.hits;
         case "backroad": return Number.isInteger(st.hits)&&Number.isInteger(st.thrown)&&st.hits<=st.thrown&&score%5===0&&score>=5*st.hits&&score<=50*st.hits;
         case "griddarts": return Number.isInteger(st.thrown) && st.hits<=st.thrown && Number.isInteger(st.hits) && score%5===0 && score>=5*st.hits && score<=100*st.hits;
         case "football": return Number.isInteger(st.lane) && Number.isInteger(st.thrown) && st.hits===score && st.hits<=st.thrown;

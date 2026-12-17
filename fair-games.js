@@ -98,7 +98,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
     for(let i=0;i<16;i++)shards.push(solid(root,"Chip","box",i%4?cream:ink,[0,0,0],[.07+i%3*.034,.035,.08]));
     const ball=solid(root,"Throwing ball","sphere",ruby,[0,0,0],[2*BALL_R,2*BALL_R,2*BALL_R]);
     const pitch=new BallPitch();
-    let state,score,hits,cupsBroken,thrown,flight,burst,feedback,sidePull;
+    let deadline=0,state,score,hits,cupsBroken,thrown,flight,burst,feedback,sidePull;
     function reset(){
         state="idle";score=hits=cupsBroken=thrown=sidePull=0;pitch.release();flight=burst=null;feedback="";
         plates.forEach(p=>{p.plate.enabled=true;p.spin=null;p.plate.setLocalEulerAngles(0,0,0);});cups.forEach(c=>c.plate.enabled=true);
@@ -110,7 +110,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
         // Each coffee cup (cup and nine handle beads in cream, one ink band) becomes two draws that still break as one.
         for(const {plate} of cups)batchStatic(app,"Coffee cup static",[...plate.children]);};
     return {id,title,x,eye,look,pick(){},still,standX:x,reach:4.94,counterZ,loaded:shop.loaded,fov:39,
-        get state(){return state;},get power(){return pitch.power;},get charging(){return pitch.charging;},
+        get seconds(){return (deadline-performance.now())/1000;},get state(){return state;},get power(){return pitch.power;},get charging(){return pitch.charging;},
         showGreen:true,green:[MEDIUM,1],
         get powerLabel(){
             if(!pitch.charging)return "Hold LMB · pull straight down · release";
@@ -118,7 +118,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
             if(Math.abs(sidePull)>.025)return sidePull<0?"Throw veers left":"Throw veers right";
             return "Release to throw";
         },
-        start(){reset();state="playing";audio.sfx("roundStart");},leave:reset,
+        start(){reset();deadline=performance.now()+60000;state="playing";audio.sfx("roundStart");},leave:reset,
         charge(){if(state==="playing"&&!flight&&!pitch.charging){sidePull=0;pitch.begin();audio.sfx("windup");}},
         setPull(p){pitch.setPull(p);},
         setSidePull(p){
@@ -169,6 +169,7 @@ export function mountFairGame(app,world,group,solid,finish,audio,fetchModel){
                 p.plate.setLocalEulerAngles(0,p.spin.dir*720*(1-(1-u)**3),0);if(u>=1)p.spin=null;
             }
             pitch.tick(dt);
+            if(state==="playing"&&!flight&&performance.now()>=deadline){pitch.release();state="results";audio.sfx("buzzer");}
             if(!flight)return;
             const f=flight;f.t+=dt;const t=Math.min(1,f.t/f.duration);
             const height=1.44*(1-t)+f.dy*t+4.905*f.duration**2*t*(1-t);
