@@ -8,7 +8,7 @@ export const SUPPORTERS = [
     ["Jacob Holst", "JacobHolst"],
     ["Sloth Tech", "Sloth_Tech"],
     ["Brinehero7", "Brinehero7"],
-    ["Snoper", "Snoaper"],
+    ["Snoaper", "Snoaper"],
     ["Leonardo VTDS", "lmv1275"],
     ["gerald mcboing boing", "UncleWorldwyd"],
     ["MaxBladesSon", "MaxBladesSon"],
@@ -17,9 +17,10 @@ export const SUPPORTERS = [
     ["Morxulu"],
     ["Zeko_official01"],
     ["EatCheese-w8f"],
-    ["ViVi"],
+    ["VI.VI.4527", "VI.VI.4527"],
     ["BubbleBoy"],
-    ["NoBubble"]
+    ["NoBubble"],
+    ["Nicvandewetering", "Nicvandewetering"]
 ];
 
 const SECTIONS = [
