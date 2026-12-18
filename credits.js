@@ -20,7 +20,8 @@ export const SUPPORTERS = [
     ["VI.VI.4527", "VI.VI.4527"],
     ["BubbleBoy"],
     ["NoBubble"],
-    ["Nicvandewetering", "Nicvandewetering"]
+    ["Nicvandewetering", "Nicvandewetering"],
+    ["martinoberto4036", "martinoberto4036"]
 ];
 
 const SECTIONS = [
