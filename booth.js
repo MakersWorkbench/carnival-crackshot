@@ -7,6 +7,7 @@ import { installPassageCulling } from "./passage-visibility.mjs";
 import { trimMemory, releaseTextureSources } from "./memory-trim.js";
 import {mountWalkups} from "./walkup-art.js";
 import {mountMidwayPair} from "./midway-pair.js";
+import {crowd} from "./crowd.js";
 import {mountRides,clearCoasterTrees} from "./perimeter-rides.js";
 import {mountTimers} from "./station-timers.js";
 import {mountBeaver} from "./beaver.js";
@@ -1296,7 +1297,19 @@ export function mountBooth(app,controller) {
     let midwayIn;
     const midwayLoaded=new Promise(resolve=>{midwayIn=resolve;});
     const nextFrame=()=>new Promise(resolve=>app.once("frameend",resolve));
-    builds=[midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded,pavilion.loaded]
+    // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
+    // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
+    // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
+    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],
+        [-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver potted spruces
+    // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
+    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
+    // Park visitors share the player's obstacles and stay inside the midway lot.
+    const booths=[["critter",critterX,5],["darts",dartX,5],["derby",derbyX,5],["mallard",mallardX,5],
+        ["paper",stallX,5],["milk",milkX,5],["basket",basketX,16.5],
+        ...rings.map(b=>[b.id,b.x,b.counterZ??16.5])];
+    const visitors=crowd(app,world,camera,blockBoxes,blockCircles,booths,pavilion,pusher,platformHeight);
+    builds=[visitors.loaded,midwayLoaded,countersLoaded,dairyLoaded,paper.loaded,derby.loaded,critters.loaded,barn.loaded,...rings.map(b=>b.loaded),pusher.loaded,prizeCounter.loaded,pavilion.loaded]
         .map(loaded=>Promise.resolve(loaded).then(()=>{built++;showLoading();releaseTextureSources(app);}));
     showLoading();
     Promise.all(builds).then(async()=>{
@@ -1752,13 +1765,6 @@ export function mountBooth(app,controller) {
     // On touch screens the mouse and key names in on-screen text read as the touch buttons.
     const set=(el,value)=>{if(touch.active)value=touchText(value,currentVerb());else if(pad.active)value=padText(value,pad.names);if(el.textContent!==value)el.textContent=value;};
     const noKeys=parts=>touch.active?parts.filter(p=>!/^(LMB|RMB|R|M|1 Semi) /.test(p)):parts;
-    // Walkable lot: the avenue between the two stall rows, closed by the entrance arches.
-    // Circles: counter stools, signs and carousel (the hay bales were removed 2026-12-07). The festoon masts
-    // stand behind the prize cases, inside the blocked rows below, so they need none (avenue-festoons.js).
-    const blockCircles=[...[-2.35,0,2.35].map(dx=>[bingo.x+dx,58.15,.46]),...signs,[25.92,42.62,.66],[FROG_X-4.81,42.6,.47],[FROG_X+4.81,42.6,.47],
-        [-37.08,17.2,.42],[-44.32,17.2,.42]];   // Beat-A-Beaver potted spruces
-    // [x0,x1,z0,z1]: the north row (game booths and stands) and the south row either side of the carousel.
-    const blockBoxes=[[-46,46,-60,3.9],[-46,-1.9,17.6,40.4],[-46,-4.72,40.4,42.12],[-4.72,-1.9,40.4,41.86],[1.3,46,17.6,41.86],[hallFenceX,46,hallZ-hallW/2-.2,hallZ+hallW/2+.2],...pavilion.blockBoxes,...pusher.blockBoxes];
     let eyeLift=0;
     // Space jumps while walking the midway: about half a metre up, a little over 0.4 s in the air. The jump
     // carries the walking velocity it left the ground with; keys held in the air steer it, let go and it coasts.
@@ -1921,6 +1927,7 @@ export function mountBooth(app,controller) {
         pusher.view(camera);
         prizeCounter.view(camera);
         pavilion.view(camera);
+        visitors.tick(dt,atCounter||approaching||pavilion.active||pusher.active||prizeCounter.active);
         toys.tick(dt,{free:freeWalking(),player,bob:walkingTime,touch:touch.active,pad:pad.active});
         // Ski Slopes: the cursor slides the waiting ball across the deck, and drags it once grabbed.
         if(basketSelected && atCounter && basket.point)basket.point(camera.getPosition(),camera.camera.screenToWorld(cursor.x*canvas.clientWidth,cursor.y*canvas.clientHeight,8));
@@ -2030,14 +2037,14 @@ export function mountBooth(app,controller) {
         sparks:()=>sparks.filter(s=>s.e.enabled).length,
         player,critters,derby,paper,firePaper,milk,basket,rings,hall,fourth,pavilion,pusher,prizeCounter,toys,
         look:(yaw,pitch=.055)=>{panYaw=yaw;panPitch=pitch;},
-        app,optics,sun,pacer,audio,scores,rides,
+        app,optics,sun,pacer,audio,scores,rides,visitors,
         skipWelcome:()=>{if(briefing==="welcome"||briefing==="howto"){briefing=null;panel=null;card.hidden=true;howtoSkipRow.hidden=true;}}   // tests only: walk the midway without signing in
     };
     const handle=app.on("update",frame);
     frame(0);
     showCard("welcome");
     return ()=>{
-        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));rides.destroy();timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
+        handle.off();download.abort();blobUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));visitors.destroy();rides.destroy();timers.destroy();removeDetails();removePassage();removeWalkups();removeMilkField();app.assets.remove(dairyAsset);dairyAsset.unload();critters.destroy();barn.destroy();for(const b of rings)b.destroy();darts.destroy();derby.destroy();paper.destroy();hall.destroy();pavilion.destroy();pusher.destroy();prizeCounter.destroy();toys.destroy();audio.destroy();input.abort();touch.destroy();pad.destroy();host.remove();canvas.style.cursor="";
         pacer.destroy();lighting.shadowsEnabled=previousLighting.shadows;lighting.cells=previousLighting.cells;optics.destroy();app.scene.ambientLight.copy(previousAmbient);world.destroy();model.off();app.assets.remove(model);model.unload();clearSky();
         Object.values(palette).forEach(mat=>mat.destroy());sparkMat.destroy();
     };
